@@ -80,12 +80,14 @@ Rollout / rollback:
    branch — that commit **is** the rollout.
 4. Rollback = revert the pin commit. Old artifacts remain on R2.
 
-Shell/CI callers resolve URLs with `python3 scripts/filament-artifact-url.py
-<platform> <variant>` (used by the Makefile `wasm` target,
-`web-canvas-thread.yml`, the regenerate workflow's cache self-heal, and
-`regenerate-materials.sh`). The pure Dart logic lives in
-`thermion_dart/lib/src/hooks/filament_artifacts.dart` (unit-tested in
-`test/filament_artifacts_test.dart`); keep the Python resolver in sync.
+The canonical URL resolver is `resolveFilamentArtifact` in
+`thermion_dart/lib/src/hooks/filament_artifacts.dart`. Callers with Dart
+available invoke it via `dart thermion_dart/tool/filament_artifact_url.dart
+<platform> <variant>`. Dart-less shell/CI callers (`Makefile`,
+`build-filament.yml`, `web-canvas-thread.yml`, `regenerate-materials.sh`) use
+the Python mirror `python3 scripts/filament-artifact-url.py <platform>
+<variant>`; parity between the Dart resolver, Dart CLI, and Python mirror is
+checked in `thermion_dart/test/filament_artifacts_test.dart`.
 
 `scripts/upload_r2.sh` is a generic helper that uploads under the file's
 existing name — do **not** use it for Filament artifacts (it would write the

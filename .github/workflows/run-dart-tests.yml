@@ -616,7 +616,7 @@ jobs:
           # Pin-aware URL ("web-webgpu/release" pin entry when present, else
           # the legacy -webgpu key). The archive carries emdawnwebgpu_pkg.
           curl -fL --retry 3 --retry-all-errors \
-            "$(python3 scripts/filament-artifact-url.py web-webgpu release)" \
+            "$(dart thermion_dart/tool/filament_artifact_url.dart web-webgpu release)" \
             -o "$RUNNER_TEMP/filament-web-webgpu.zip"
           unzip -o "$RUNNER_TEMP/filament-web-webgpu.zip" -d "$filament_libs"
 
