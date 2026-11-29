@@ -2,7 +2,9 @@
 
 Earlier entries are consolidated. [Original detailed history](https://github.com/nmfisher/thermion/blob/29a53ae682891be0aed05c59fe7ad5f490d2e44e/CHANGELOG.md).
 
-## 0.8.0 - 2026-11-25
+## 0.8.0
+
+This release uses Filament 1.77.2.
 
 ### Breaking changes
 
@@ -71,6 +73,10 @@ is expected. `getHighlightOverlay()` is removed from the public `View`
 interface. View picking state (the pick-request list and native callback
 holder) is now allocated lazily on first use, so views that never pick —
 such as silhouette views — no longer pay for it at construction.
+
+Custom integrations that assign the final output of a view with a highlight
+overlay should call `View.setPresentationRenderTarget`.
+`View.setRenderTarget` binds the underlying Filament pass (#283).
 
 ### Features
 
@@ -194,6 +200,28 @@ instead of re-syncing every view on each attach/detach mutation, and the new
 batch `RenderManager.setAttachments` / `updateAttachments` API updates
 multi-view setups atomically.
 
+#### Batched mip uploads and shader warm-up
+
+Use `Texture.setMipChain` to upload a complete mip chain in one call.
+Thermion validates every level before changing the texture. Use
+`Material.compile` to warm the requested shader variants before first render
+and await compilation to finish (#520).
+
+#### WebGPU device sharing and offscreen swapchains
+
+The web-only `package:thermion_dart/thermion_dart_web.dart` entry point exposes
+`FilamentApp.webGPUDevice` and `createOffscreenSwapChain` on WebGPU builds. A
+JavaScript renderer can share the device and composite Thermion's offscreen
+output (#521).
+
+#### Anti-aliasing controls
+
+Tune feedback, sharpening, history rejection, jitter, and texture LOD bias
+with `setTemporalAntiAliasingOptions` on `View` or `ThermionViewer`. Configure
+MSAA sample count and custom resolve with
+`View.setMultiSampleAntiAliasingOptions`. Both sets of options persist when
+toggling anti-aliasing, and MSAA defaults to two samples (#525, #528, #529, #530).
+
 ### Performance
 
 - Bone-matrix uploads run once per asset per frame instead of once per bone,
@@ -228,6 +256,8 @@ multi-view setups atomically.
 - Android uses 64-bit vsync timestamps, fixing the ~2-second animation
   freeze/jump on 32-bit devices; iOS targets `targetTimestamp` with a
   flexible ProMotion frame-rate range (#480).
+- Anti-aliasing toggles acquire the engine API lock, serializing them with
+  other engine operations (#527).
 
 ### Build
 
@@ -238,6 +268,11 @@ multi-view setups atomically.
   correctly (#484, #486, #489).
 - Web JS bindings regenerate cleanly from the repository without an
   Emscripten SDK; CI fails if committed bindings drift (#508).
+- Windows and Linux Flutter builds resolve Filament headers on the first
+  build, including from paths containing spaces (#466).
+- The Darwin Swift package declares its `FlutterFramework` dependency (#533).
+- The Dart Filament artifact URL tool uses the build hook resolver. CI checks
+  that the Python resolver produces matching URLs (#534).
 
 ## 0.7.0 - 2026-11-13
 
