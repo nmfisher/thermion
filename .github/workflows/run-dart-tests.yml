@@ -944,11 +944,11 @@ jobs:
           - name: Linux
             artifact: dart-test-output-Linux
             baseline_asset: dart-test-output-Linux.zip
-            baseline_sha256: 57fc5338ae362018f3fe78bd708324578c8d4f87fcd482e13d60e3d471b23101
+            baseline_sha256: 04cd077893add32e8893cf389d4b8d21d2fd8af534374c100038f3f0b7d9aab5
           - name: Windows
             artifact: dart-test-output-Windows
             baseline_asset: dart-test-output-Windows.zip
-            baseline_sha256: 0b55d61c4d8fc7b7965a07e41db431134dc2b22917d6a00107596a7d41db53be
+            baseline_sha256: c537c925f8cd7d50762f1c617e20eeaab179eb746bbae855bd9b2b2ae2043d41
           - name: macOS
             artifact: dart-test-output-macOS
             baseline_asset: dart-test-output-macOS.zip
@@ -979,7 +979,7 @@ jobs:
           # with the approved PNG paths. Add --publish to upload and advance
           # these pins. Each version records its provenance in baseline-review.json.
           BASELINE_BASE_URL: https://pub-c8b6266320924116aaddce03b5313c0a.r2.dev/render-baselines
-          BASELINE_ID: run-45595627737-e3326f9e4922e943a820
+          BASELINE_ID: run-46138063172-758173193f9563291143
           BASELINE_ASSET: ${{ matrix.baseline_asset }}
           BASELINE_SHA256: ${{ matrix.baseline_sha256 }}
         run: |
