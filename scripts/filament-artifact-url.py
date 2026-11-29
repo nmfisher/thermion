@@ -5,8 +5,11 @@ Prints the R2 URL for filament-<version>-<platform>-<variant>.zip, using the
 content-addressed (hash-suffixed) key when thermion_dart/filament.libs.json
 pins that platform/variant, else the legacy mutable key. Mirrors
 resolveFilamentArtifact in thermion_dart/lib/src/hooks/filament_artifacts.dart
-— keep the two in sync (the Dart side is unit-tested; this is for shell/CI
-callers that cannot run Dart, e.g. the Makefile and curl-based CI steps).
+(parity is enforced by thermion_dart/test/filament_artifacts_test.dart).
+Callers that have Dart available should use
+`dart thermion_dart/tool/filament_artifact_url.dart` directly; keep this
+mirror for Dart-less callers (Makefile, build-filament.yml,
+web-canvas-thread.yml, regenerate-materials.sh).
 
 Usage:
   filament-artifact-url.py <platform> <variant> [--version vX.Y.Z]

@@ -386,7 +386,7 @@ jobs:
             rm -f thermion_dart/native/web/lib/release/filament-*.zip
             # Pin-aware URL (thermion_dart/filament.libs.json): hash-suffixed
             # immutable key when pinned, legacy key otherwise.
-            FILAMENT_WEB_URL="$(python3 scripts/filament-artifact-url.py web release)"
+            FILAMENT_WEB_URL="$(dart thermion_dart/tool/filament_artifact_url.dart web release)"
             FILAMENT_WEB_ZIP="$(basename "$FILAMENT_WEB_URL")"
             if ! curl -fL -o "thermion_dart/native/web/lib/release/${FILAMENT_WEB_ZIP}" \
                 "$FILAMENT_WEB_URL"; then
