@@ -1,23 +1,17 @@
 diff --git a/CMakeLists.txt b/CMakeLists.txt
-index 0f36c0d0..73f0b0ef 100644
+index 1dd4890..d9f433d 100644
 --- a/CMakeLists.txt
 +++ b/CMakeLists.txt
-@@ -1019,6 +1019,13 @@ if ((IS_HOST_PLATFORM OR ANDROID) AND FILAMENT_ENABLE_EXCEPTIONS)
-     add_subdirectory(${EXTERNAL}/libassimp/tnt)
+@@ -1081,10 +1081,14 @@ if (IS_HOST_PLATFORM)
+     endif()
  endif()
  
-+# matp (the material parser behind matc) is exception-free and is built for
-+# every runtime that compiles materials on device: Android, iOS, WASM, and
-+# desktop. iOS compiles without exceptions, which matp satisfies.
++# Build the exception-free material parser wherever Thermion compiles materials.
 +if (IS_HOST_PLATFORM OR ANDROID OR IOS OR WASM)
 +    add_subdirectory(${LIBRARIES}/filament-matp)
 +endif()
 +
- if (IS_HOST_PLATFORM)
-     if (FILAMENT_SUPPORTS_OPENGL)
-         add_subdirectory(${LIBRARIES}/bluegl)
-@@ -1029,7 +1036,6 @@ endif()
- # so their image encoders and command-line parsers do not enter this build.
+ # Runtime builds import the tools built separately with exceptions enabled.
  if (IS_HOST_PLATFORM AND FILAMENT_ENABLE_EXCEPTIONS)
      add_subdirectory(${LIBRARIES}/imageio)
 -    add_subdirectory(${LIBRARIES}/filament-matp)
