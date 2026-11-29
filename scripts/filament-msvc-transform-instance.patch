@@ -1,0 +1,33 @@
+diff --git a/filament/src/components/TransformManager.cpp b/filament/src/components/TransformManager.cpp
+index 24857b1..af01629 100644
+--- a/filament/src/components/TransformManager.cpp
++++ b/filament/src/components/TransformManager.cpp
+@@ -133,9 +133,9 @@ FTransformManager::Instance FTransformManager::createImpl(
+         i = manager.addComponent(entity);
+     }
+     assert_invariant(i);
+-    assert_invariant(i != parent);
++    assert_invariant(i != parent.asValue());
+ 
+-    if (UTILS_LIKELY(i && i != parent)) {
++    if (UTILS_LIKELY(i && i != parent.asValue())) {
+         manager[i].parent = 0;
+         manager[i].next = 0;
+         manager[i].prev = 0;
+@@ -278,13 +278,13 @@ void FTransformManager::destroyComponents(Entity const* entities, size_t const c
+                 });
+         Instance const i = removed;
+         if (i) {
+-            if (moved != i) {
++            if (moved != i.asValue()) {
+                 updateNode(i);
+             }
+-            Instance const movedParent = (moved != i) ? Instance(manager[i].parent) : oldParent;
++            Instance const movedParent = (moved != i.asValue()) ? Instance(manager[i].parent) : oldParent;
+             if (UTILS_LIKELY(oldParent && movedParent && !firstChild)) {
+                 Instance minParent = std::min(oldParent, movedParent);
+-                if (moved != i && Instance(manager[i].firstChild)) {
++                if (moved != i.asValue() && Instance(manager[i].firstChild)) {
+                     minParent = std::min(minParent, i);
+                 }
+                 invalidateTopologyFromParent(minParent);

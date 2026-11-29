@@ -111,6 +111,10 @@ call git apply "%SCRIPT_DIR%filament-smolv-combined.patch" || exit /b 1
 REM Build matp (the material parser behind matc) into the runtime archives and
 REM install its include-resolution headers, for runtime material compilation.
 call git apply "%SCRIPT_DIR%filament-matp-runtime.patch" || exit /b 1
+REM Give MSVC unambiguous instance comparisons in Filament v1.81.0.
+if "%FILAMENT_VERSION%"=="v1.81.0" (
+  call git apply "%SCRIPT_DIR%filament-msvc-transform-instance.patch" || exit /b 1
+)
 REM The shipped compiler needs WebGPU for app materials. Build only the
 REM shader tools here to avoid enabling WebGPU for Filament's own shaders.
 REM Tint also requires v143 because the v142 compiler crashes building it.
