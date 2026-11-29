@@ -29,9 +29,6 @@ class WebPublicationTests(unittest.TestCase):
         self.web = self.workspace / 'thermion_dart/native/web'
         self.bin = self.workspace / 'bin'
         self.bin.mkdir()
-        (self.workspace / 'scripts').mkdir()
-        (self.workspace / 'scripts/filament-artifact-url.py').write_text(
-            "print('https://example.invalid/filament.zip')\n")
         (self.web / 'lib/release').mkdir(parents=True)
         for directory in BUILD_DIRS:
             output = self.web / directory / 'build/out'
@@ -44,6 +41,7 @@ class WebPublicationTests(unittest.TestCase):
         self.env = dict(os.environ, GITHUB_WORKSPACE=str(self.workspace),
                         R2_ENDPOINT='https://example.invalid', UPLOAD_COUNT=str(self.count),
                         PATH=str(self.bin) + os.pathsep + os.environ['PATH'])
+        self.command('dart', 'echo https://example.invalid/filament.zip\n')
         self.command('git', 'echo deadbee\n')
         self.command('zip', 'touch "$1"\n')
         self.command('aws', '''
