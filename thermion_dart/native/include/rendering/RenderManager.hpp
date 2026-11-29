@@ -70,6 +70,8 @@ namespace thermion
         }
         ~RenderManager();
 
+        static uint64_t getRenderedFrameCount();
+
         /// Synchronously render every attached swapchain's views in one pass.
         /// Used by the native path, where Dart awaits a queued task that
         /// invokes this directly.
