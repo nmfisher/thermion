@@ -8,12 +8,47 @@ import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
+import zipfile
 
 import generate_tbackend as generator
 
 CONSTANTS = [(name, value, "") for value, name in enumerate(
     ["DEFAULT", "OPENGL", "VULKAN", "METAL", "WEBGPU", "NOOP"])]
 ROOT = Path(__file__).resolve().parents[1]
+
+
+class FilamentIncludeTests(unittest.TestCase):
+    def test_archive_selection_and_cache_follow_the_pin(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            scripts = root / "scripts"
+            scripts.mkdir()
+            shutil.copy(ROOT / "scripts/filament-artifact-url.py", scripts)
+            pin = root / "thermion_dart/filament.libs.json"
+            pin.parent.mkdir()
+            cache = root / "cache"
+
+            with patch.object(generator, "REPO_ROOT", str(root)):
+                for digest in (None, "a" * 64, "b" * 64):
+                    with self.subTest(digest=digest):
+                        if digest:
+                            pin.write_text(json.dumps({"linux/release": digest}))
+                        suffix = f"-{digest[:16]}" if digest else ""
+                        zip_name = f"filament-v1.81.0-linux-release{suffix}.zip"
+                        archive = io.BytesIO()
+                        with zipfile.ZipFile(archive, "w") as zipped:
+                            zipped.writestr("include/backend/Backend.h", zip_name)
+                        archive.seek(0)
+
+                        with patch.object(generator.urllib.request, "urlopen", return_value=archive) as download:
+                            includes = generator.ensure_filament_include([], "v1.81.0", cache)
+                            self.assertEqual(
+                                generator.ensure_filament_include([], "v1.81.0", cache),
+                                includes,
+                            )
+                            download.assert_called_once()
+                            self.assertTrue(download.call_args.args[0].full_url.endswith("/" + zip_name))
+                        self.assertEqual((Path(includes[0]) / "backend/Backend.h").read_text(), zip_name)
 
 
 @unittest.skipUnless(shutil.which("clang"), "Clang is required for real AST fixtures")
