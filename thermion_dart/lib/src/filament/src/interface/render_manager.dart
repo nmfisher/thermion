@@ -66,6 +66,16 @@ class ViewAttachment {
 /// that mutate attachment state are asynchronous because the updated view
 /// lists must be synchronized with the render thread.
 abstract class RenderManager<T> extends NativeHandle<T> {
+  /// Cumulative count of render passes that submitted at least one swapchain.
+  ///
+  /// Shared by all managers in the process (or WebAssembly module), starting
+  /// at zero when the library loads. Each successful [render] or web worker
+  /// tick adds one, regardless of the number of views or swapchains rendered.
+  /// Skipped frames, capture calls, and standalone view renders do not count.
+  /// This records CPU frame submission, not GPU completion or presentation.
+  /// Sample differences over time to measure the actual render rate.
+  int get renderedFrameCount;
+
   /// Associates [view] with [swapChain] for future calls to [render].
   ///
   /// Views with lower [renderOrder] values are submitted first. Attaching the

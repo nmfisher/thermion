@@ -221,6 +221,9 @@ class FFIRenderManager extends RenderManager<Pointer<TRenderManager>> {
 
   FFIRenderManager(this.pointer, this.app);
 
+  @override
+  int get renderedFrameCount => RenderManager_getRenderedFrameCount().toInt();
+
   /// Per-engine view/swapchain attachment state.
   ///
   /// This must NOT be static: on web each viewer owns its own engine and its
