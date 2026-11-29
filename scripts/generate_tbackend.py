@@ -13,7 +13,7 @@ Modes:
              make bindings afterward to regenerate native and JS constants
 
 Filament headers: by default the pinned release artifact is downloaded from
-the project's R2 store (same URL scheme as thermion_dart/hook/build.dart) and
+the project's R2 store using scripts/filament-artifact-url.py and
 only its include/ tree is extracted, to ~/.cache/thermion/tbackend (override
 with THERMION_TBACKEND_CACHE). Pass --filament-include DIR (repeatable) to
 use existing include roots instead — e.g. a filament git checkout's
@@ -41,12 +41,6 @@ TBACKEND_H = Path(REPO_ROOT) / "thermion_dart/native/include/c_api/TBackend.h"
 DART_BACKEND = Path(REPO_ROOT) / "thermion_dart/lib/src/filament/src/interface/backend.g.dart"
 FILAMENT_VERSION_FILE = os.path.join(REPO_ROOT, "filament.version")
 
-# Same R2 base URL as thermion_dart/hook/build.dart (_getLibraryUrl). Only the
-# header tree is used; any platform's zip would do, linux release is the
-# smallest conventional one.
-R2_BASE = "https://pub-c8b6266320924116aaddce03b5313c0a.r2.dev"
-FILAMENT_PLATFORM = "linux-release"
-
 # Where the Backend enum may live, in probe order. v1.77.2 defines it in
 # backend/DriverEnums.h; newer Filament moves it to backend/Backend.h.
 HEADER_CANDIDATES = ("backend/Backend.h", "backend/DriverEnums.h")
@@ -70,13 +64,17 @@ def ensure_filament_include(requested, version, cache_root):
             "error: no Backend enum header (%s) under any of %s"
             % (" or ".join(HEADER_CANDIDATES), ", ".join(requested))
         )
-    include_dir = os.path.join(cache_root, version, "include")
-    if os.path.exists(os.path.join(include_dir, "backend", "DriverEnums.h")):
+    url = subprocess.check_output([
+        sys.executable, os.path.join(REPO_ROOT, "scripts", "filament-artifact-url.py"),
+        "linux", "release", "--version", version,
+    ], text=True).strip()
+    zip_name = os.path.basename(url)
+    cache_dir = os.path.join(cache_root, Path(zip_name).stem)
+    include_dir = os.path.join(cache_dir, "include")
+    if any(os.path.exists(os.path.join(include_dir, header)) for header in HEADER_CANDIDATES):
         return [include_dir]
-    url = "%s/filament-%s-%s.zip" % (R2_BASE, version, FILAMENT_PLATFORM)
-    cache_dir = os.path.dirname(include_dir)
     os.makedirs(cache_dir, exist_ok=True)
-    zip_path = os.path.join(cache_dir, os.path.basename(url))
+    zip_path = os.path.join(cache_dir, zip_name)
     print("downloading %s" % url, file=sys.stderr)
     last_err = None
     for attempt in range(3):
