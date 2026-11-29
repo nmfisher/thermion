@@ -13,7 +13,9 @@ let package = Package(
     // If the plugin name contains "_", the library name uses "-" instead.
     .library(name: "thermion-flutter", targets: ["thermion_flutter"])
   ],
-  dependencies: [],
+  dependencies: [
+    .package(name: "FlutterFramework", path: "../FlutterFramework"),
+  ],
   targets: [
     // The Dart Native API dynamic-linking layer (dart_api_dl.c). SPM does not
     // allow C and Swift sources in the same target, so the C code lives in its
@@ -27,7 +29,10 @@ let package = Package(
     // thermion's native-assets build hook and is not part of this package.
     .target(
       name: "thermion_flutter",
-      dependencies: ["thermion_flutter_dart_api"]
+      dependencies: [
+        "thermion_flutter_dart_api",
+        .product(name: "FlutterFramework", package: "FlutterFramework"),
+      ]
     ),
   ]
 )
