@@ -32,6 +32,9 @@ test/thermion_dart.wasm
 test/embedded_engine/
 test/*.html
 
+# WebGPU scene harness used by GitHub Actions.
+tool/webgpu_scene_harness.dart
+
 # Scratch / debug
 output.png
 *.patch
