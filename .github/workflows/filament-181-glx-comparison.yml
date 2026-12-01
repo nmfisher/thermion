@@ -10,18 +10,10 @@ permissions:
 
 jobs:
   linux-opengl:
-    name: Linux OpenGL (Ubuntu ${{ matrix.version }})
+    name: Linux OpenGL (Ubuntu 26.10)
     runs-on: ubuntu-24.04
-    container: ubuntu:${{ matrix.version }}
+    container: ubuntu:26.10
     timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - version: '22.04'
-            require_gl46: false
-          - version: '26.10'
-            require_gl46: true
     steps:
       - name: Install Mesa, Xvfb, and Dart native build dependencies
         run: |
@@ -48,13 +40,44 @@ jobs:
         shell: bash
         env:
           LIBGL_ALWAYS_SOFTWARE: '1'
-          REQUIRE_GL46: ${{ matrix.require_gl46 }}
         run: |
           unset MESA_GL_VERSION_OVERRIDE MESA_GLSL_VERSION_OVERRIDE
           xvfb-run -a bash -euo pipefail -c '
             glxinfo -B | tee "$RUNNER_TEMP/glxinfo.txt"
-            if [[ "$REQUIRE_GL46" == true ]]; then
-              grep -Eq "^OpenGL core profile version string: 4\.6([[:space:]]|$)" "$RUNNER_TEMP/glxinfo.txt"
-            fi
+            grep -Eq "^OpenGL core profile version string: 4\.6([[:space:]]|$)" "$RUNNER_TEMP/glxinfo.txt"
+            dart test -j1 --concurrency=1 -r expanded test/image_tests.dart test/overlay_tests.dart
+          '
+
+  linux-baseline:
+    name: Linux OpenGL (Ubuntu 22.04)
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-build-env
+      - uses: actions/checkout@v4
+        with:
+          ref: d267f9ee1d3e2633669040399dcd145b35299816
+          clean: false
+      - name: Install the same Linux libraries used by PR tests
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libegl1-mesa-dev libc++-dev libc++abi-dev mesa-utils zlib1g-dev
+          dpkg-query -W libgl1-mesa-dri libglx-mesa0
+      - name: Configure the same native build used by PR tests
+        working-directory: thermion_dart
+        run: |
+          cat ../filament.version
+          grep '"linux/debug"' filament.libs.json
+          dart pub get
+          dart --packages=.dart_tool/package_config.json tool/configure_material_tests.dart
+      - name: Identify the GLX driver and run the OpenGL image suite
+        working-directory: thermion_dart
+        env:
+          LIBGL_ALWAYS_SOFTWARE: '1'
+        run: |
+          unset MESA_GL_VERSION_OVERRIDE MESA_GLSL_VERSION_OVERRIDE
+          xvfb-run -a bash -euo pipefail -c '
+            glxinfo -B
             dart test -j1 --concurrency=1 -r expanded test/image_tests.dart test/overlay_tests.dart
           '
