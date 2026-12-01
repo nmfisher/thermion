@@ -54,6 +54,9 @@ class FFICamera extends Camera<Pointer<TCamera>> {
     if (far.isNegative || far == 0) {
       throw FormatException('far must be positive, but was $far.');
     }
+    if (far <= near) {
+      throw FormatException('far ($far) must be greater than near ($near).');
+    }
     if (aspect.isNaN) {
       throw FormatException('aspect must not be NaN, but was $aspect.');
     }
@@ -86,6 +89,9 @@ class FFICamera extends Camera<Pointer<TCamera>> {
     }
     if (far.isNegative || far == 0) {
       throw FormatException('far must be positive, but was $far.');
+    }
+    if (far <= near) {
+      throw FormatException('far ($far) must be greater than near ($near).');
     }
     if (aspect.isNaN) {
       throw FormatException('aspect must not be NaN, but was $aspect.');
