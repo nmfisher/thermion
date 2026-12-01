@@ -514,6 +514,7 @@ namespace thermion
             taaOpts.boxType = static_cast<TemporalAntiAliasingOptions::BoxType>(options.boxType);
             taaOpts.boxClipping = static_cast<TemporalAntiAliasingOptions::BoxClipping>(options.boxClipping);
             taaOpts.jitterPattern = static_cast<TemporalAntiAliasingOptions::JitterPattern>(options.jitterPattern);
+            taaOpts.depthDisocclusion = options.depthDisocclusion;
             view->setTemporalAntiAliasingOptions(taaOpts);
         }
 
@@ -531,7 +532,24 @@ namespace thermion
             tOptions.boxType = static_cast<uint8_t>(taaOpts.boxType);
             tOptions.boxClipping = static_cast<uint8_t>(taaOpts.boxClipping);
             tOptions.jitterPattern = static_cast<uint8_t>(taaOpts.jitterPattern);
+            tOptions.depthDisocclusion = taaOpts.depthDisocclusion;
             return tOptions;
+        }
+
+        EMSCRIPTEN_KEEPALIVE void View_setMotionVectorsOptions(TView *tView, bool enabled)
+        {
+            THERMION_ENGINE_API_GUARD;
+            auto view = reinterpret_cast<View *>(tView);
+            MotionVectorsOptions options;
+            options.enabled = enabled;
+            view->setMotionVectorsOptions(options);
+        }
+
+        EMSCRIPTEN_KEEPALIVE bool View_getMotionVectorsEnabled(TView *tView)
+        {
+            THERMION_ENGINE_API_GUARD;
+            auto view = reinterpret_cast<View *>(tView);
+            return view->getMotionVectorsOptions().enabled;
         }
 
         EMSCRIPTEN_KEEPALIVE void View_setLayerEnabled(TView *tView, int layer, bool enabled)

@@ -49,6 +49,17 @@ class MultiSampleAntiAliasingOptions {
   const MultiSampleAntiAliasingOptions({this.sampleCount = 2, this.customResolve = false});
 }
 
+/// Controls per-object motion vectors for temporal anti-aliasing.
+///
+/// Filament generates vectors for rigid objects when post-processing is enabled,
+/// stereo is off, and the device supports RG16F render targets at feature level 1
+/// or higher.
+class MotionVectorsOptions {
+  final bool enabled;
+
+  const MotionVectorsOptions({this.enabled = false});
+}
+
 /// Tuning for temporal anti-aliasing (TAA).
 ///
 /// TAA itself is enabled via [View.setAntiAliasing]; these values are
@@ -72,6 +83,7 @@ class TemporalAntiAliasingOptions {
     this.boxType = TaaBoxType.AABB,
     this.boxClipping = TaaBoxClipping.ACCURATE,
     this.jitterPattern = TaaJitterPattern.HALTON_23_X16,
+    this.depthDisocclusion = false,
   });
 
   /// Texturing LOD bias (typically -1 or -2).
@@ -93,6 +105,9 @@ class TemporalAntiAliasingOptions {
 
   /// Sub-pixel jitter pattern.
   final TaaJitterPattern jitterPattern;
+
+  /// Compare previous-frame depth to reject stale colour on newly exposed surfaces.
+  final bool depthDisocclusion;
 }
 
 /// Mirrors `filament::TemporalAntiAliasingOptions::BoxType` (order matters).
@@ -483,6 +498,8 @@ abstract class View<T> extends NativeHandle<T> {
   MultiSampleAntiAliasingOptions getMultiSampleAntiAliasingOptions();
   Future setTemporalAntiAliasingOptions(TemporalAntiAliasingOptions options);
   TemporalAntiAliasingOptions getTemporalAntiAliasingOptions();
+  Future<void> setMotionVectorsOptions(MotionVectorsOptions options);
+  MotionVectorsOptions getMotionVectorsOptions();
   Future setFrustumCullingEnabled(bool enabled);
   Future setStencilBufferEnabled(bool enabled);
   Future<bool> isStencilBufferEnabled();

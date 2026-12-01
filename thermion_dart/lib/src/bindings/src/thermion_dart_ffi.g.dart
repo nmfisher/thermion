@@ -5647,6 +5647,9 @@ external ffi.Pointer<TColorGrading> View_getColorGrading(ffi.Pointer<TView> tVie
 @ffi.Native<TFogOptions Function(ffi.Pointer<TView>)>(isLeaf: true)
 external TFogOptions View_getFogOptions(ffi.Pointer<TView> tView);
 
+@ffi.Native<ffi.Bool Function(ffi.Pointer<TView>)>(isLeaf: true)
+external bool View_getMotionVectorsEnabled(ffi.Pointer<TView> tView);
+
 @ffi.Native<TMultiSampleAntiAliasingOptions Function(ffi.Pointer<TView>)>(isLeaf: true)
 external TMultiSampleAntiAliasingOptions View_getMultiSampleAntiAliasingOptions(ffi.Pointer<TView> tView);
 
@@ -5872,6 +5875,20 @@ external void View_setLayerEnabledJobThread(
   ffi.Pointer<TView> tView,
   int layer,
   bool visible,
+  int requestId,
+  VoidCallback onComplete,
+);
+
+@ffi.Native<ffi.Void Function(ffi.Pointer<TView>, ffi.Bool)>(isLeaf: true)
+external void View_setMotionVectorsOptions(ffi.Pointer<TView> tView, bool enabled);
+
+@ffi.Native<ffi.Void Function(ffi.Pointer<TJobThread>, ffi.Pointer<TView>, ffi.Bool, ffi.Uint32, VoidCallback)>(
+  isLeaf: true,
+)
+external void View_setMotionVectorsOptionsJobThread(
+  ffi.Pointer<TJobThread> jobThread,
+  ffi.Pointer<TView> tView,
+  bool enabled,
   int requestId,
   VoidCallback onComplete,
 );
@@ -7025,6 +7042,10 @@ final class TTemporalAntiAliasingOptions extends ffi.Struct {
   /// 1 = UNIFORM_HELIX_X4, 2 = HALTON_23_X8, 3 = HALTON_23_X16, 4 = HALTON_23_X32).
   @ffi.Uint8()
   external int jitterPattern;
+
+  /// reject history on newly exposed surfaces using the previous depth buffer.
+  @ffi.Bool()
+  external bool depthDisocclusion;
 }
 
 final class TTexture extends ffi.Opaque {}

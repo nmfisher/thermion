@@ -179,6 +179,7 @@ class FFIView extends View<Pointer<TView>> {
     tOptions.boxType = options.boxType.index;
     tOptions.boxClipping = options.boxClipping.index;
     tOptions.jitterPattern = options.jitterPattern.index;
+    tOptions.depthDisocclusion = options.depthDisocclusion;
     await withVoidCallback(
       (requestId, cb) =>
           View_setTemporalAntiAliasingOptionsJobThread(_app.jobThreadHandle, view, tOptions, requestId, cb),
@@ -197,7 +198,21 @@ class FFIView extends View<Pointer<TView>> {
       boxType: TaaBoxType.values[tOptions.boxType],
       boxClipping: TaaBoxClipping.values[tOptions.boxClipping],
       jitterPattern: TaaJitterPattern.values[tOptions.jitterPattern],
+      depthDisocclusion: tOptions.depthDisocclusion,
     );
+  }
+
+  @override
+  Future<void> setMotionVectorsOptions(MotionVectorsOptions options) async {
+    await withVoidCallback(
+      (requestId, cb) =>
+          View_setMotionVectorsOptionsJobThread(_app.jobThreadHandle, view, options.enabled, requestId, cb),
+    );
+  }
+
+  @override
+  MotionVectorsOptions getMotionVectorsOptions() {
+    return MotionVectorsOptions(enabled: View_getMotionVectorsEnabled(view));
   }
 
   @override
