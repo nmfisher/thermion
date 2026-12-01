@@ -157,6 +157,13 @@ export FILAMENT_HOST_TOOLS_OPTIONS="-DFILAMENT_SUPPORTS_WEBGPU=ON -DDAWN_USE_X11
 # Keep host tools separate from the runtime archives built below.
 git apply "$SCRIPT_DIR/filament-no-exceptions.patch" || exit 1
 
+# The v1.81.0 GLX version probe can terminate the process on GLXBadFBConfig
+# before trying lower versions. Restore the previous OpenGL 4.1 request for
+# both the primary and shared contexts (upstream change 6226a9441203).
+if [ "$FILAMENT_VERSION" = "v1.81.0" ]; then
+  git apply "$SCRIPT_DIR/filament-linux-glx-4.1.patch" || exit 1
+fi
+
 # Bundle smol-v into libfilamat_combined.a (omitted from upstream's
 # FILAMAT_DEPS despite the filamat target linking it) — without it every
 # consumer of the combined archive hits undefined _ZN5smolv... symbols.
