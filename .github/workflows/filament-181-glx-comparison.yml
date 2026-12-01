@@ -29,7 +29,7 @@ jobs:
           apt-get install -y --no-install-recommends \
             ca-certificates curl git unzip xz-utils \
             clang lld libc++-dev libc++abi-dev \
-            libdrm-dev libegl-dev libgbm-dev libgl-dev libx11-dev \
+            libdrm-dev libegl-dev libgbm-dev libgl-dev libgles-dev libx11-dev \
             libgl1-mesa-dri libglx-mesa0 libvulkan1 mesa-utils xauth xvfb
           dpkg-query -W libgl1-mesa-dri libglx-mesa0
       - uses: actions/checkout@v4
