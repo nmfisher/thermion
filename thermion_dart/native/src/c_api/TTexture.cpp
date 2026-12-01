@@ -45,11 +45,6 @@ namespace thermion
 
 #endif
 
-        inline float to_float(uint8_t v)
-        {
-            return float(v);
-        }
-
         EMSCRIPTEN_KEEPALIVE TLinearImage *Image_decode(uint8_t *data, size_t length, const char *name = "image", bool alpha = true)
         {
 #if THERMION_ENABLE_IMAGE_DECODING
@@ -75,8 +70,7 @@ namespace thermion
                     width,
                     height,
                     width * 4,
-                    imgData,
-                    to_float, sRGBToLinear<filament::math::float4>));
+                    imgData));
             }
             else
             {
@@ -84,8 +78,7 @@ namespace thermion
                     width,
                     height,
                     width * 3,
-                    imgData,
-                    to_float, sRGBToLinear<filament::math::float3>));
+                    imgData));
             }
 
             // stbi_load_from_memory returns a malloc'd buffer we own. The
