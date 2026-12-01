@@ -137,8 +137,13 @@ class FFIView extends View<Pointer<TView>> {
 
   @override
   Future<Camera> getCamera() async {
+    return await getCameraOrNull() ?? (throw StateError('View has no camera'));
+  }
+
+  @override
+  Future<Camera?> getCameraOrNull() async {
     final cameraPtr = View_getCamera(view);
-    return FFICamera(cameraPtr, _app);
+    return cameraPtr == nullptr ? null : FFICamera(cameraPtr, _app);
   }
 
   @override

@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:test/test.dart';
+import 'package:thermion_dart/src/filament/src/implementation/ffi_camera.dart';
 import 'package:thermion_dart/src/filament/src/implementation/ffi_filament_app.dart';
 import 'package:thermion_dart/thermion_dart.dart';
 
@@ -152,6 +153,23 @@ void main() async {
         await viewer.view.setCamera(defaultCamera);
         await camera.destroy();
       }
+    });
+  });
+
+  test('FFICamera rejects a null native pointer', () {
+    expect(() => FFICamera(nullptr, app), throwsArgumentError);
+  });
+
+  test('setViewport resizes a view with a detached camera', () async {
+    await withHeadlessViewer((viewer) async {
+      await viewer.view.setCamera(null);
+      expect(await viewer.view.getCameraOrNull(), isNull);
+      await expectLater(viewer.view.getCamera(), throwsStateError);
+
+      await viewer.setViewport(800, 400);
+      final viewport = await viewer.view.getViewport();
+      expect(viewport.width, 800);
+      expect(viewport.height, 400);
     });
   });
 

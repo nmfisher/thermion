@@ -266,7 +266,7 @@ class _FakeView implements View {
   final List<String> events;
 
   @override
-  Future<Camera> getCamera() async => camera;
+  Future<Camera?> getCameraOrNull() async => camera;
 
   @override
   Future setViewport(int width, int height) async {
@@ -281,9 +281,6 @@ class _FakeCamera implements Camera {
   _FakeCamera(this.events);
 
   final List<String> events;
-  @override
-  ThermionEntity getEntity() => 1;
-
   @override
   Future<double> getNear() async => 0.25;
 

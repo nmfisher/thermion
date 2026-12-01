@@ -67,8 +67,8 @@ class ThermionViewerFFI extends ThermionViewer {
     for (final camera in _cameras) {
       await cameraResizePolicy.applyTo(camera, aspect);
     }
-    final activeCamera = await view.getCamera();
-    if (!_cameras.contains(activeCamera)) {
+    final activeCamera = await view.getCameraOrNull();
+    if (activeCamera != null && !_cameras.contains(activeCamera)) {
       await cameraResizePolicy.applyTo(activeCamera, aspect);
     }
   }

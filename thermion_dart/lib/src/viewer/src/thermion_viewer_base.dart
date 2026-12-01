@@ -17,7 +17,7 @@ enum CameraResizePolicy {
 
   /// Applies this policy using the camera's current projection parameters.
   Future<void> applyTo(Camera camera, double aspect) async {
-    if (this == fixed || camera.getEntity() == 0) return;
+    if (this == fixed) return;
 
     final near = await camera.getNear();
     final far = await camera.getCullingFar();
