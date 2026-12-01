@@ -30,7 +30,6 @@ import 'package:thermion_dart/src/filament/src/implementation/ffi_view.dart';
 import 'package:thermion_dart/src/filament/src/interface/surface_orientation.dart';
 import 'package:thermion_dart/thermion_dart.dart';
 import 'package:logging/logging.dart';
-
 import 'ffi_frame_info_history.dart' as frame_info_history;
 import 'ffi_gltf_mesh_data.dart';
 import 'resource_loader.dart';
@@ -102,11 +101,6 @@ class FFIFilamentApp extends FilamentApp<Pointer> {
   late final FFITransformManager transformManager;
   late final FFIAnimationManager animationManager;
   late final RenderManager renderManager;
-
-  /// Active aspect-dependent projection configuration keyed by native
-  /// `TCamera` address so fresh [FFICamera] wrappers returned by
-  /// [View.getCamera] share projection state with the original [Camera].
-  final Map<int, CameraAspectProjection> cameraProjections = {};
 
   static final _logger = Logger("FFIFilamentApp");
 
@@ -416,13 +410,12 @@ class FFIFilamentApp extends FilamentApp<Pointer> {
   //
   Future<Camera> createCamera({ThermionEntity? targetEntity}) async {
     targetEntity ??= await createEntity(createTransformComponent: false);
-    final cameraPtr = await withPointerCallback<TCamera>(
-      (cb) => Engine_createCameraJobThread(jobThreadHandle, engine, targetEntity!, cb),
+    return FFICamera(
+      await withPointerCallback<TCamera>(
+        (cb) => Engine_createCameraJobThread(jobThreadHandle, engine, targetEntity!, cb),
+      ),
+      this,
     );
-    if (cameraPtr != nullptr) {
-      cameraProjections[cameraPtr.address] = const DefaultLensAspectProjection();
-    }
-    return FFICamera(cameraPtr, this);
   }
 
   /// Serial chain that prevents multiple `destroySwapChain` calls
@@ -567,7 +560,6 @@ class FFIFilamentApp extends FilamentApp<Pointer> {
     });
 
     JobThread_destroy(jobThreadHandle);
-    cameraProjections.clear();
     for (final callback in _onDestroy) {
       await callback.call();
     }

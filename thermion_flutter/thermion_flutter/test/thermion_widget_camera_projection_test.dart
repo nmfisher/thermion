@@ -16,7 +16,7 @@ void main() {
   });
 
   testWidgets(
-    'ThermionWidget updates camera aspect via updateAspect and invokes onResize on create and resize',
+    'ThermionWidget applies its FOV policy and invokes onResize on create and resize',
     (tester) async {
       final events = <String>[];
       final camera = _FakeCamera(events);
@@ -50,11 +50,10 @@ void main() {
 
       expect(events, [
         'createTexture:400x200',
-        'updateAspect:2.0',
+        'verticalFov:55.0:0.25:500.0:2.0',
         'setViewport:400x200',
         'onResize:400x200',
       ]);
-      expect(camera.setLensProjectionCalls, 0);
 
       events.clear();
 
@@ -70,6 +69,7 @@ void main() {
                 height: 100,
                 child: ThermionWidget(
                   viewer: viewer,
+                  cameraResizePolicy: CameraResizePolicy.preserveHorizontalFov,
                   onResize: (width, height) async {
                     events.add('onResize:${width}x$height');
                   },
@@ -85,17 +85,16 @@ void main() {
 
       expect(events, [
         'resizeTexture:600x200',
-        'updateAspect:3.0',
+        'horizontalFov:70.0:0.25:500.0:3.0',
         'setViewport:600x200',
         'onResize:600x200',
       ]);
-      expect(camera.setLensProjectionCalls, 0);
       expect(tester.takeException(), isNull);
     },
   );
 
   testWidgets(
-    'ThermionWidget.create runs onResize before staged texture presentation',
+    'ThermionWidget.create with a fixed projection runs onResize before staged presentation',
     (tester) async {
       final events = <String>[];
       fakePlugin = _FakeThermionFlutterPlugin(
@@ -120,6 +119,7 @@ void main() {
                 height: height,
                 child: ThermionWidget.create(
                   viewerFactory: () async => viewer,
+                  cameraResizePolicy: CameraResizePolicy.fixed,
                   onResize: (w, h) async {
                     events.add('onResize:${w}x$h');
                   },
@@ -137,7 +137,6 @@ void main() {
 
       expect(events, [
         'createTexture:160x80',
-        'updateAspect:2.0',
         'setViewport:160x80',
         'onResize:160x80',
       ]);
@@ -151,13 +150,11 @@ void main() {
 
       expect(events, [
         'resizeTexture:240x80',
-        'updateAspect:3.0',
         'setViewport:240x80',
         'onResize:240x80',
         'prepareTextureForPresentation:240x80',
         'retireTextureAfterResize:160x80',
       ]);
-      expect(camera.setLensProjectionCalls, 0);
       expect(tester.takeException(), isNull);
     },
   );
@@ -284,22 +281,39 @@ class _FakeCamera implements Camera {
   _FakeCamera(this.events);
 
   final List<String> events;
-  int setLensProjectionCalls = 0;
+  @override
+  ThermionEntity getEntity() => 1;
 
   @override
-  Future<void> updateAspect(double aspect) async {
-    events.add('updateAspect:$aspect');
+  Future<double> getNear() async => 0.25;
+
+  @override
+  Future<double> getCullingFar() async => 500;
+
+  @override
+  Future<double> getHorizontalFieldOfView() async => 70;
+
+  @override
+  Future<double> getVerticalFieldOfView() async => 55;
+
+  @override
+  Future<void> setProjectionFromHorizontalFieldOfView(
+    double degrees,
+    double near,
+    double far,
+    double aspect,
+  ) async {
+    events.add('horizontalFov:$degrees:$near:$far:$aspect');
   }
 
   @override
-  Future setLensProjection({
-    double near = kNear,
-    double far = kFar,
-    double aspect = 1.0,
-    double focalLength = kFocalLength,
-  }) async {
-    setLensProjectionCalls++;
-    events.add('setLensProjection:$aspect');
+  Future<void> setProjectionFromVerticalFieldOfView(
+    double degrees,
+    double near,
+    double far,
+    double aspect,
+  ) async {
+    events.add('verticalFov:$degrees:$near:$far:$aspect');
   }
 
   @override

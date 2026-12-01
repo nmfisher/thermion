@@ -51,22 +51,25 @@ class ThermionViewerFFI extends ThermionViewer {
     _initialize();
   }
 
-  //
-  Future setViewport(int width, int height) async {
+  @override
+  Future setViewport(
+    int width,
+    int height, {
+    CameraResizePolicy cameraResizePolicy = CameraResizePolicy.preserveVerticalFov,
+  }) async {
     if (width <= 0 || height <= 0) {
       return;
     }
     await view.setViewport(width, height);
+    if (cameraResizePolicy == CameraResizePolicy.fixed) return;
 
-    final aspect = width.toDouble() / height.toDouble();
-    final updated = <Camera>{};
+    final aspect = width / height;
     for (final camera in _cameras) {
-      updated.add(camera);
-      await camera.updateAspect(aspect);
+      await cameraResizePolicy.applyTo(camera, aspect);
     }
     final activeCamera = await view.getCamera();
-    if (!updated.contains(activeCamera)) {
-      await activeCamera.updateAspect(aspect);
+    if (!_cameras.contains(activeCamera)) {
+      await cameraResizePolicy.applyTo(activeCamera, aspect);
     }
   }
 

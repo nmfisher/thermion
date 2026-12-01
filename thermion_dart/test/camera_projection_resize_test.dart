@@ -1,7 +1,6 @@
 import 'dart:math' as math;
 
 import 'package:test/test.dart';
-import 'package:thermion_dart/src/filament/src/implementation/ffi_camera.dart';
 import 'package:thermion_dart/src/filament/src/implementation/ffi_filament_app.dart';
 import 'package:thermion_dart/thermion_dart.dart';
 
@@ -36,7 +35,7 @@ void main() async {
     }
   }
 
-  test('orthographic projection set on active camera survives view.getCamera().updateAspect and setViewport', () async {
+  test('fixed policy resizes the viewport and preserves an orthographic projection', () async {
     await withHeadlessViewer((viewer) async {
       final activeCamera = await viewer.getActiveCamera();
       await activeCamera.setProjection(Projection.Orthographic, -10.0, 10.0, -5.0, 5.0, 0.1, 100.0);
@@ -44,20 +43,15 @@ void main() async {
       final expected = await activeCamera.getProjectionMatrix();
       expect(expected.storage[15], closeTo(1.0, 1e-6));
 
-      // Reproduces ThermionWidget._prepareTexture, which fetches a fresh
-      // FFICamera wrapper via view.getCamera() on surface create/resize.
-      final viewCamera = await viewer.view.getCamera();
-      expect(identical(activeCamera, viewCamera), isFalse);
-      await viewCamera.updateAspect(16.0 / 9.0);
-
-      _expectMatricesClose(await viewCamera.getProjectionMatrix(), expected);
-
-      await viewer.setViewport(1920, 1080);
+      await viewer.setViewport(1920, 1080, cameraResizePolicy: CameraResizePolicy.fixed);
+      final viewport = await viewer.view.getViewport();
+      expect(viewport.width, 1920);
+      expect(viewport.height, 1080);
       _expectMatricesClose(await activeCamera.getProjectionMatrix(), expected);
     });
   });
 
-  test('explicit perspective frustum and custom projection matrices are preserved on resize', () async {
+  test('fixed policy preserves an explicit perspective frustum and custom projection', () async {
     await withHeadlessViewer((viewer) async {
       final camera = await viewer.getActiveCamera();
 
@@ -66,8 +60,7 @@ void main() async {
       final expectedFrustum = await camera.getProjectionMatrix();
       expect(expectedFrustum.storage[15], closeTo(0.0, 1e-6));
 
-      await (await viewer.view.getCamera()).updateAspect(2.0);
-      await viewer.setViewport(800, 400);
+      await viewer.setViewport(800, 400, cameraResizePolicy: CameraResizePolicy.fixed);
       _expectMatricesClose(await camera.getProjectionMatrix(), expectedFrustum);
 
       // Custom projection matrix with culling planes.
@@ -75,10 +68,11 @@ void main() async {
       custom.setEntry(0, 2, 0.35);
       await camera.setProjectionMatrixWithCulling(custom, 0.25, 500.0);
       final expectedCustom = await camera.getProjectionMatrix();
+      final expectedCulling = await camera.getCullingProjectionMatrix();
 
-      await (await viewer.view.getCamera()).updateAspect(0.75);
-      await viewer.setViewport(600, 800);
+      await viewer.setViewport(600, 800, cameraResizePolicy: CameraResizePolicy.fixed);
       _expectMatricesClose(await camera.getProjectionMatrix(), expectedCustom);
+      _expectMatricesClose(await camera.getCullingProjectionMatrix(), expectedCulling);
     });
   });
 
@@ -102,29 +96,33 @@ void main() async {
     });
   });
 
-  test('horizontal and vertical FOV projections preserve FOV direction and degrees across resize', () async {
+  test('FOV policies preserve the selected angle and update the aspect ratio', () async {
     await withHeadlessViewer((viewer) async {
       final camera = await viewer.getActiveCamera();
 
       await camera.setProjectionFromHorizontalFieldOfView(70.0, 0.2, 200.0, 1.0);
-      await (await viewer.view.getCamera()).updateAspect(16.0 / 9.0);
+      await viewer.setViewport(1600, 900, cameraResizePolicy: CameraResizePolicy.preserveHorizontalFov);
+      final wide = await camera.getCullingProjectionMatrix();
+      expect(wide.entry(1, 1) / wide.entry(0, 0), closeTo(16 / 9, 1e-5));
       expect(await camera.getHorizontalFieldOfView(), closeTo(70.0, 1e-3));
       expect(await camera.getNear(), closeTo(0.2, 1e-5));
       expect(await camera.getCullingFar(), closeTo(200.0, 1e-3));
 
       await camera.setProjectionFromVerticalFieldOfView(55.0, 0.3, 300.0, 1.0);
-      await viewer.setViewport(1200, 600);
+      await viewer.setViewport(1200, 600, cameraResizePolicy: CameraResizePolicy.preserveVerticalFov);
+      final wider = await camera.getCullingProjectionMatrix();
+      expect(wider.entry(1, 1) / wider.entry(0, 0), closeTo(2, 1e-5));
       expect(await camera.getVerticalFieldOfView(), closeTo(55.0, 1e-3));
       expect(await camera.getNear(), closeTo(0.3, 1e-5));
       expect(await camera.getCullingFar(), closeTo(300.0, 1e-3));
     });
   });
 
-  test('switching back from orthographic to lens projection resumes aspect updates', () async {
+  test('a later resize can switch from fixed to automatic aspect updates', () async {
     await withHeadlessViewer((viewer) async {
       final camera = await viewer.getActiveCamera();
       await camera.setProjection(Projection.Orthographic, -4.0, 4.0, -4.0, 4.0, 0.1, 50.0);
-      await viewer.setViewport(1000, 500);
+      await viewer.setViewport(1000, 500, cameraResizePolicy: CameraResizePolicy.fixed);
       expect((await camera.getProjectionMatrix()).storage[15], closeTo(1.0, 1e-6));
 
       await camera.setLensProjection(near: 0.1, far: 100.0, aspect: 1.0, focalLength: 28.0);
@@ -138,23 +136,23 @@ void main() async {
     });
   });
 
-  test('newly created app camera updates default lens aspect and cleans up tracking on destroy', () async {
-    final camera = await app.createCamera() as FFICamera;
-    final address = camera.camera.address;
-    expect(app.cameraProjections.containsKey(address), isTrue);
+  test('default policy also updates an active camera created outside the viewer', () async {
+    await withHeadlessViewer((viewer) async {
+      final defaultCamera = await viewer.getActiveCamera();
+      final camera = await app.createCamera();
+      try {
+        await camera.setProjectionFromVerticalFieldOfView(60, 0.1, 100, 1);
+        await viewer.view.setCamera(camera);
+        await viewer.setViewport(800, 400);
 
-    final before = await camera.getProjectionMatrix();
-    await camera.updateAspect(2.0);
-    final after = await camera.getProjectionMatrix();
-    expect(after.storage[0], isNot(closeTo(before.storage[0], 1e-5)));
-
-    await expectLater(camera.updateAspect(double.nan), throwsFormatException);
-    await expectLater(camera.updateAspect(0.0), throwsFormatException);
-    await expectLater(camera.updateAspect(-1.0), throwsFormatException);
-    await expectLater(camera.updateAspect(double.infinity), throwsFormatException);
-
-    await camera.destroy();
-    expect(app.cameraProjections.containsKey(address), isFalse);
+        final projection = await camera.getCullingProjectionMatrix();
+        expect(projection.entry(1, 1) / projection.entry(0, 0), closeTo(2, 1e-5));
+        expect(await camera.getVerticalFieldOfView(), closeTo(60, 1e-3));
+      } finally {
+        await viewer.view.setCamera(defaultCamera);
+        await camera.destroy();
+      }
+    });
   });
 
   test('setViewport ignores zero dimensions and preserves the projection', () async {

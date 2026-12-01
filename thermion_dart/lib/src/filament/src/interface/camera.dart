@@ -84,16 +84,6 @@ abstract class Camera<T> extends NativeHandle {
     double focalLength = kFocalLength,
   });
 
-  /// Updates the aspect ratio when this camera uses an aspect-dependent
-  /// projection ([setLensProjection], [setProjectionFromHorizontalFieldOfView],
-  /// [setProjectionFromVerticalFieldOfView], or a newly created camera's
-  /// default lens projection).
-  ///
-  /// Does nothing when the camera uses an explicit frustum ([setProjection],
-  /// such as [Projection.Orthographic]) or a custom projection matrix
-  /// ([setProjectionMatrixWithCulling]).
-  Future<void> updateAspect(double aspect);
-
   Future<Matrix4> getViewMatrix();
   Future<Matrix4> getModelMatrix();
   Future<Matrix4> getProjectionMatrix();

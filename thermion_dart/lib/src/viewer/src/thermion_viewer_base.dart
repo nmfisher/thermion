@@ -4,6 +4,33 @@ import '../../filament/src/interface/defaults.dart';
 
 import 'dart:async';
 
+/// How a viewport resize affects the camera projection.
+enum CameraResizePolicy {
+  /// Keep the vertical field of view of a symmetric perspective camera.
+  preserveVerticalFov,
+
+  /// Keep the horizontal field of view of a symmetric perspective camera.
+  preserveHorizontalFov,
+
+  /// Keep the supplied projection, including orthographic and custom matrices.
+  fixed;
+
+  /// Applies this policy using the camera's current projection parameters.
+  Future<void> applyTo(Camera camera, double aspect) async {
+    if (this == fixed || camera.getEntity() == 0) return;
+
+    final near = await camera.getNear();
+    final far = await camera.getCullingFar();
+    if (this == preserveHorizontalFov) {
+      final fov = await camera.getHorizontalFieldOfView();
+      await camera.setProjectionFromHorizontalFieldOfView(fov, near, far, aspect);
+    } else {
+      final fov = await camera.getVerticalFieldOfView();
+      await camera.setProjectionFromVerticalFieldOfView(fov, near, far, aspect);
+    }
+  }
+}
+
 // A high-level interface for managing scene:
 // - adding/removing assets, lights and cameras
 // - setting post-processing options
@@ -252,9 +279,15 @@ abstract class ThermionViewer {
   // Enables/disables frustum culling.
   Future setViewFrustumCulling(bool enabled);
 
-  // Sets the viewport dimensions and updates aspect-dependent cameras
-  // (leaving explicit frustum and custom matrix projections unchanged).
-  Future setViewport(int width, int height);
+  /// Sets the viewport dimensions and applies [cameraResizePolicy] to the cameras.
+  ///
+  /// Use [CameraResizePolicy.fixed] to retain an explicit frustum or custom
+  /// projection. Resizes with a non-positive dimension are ignored.
+  Future setViewport(
+    int width,
+    int height, {
+    CameraResizePolicy cameraResizePolicy = CameraResizePolicy.preserveVerticalFov,
+  });
 
   //
   Future setLayerVisibility(VisibilityLayers layer, bool visible);

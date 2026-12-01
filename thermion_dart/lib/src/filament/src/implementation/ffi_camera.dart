@@ -5,31 +5,6 @@ import '../../../bindings/matrix_buffers.dart' as matrixBuffers;
 import 'ffi_filament_app.dart';
 import 'native_matrix4.dart';
 
-sealed class CameraAspectProjection {
-  const CameraAspectProjection();
-}
-
-final class DefaultLensAspectProjection extends CameraAspectProjection {
-  const DefaultLensAspectProjection();
-}
-
-final class LensAspectProjection extends CameraAspectProjection {
-  final double near;
-  final double far;
-  final double focalLength;
-
-  const LensAspectProjection({required this.near, required this.far, required this.focalLength});
-}
-
-final class FovAspectProjection extends CameraAspectProjection {
-  final double degrees;
-  final double near;
-  final double far;
-  final bool horizontal;
-
-  const FovAspectProjection({required this.degrees, required this.near, required this.far, required this.horizontal});
-}
-
 class FFICamera extends Camera<Pointer<TCamera>> {
   final Pointer<TCamera> camera;
 
@@ -50,7 +25,6 @@ class FFICamera extends Camera<Pointer<TCamera>> {
   @override
   Future setProjectionMatrixWithCulling(Matrix4 projectionMatrix, double near, double far) async {
     matrixBuffers.Camera_setCustomProjectionWithCullingFromBufferTypedData(camera, projectionMatrix.storage, near, far);
-    _app.cameraProjections.remove(camera.address);
   }
 
   //
@@ -84,12 +58,6 @@ class FFICamera extends Camera<Pointer<TCamera>> {
       throw FormatException('aspect must be positive, but was $aspect.');
     }
     Camera_setProjectionFromFov(camera, degrees, aspect, near, far, true);
-    _app.cameraProjections[camera.address] = FovAspectProjection(
-      degrees: degrees,
-      near: near,
-      far: far,
-      horizontal: true,
-    );
   }
 
   //
@@ -123,12 +91,6 @@ class FFICamera extends Camera<Pointer<TCamera>> {
       throw FormatException('aspect must be positive, but was $aspect.');
     }
     Camera_setProjectionFromFov(camera, degrees, aspect, near, far, false);
-    _app.cameraProjections[camera.address] = FovAspectProjection(
-      degrees: degrees,
-      near: near,
-      far: far,
-      horizontal: false,
-    );
   }
 
   ///
@@ -197,48 +159,6 @@ class FFICamera extends Camera<Pointer<TCamera>> {
     }
 
     Camera_setLensProjection(camera, near, far, aspect, focalLength);
-    _app.cameraProjections[camera.address] = LensAspectProjection(near: near, far: far, focalLength: focalLength);
-  }
-
-  @override
-  Future<void> updateAspect(double aspect) async {
-    if (aspect.isNaN) {
-      throw FormatException('aspect must not be NaN, but was $aspect.');
-    }
-    if (!aspect.isFinite || aspect <= 0) {
-      throw FormatException('aspect must be finite and positive, but was $aspect.');
-    }
-    if (camera == nullptr) {
-      return;
-    }
-
-    final projection = _app.cameraProjections[camera.address];
-    switch (projection) {
-      case null:
-        return;
-      case DefaultLensAspectProjection():
-        var near = await getNear();
-        if (near.abs() < 0.000001) {
-          near = kNear;
-        }
-        var far = await getCullingFar();
-        if (far.abs() < 0.000001) {
-          far = kFar;
-        }
-        var focalLength = await getFocalLength();
-        if (focalLength.abs() < 0.1) {
-          focalLength = kFocalLength;
-        }
-        await setLensProjection(near: near, far: far, aspect: aspect, focalLength: focalLength);
-      case LensAspectProjection(:final near, :final far, :final focalLength):
-        await setLensProjection(near: near, far: far, aspect: aspect, focalLength: focalLength);
-      case FovAspectProjection(:final degrees, :final near, :final far, :final horizontal):
-        if (horizontal) {
-          await setProjectionFromHorizontalFieldOfView(degrees, near, far, aspect);
-        } else {
-          await setProjectionFromVerticalFieldOfView(degrees, near, far, aspect);
-        }
-    }
   }
 
   ///
@@ -274,7 +194,6 @@ class FFICamera extends Camera<Pointer<TCamera>> {
 
   Future<void> setProjectionMatrixWithCullingNative(NativeMatrix4 matrix, double near, double far) async {
     Camera_setCustomProjectionWithCullingNative(camera, matrix.getNativeHandle(), near, far);
-    _app.cameraProjections.remove(camera.address);
   }
 
   @override
@@ -391,11 +310,9 @@ class FFICamera extends Camera<Pointer<TCamera>> {
     double far,
   ) async {
     Camera_setProjection(camera, projection.index, left, right, bottom, top, near, far);
-    _app.cameraProjections.remove(camera.address);
   }
 
   Future destroy() async {
-    _app.cameraProjections.remove(camera.address);
     await withVoidCallback(
       (requestId, cb) => Engine_destroyCameraJobThread(_app.jobThreadHandle, _app.engine, camera, requestId, cb),
     );
