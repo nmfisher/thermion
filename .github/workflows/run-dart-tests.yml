@@ -123,6 +123,7 @@ jobs:
             test/filament_cache_layout_test.dart \
             test/ffi_string_callback_test.dart \
             test/frame_scheduler_finalize_test.dart \
+            test/camera_projection_resize_test.dart \
             test/asset_tests.dart \
             test/instancing_tests.dart \
             test/light_tests.dart \
@@ -169,6 +170,7 @@ jobs:
           dart test -j1 `
             test/ffi_string_callback_test.dart `
             test/frame_scheduler_finalize_test.dart `
+            test/camera_projection_resize_test.dart `
             test/asset_tests.dart `
             test/instancing_tests.dart `
             test/light_tests.dart `
@@ -289,6 +291,7 @@ jobs:
           dart test -j1 \
             test/ffi_string_callback_test.dart \
             test/frame_scheduler_finalize_test.dart \
+            test/camera_projection_resize_test.dart \
             test/asset_tests.dart \
             test/viewer_lifecycle_test.dart \
             test/asset_lifecycle_test.dart \

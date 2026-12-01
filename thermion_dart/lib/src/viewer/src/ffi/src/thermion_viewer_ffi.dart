@@ -1,15 +1,20 @@
 import 'dart:async';
 import 'dart:math' show pi;
+
 import 'package:thermion_dart/src/filament/src/implementation/ffi_indirect_light.dart';
 import 'package:thermion_dart/src/filament/src/implementation/ffi_ktx1_bundle.dart';
 import 'package:thermion_dart/src/filament/src/implementation/ffi_skybox.dart';
 import 'package:thermion_dart/src/filament/src/implementation/ffi_texture.dart';
 import 'package:thermion_dart/src/filament/src/interface/scene.dart';
+
 import '../../../../filament/src/implementation/grid_overlay.dart';
+
 import 'package:thermion_dart/thermion_dart.dart';
+
 import '../../../../filament/src/implementation/ffi_asset.dart';
 import '../../../../filament/src/implementation/ffi_scene.dart';
 import '../../../../filament/src/implementation/ffi_filament_app.dart';
+
 import 'package:vector_math/vector_math_64.dart' as v64;
 import 'package:logging/logging.dart';
 
@@ -49,23 +54,19 @@ class ThermionViewerFFI extends ThermionViewer {
   //
   Future setViewport(int width, int height) async {
     await view.setViewport(width.toInt(), height.toInt());
+    if (width <= 0 || height <= 0) {
+      return;
+    }
 
+    final aspect = width.toDouble() / height.toDouble();
+    final updated = <Camera>{};
     for (final camera in _cameras) {
-      var near = await camera.getNear();
-      if (near.abs() < 0.000001) {
-        near = kNear;
-      }
-      var far = await camera.getCullingFar();
-      if (far.abs() < 0.000001) {
-        far = kFar;
-      }
-
-      var aspect = width.toDouble() / height.toDouble();
-      var focalLength = await camera.getFocalLength();
-      if (focalLength.abs() < 0.1) {
-        focalLength = kFocalLength;
-      }
-      await camera.setLensProjection(near: near, far: far, aspect: aspect, focalLength: focalLength);
+      updated.add(camera);
+      await camera.updateAspect(aspect);
+    }
+    final activeCamera = await view.getCamera();
+    if (!updated.contains(activeCamera)) {
+      await activeCamera.updateAspect(aspect);
     }
   }
 

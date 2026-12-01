@@ -9,12 +9,16 @@ import 'texture_bootstrap.dart';
 import 'package:thermion_flutter/thermion_flutter.dart';
 
 typedef ThermionViewerFactory = Future<ThermionViewer> Function();
+typedef ThermionResizeCallback = FutureOr<void> Function(int width, int height);
 
 class ThermionWidget extends StatefulWidget {
   /// Renders an existing [viewer]. Its creation and disposal remain the
   /// caller's responsibility.
-  const ThermionWidget({Key? key, required ThermionViewer viewer})
-    : this._(key: key, viewer: viewer);
+  const ThermionWidget({
+    Key? key,
+    required ThermionViewer viewer,
+    ThermionResizeCallback? onResize,
+  }) : this._(key: key, viewer: viewer, onResize: onResize);
 
   /// Creates and owns a viewer when this widget enters the tree.
   ///
@@ -30,13 +34,20 @@ class ThermionWidget extends StatefulWidget {
     Key? key,
     required ThermionViewerFactory viewerFactory,
     Widget initial = const SizedBox.shrink(),
-  }) : this._(key: key, viewerFactory: viewerFactory, initial: initial);
+    ThermionResizeCallback? onResize,
+  }) : this._(
+         key: key,
+         viewerFactory: viewerFactory,
+         initial: initial,
+         onResize: onResize,
+       );
 
   const ThermionWidget._({
     super.key,
     this.viewer,
     this.viewerFactory,
     this.initial = const SizedBox.shrink(),
+    this.onResize,
   });
 
   /// The viewer whose content will be rendered, when supplied by the caller.
@@ -47,6 +58,11 @@ class ThermionWidget extends StatefulWidget {
 
   /// Displayed until a viewer returned by [viewerFactory] is ready.
   final Widget initial;
+
+  /// Invoked with physical pixel dimensions whenever the rendering surface is
+  /// initially allocated or resized, after the viewport and any
+  /// aspect-dependent camera projection have been updated.
+  final ThermionResizeCallback? onResize;
 
   @override
   State<ThermionWidget> createState() => _ThermionWidgetState();
@@ -165,19 +181,15 @@ class _ThermionWidgetState extends State<ThermionWidget> {
     PlatformTextureDescriptor descriptor,
   ) async {
     final view = viewer.view;
-    var camera = await view.getCamera();
-    var near = await camera.getNear();
-    var far = await camera.getCullingFar();
-    var focalLength = await camera.getFocalLength();
-
-    await camera.setLensProjection(
-      near: near,
-      far: far,
-      focalLength: focalLength,
-      aspect: descriptor.width.toDouble() / descriptor.height.toDouble(),
-    );
+    if (descriptor.width > 0 && descriptor.height > 0) {
+      final camera = await view.getCamera();
+      await camera.updateAspect(
+        descriptor.width.toDouble() / descriptor.height.toDouble(),
+      );
+    }
 
     await view.setViewport(descriptor.width, descriptor.height);
+    await widget.onResize?.call(descriptor.width, descriptor.height);
   }
 }
 

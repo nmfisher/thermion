@@ -1,5 +1,7 @@
 import 'package:thermion_dart/thermion_dart.dart';
+
 import '../../filament/src/interface/defaults.dart';
+
 import 'dart:async';
 
 // A high-level interface for managing scene:
@@ -250,7 +252,8 @@ abstract class ThermionViewer {
   // Enables/disables frustum culling.
   Future setViewFrustumCulling(bool enabled);
 
-  // Sets the viewport sizes and updates all cameras to use the new aspect ratio.
+  // Sets the viewport dimensions and updates aspect-dependent cameras
+  // (leaving explicit frustum and custom matrix projections unchanged).
   Future setViewport(int width, int height);
 
   //
