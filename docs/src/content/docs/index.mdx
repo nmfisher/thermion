@@ -6,21 +6,11 @@ pagefind: false
 
 import ThermionShowcase from '../../components/ThermionShowcase.astro';
 
-Thermion brings 3D rendering to Dart and Flutter. Load a glTF model, light
-and animate it, and display it on mobile, desktop, or the web.
+Thermion wraps Google's [Filament](https://google.github.io/filament/) physically-based rendering package to provide cross-platform real-time rendering for Dart and
+Flutter.
 
-[Show your first model in Flutter](/quickstart/)
-
-## Live examples
-
-Use the dropdown to switch scenes. Drag the scene to look around, or
-[open the full gallery](/gallery/).
+This gives developers the opportunity to create full 3D applications with full PBR support in a single unified codebase across macOS, iOS, Linux, Windows and WebGL/WebGPU.
 
 <ThermionShowcase />
 
-## Use it at the level you need
-
-- Start with `ViewerWidget` to display a model in a Flutter app.
-- Use `ThermionViewer` to [build a scene](/viewer/) and control its models,
-  cameras, lighting, and animation.
-- Use `FilamentApp` for [multiple views or headless rendering](/build_configuration/#render-with-filamentapp).
+[Quick start](/quickstart/) · [Viewer API](/viewer/)
