@@ -25,6 +25,41 @@ vector (defaults to `+Y`).
 You can create additional cameras with `viewer.createCamera()` and switch
 between them with `viewer.setActiveCamera(camera)`.
 
+## Camera projection on resize
+
+`ThermionWidget`, `ThermionWidget.create`, and `ThermionViewer.setViewport`
+accept a `cameraResizePolicy` that controls what happens to the camera projection
+when the viewport changes size.
+
+| Policy | Resize behavior |
+| --- | --- |
+| `CameraResizePolicy.preserveVerticalFov` | The default. Keeps the vertical angle of a symmetric perspective camera. A wider viewport shows more to the sides. |
+| `CameraResizePolicy.preserveHorizontalFov` | Keeps the horizontal angle of a symmetric perspective camera. A wider viewport shows less above and below. |
+| `CameraResizePolicy.fixed` | Keeps the existing projection. Use it for an orthographic camera, an asymmetric frustum, or a custom projection matrix. |
+
+Pass `fixed` to a Flutter widget that displays a custom projection.
+
+```dart
+ThermionWidget(
+  viewer: viewer,
+  cameraResizePolicy: CameraResizePolicy.fixed,
+)
+```
+
+If your custom projection needs to track the surface size, use the widget's
+`onResize` callback with `CameraResizePolicy.fixed`. The callback receives the
+new width and height in physical pixels after the viewport is updated.
+
+Dart and web callers can pass the policy when resizing the viewer.
+
+```dart
+await viewer.setViewport(
+  width,
+  height,
+  cameraResizePolicy: CameraResizePolicy.fixed,
+);
+```
+
 ## Input handlers
 
 Camera controls are driven by an `InputHandler`. Thermion ships

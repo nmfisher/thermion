@@ -9,6 +9,12 @@ Earlier entries are consolidated. [Original detailed history](https://github.com
 - `View.getCamera()` now returns `Future<Camera?>`. Handle a null result when the
   view has no camera attached.
 
+### Added
+
+- `ThermionWidget` and `ThermionViewer.setViewport` accept a
+  `CameraResizePolicy`. The default preserves vertical field of view. Choose
+  `fixed` to retain an orthographic or custom projection on resize.
+
 ### Known issues
 
 #### Linux X11 OpenGL startup on older drivers
