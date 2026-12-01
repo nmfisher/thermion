@@ -11,6 +11,7 @@ import 'package:logging/logging.dart';
 // ignore: implementation_imports
 import 'package:thermion_dart/src/bindings/src/thermion_dart_ffi.g.dart'
     show
+        FrameScheduler_finalize,
         FrameScheduler_startWithCallback,
         FrameScheduler_stop,
         FrameTickCallbackFunction,
@@ -82,6 +83,25 @@ class FrameScheduler {
   ffi.NativeCallable<FrameTickCallbackFunction>? _tickCallable;
   ReceivePort? _framePort;
 
+  // Used as a Dart VM shutdown hook, NOT for garbage collection:
+  // On macOS Cmd-Q (and sudden engine teardown), Flutter shuts down the Dart VM
+  // without detaching plugins. If the native display link ticks our
+  // NativeCallable.listener after VM shutdown, the process aborts in
+  // DLRT_GetFfiCallbackMetadata.
+  //
+  // The Dart VM runs all attached NativeFinalizers during isolate-group
+  // shutdown *before* tearing down FFI callbacks, so attaching this to a
+  // static (never-GC'd) token guarantees FrameScheduler_stop() runs on quit
+  // and can never fire mid-process on a background GC thread (e.g. if a
+  // FrameScheduler.forTesting instance is collected). `ffi.nullptr` is passed
+  // as the token because the C scheduler is a static singleton and needs no
+  // instance pointer.
+  static final _shutdownToken = _ShutdownToken();
+  static final _shutdownStop = ffi.NativeFinalizer(
+    ffi.Native.addressOf<ffi.NativeFinalizerFunction>(FrameScheduler_finalize),
+  );
+  static bool _shutdownStopAttached = false;
+
   int Function()? _flutterTargetFps;
   int _flutterAppliedFpsLimit = 0;
   int _nextFlutterFrameUs = 0;
@@ -121,6 +141,12 @@ class FrameScheduler {
     if (_active) return;
     _active = true;
     final generation = ++_sourceGeneration;
+    if (!_shutdownStopAttached) {
+      // Attach once to a static root so the finalizer only runs at isolate-
+      // group shutdown, never during normal GC.
+      _shutdownStop.attach(_shutdownToken, ffi.nullptr);
+      _shutdownStopAttached = true;
+    }
 
     final usePortMode =
         kDebugMode &&
@@ -401,3 +427,5 @@ class FrameScheduler {
     return true;
   }
 }
+
+final class _ShutdownToken implements ffi.Finalizable {}

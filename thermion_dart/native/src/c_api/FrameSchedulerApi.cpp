@@ -72,6 +72,13 @@ extern "C"
 #endif
   }
 
+  // NativeFinalizer callback (`void (*)(void*)`) used as a Dart VM shutdown
+  // hook; `token` is unused because `_frameScheduler` is a static singleton.
+  EMSCRIPTEN_KEEPALIVE void FrameScheduler_finalize(void* token) {
+    (void)token;
+    FrameScheduler_stop();
+  }
+
 #ifndef __EMSCRIPTEN__
   static bool _dartApiInitialized = false;
 #endif

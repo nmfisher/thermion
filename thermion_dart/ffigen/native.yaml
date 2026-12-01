@@ -15,10 +15,12 @@ functions:
     include:
       - '.*'
     exclude:
-      # FrameScheduler_stop joins the scheduler callback thread. Blocking
-      # functions must not be Dart FFI leaf calls. This excludes it only from
+      # FrameScheduler_stop (and its NativeFinalizer adapter
+      # FrameScheduler_finalize) joins the scheduler callback thread. Blocking
+      # functions must not be Dart FFI leaf calls. This excludes them only from
       # isLeaf:true, not from the bindings.
       - 'FrameScheduler_stop'
+      - 'FrameScheduler_finalize'
       # Frame history entry points use normal VM transitions, including the
       # queued wrapper. Direct calls can wait for the engine API lock.
       - 'Renderer_getFrameInfoHistory'
