@@ -1,5 +1,7 @@
-# Build artifacts — produced by `dart compile wasm` + downloaded by the
-# thermion_dart build hook at pub/build time. Do not commit.
+# Compiled gallery entry points and downloaded renderer.
+web/main.dart.js
+web/main.dart.js.deps
+web/main.dart.js.map
 web/main.wasm
 web/main.mjs
 web/main.mjs.deps

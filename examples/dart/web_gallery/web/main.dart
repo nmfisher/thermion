@@ -80,9 +80,7 @@ Future<void> _boot() async {
   }
 
   if (setup == null) {
-    info.textContent =
-        "Unknown example '$exampleName'. Available: ${galleryScenes.keys.join(', ')}";
-    return;
+    throw ArgumentError("Unknown example '$exampleName'. Available: ${galleryScenes.keys.join(', ')}");
   }
 
   // The canvas element is transferred to the worker (transferControlToOffscreen)
@@ -279,7 +277,6 @@ Future<void> _boot() async {
       final element = document.getElementById('error') as HTMLElement?;
       if (element != null) {
         element.textContent = '$error\n$stack';
-        element.style.display = 'block';
       }
     }));
   }).toJS;
