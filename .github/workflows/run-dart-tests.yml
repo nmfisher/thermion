@@ -939,11 +939,11 @@ jobs:
           - name: Linux
             artifact: dart-test-output-Linux
             baseline_asset: dart-test-output-Linux.zip
-            baseline_sha256: 04cd077893add32e8893cf389d4b8d21d2fd8af534374c100038f3f0b7d9aab5
+            baseline_sha256: ea40d5c83dc5747aa7d35898385c4d49fbda0d105927f1b4b2d055a6ebeea7d4
           - name: Windows
             artifact: dart-test-output-Windows
             baseline_asset: dart-test-output-Windows.zip
-            baseline_sha256: c537c925f8cd7d50762f1c617e20eeaab179eb746bbae855bd9b2b2ae2043d41
+            baseline_sha256: 1d80a32abd1fa7a94b49c107a3e7979ec83d9f6b0d2fb1a15154209b2b0e5562
           - name: macOS
             artifact: dart-test-output-macOS
             baseline_asset: dart-test-output-macOS.zip
@@ -951,7 +951,7 @@ jobs:
           - name: Linux opengl-only
             artifact: dart-material-output-Linux opengl-only
             baseline_asset: dart-material-output-Linux-opengl-only.zip
-            baseline_sha256: a903567d420f6de5587c7827982db82146a583e3ac30cbf106ed2d3641ea8aea
+            baseline_sha256: 5162bb79452385d24ea97c883a484654434f7c7a6d6c60e2599e8af5e4a12d4f
           - name: Windows vulkan-only
             artifact: dart-material-output-Windows vulkan-only
             baseline_asset: dart-material-output-Windows-vulkan-only.zip
@@ -974,7 +974,7 @@ jobs:
           # with the approved PNG paths. Add --publish to upload and advance
           # these pins. Each version records its provenance in baseline-review.json.
           BASELINE_BASE_URL: https://pub-c8b6266320924116aaddce03b5313c0a.r2.dev/render-baselines
-          BASELINE_ID: run-46138063172-758173193f9563291143
+          BASELINE_ID: run-46602050511-931d74fac90e8c278c33
           BASELINE_ASSET: ${{ matrix.baseline_asset }}
           BASELINE_SHA256: ${{ matrix.baseline_sha256 }}
         run: |
