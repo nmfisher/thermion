@@ -11,9 +11,10 @@ Earlier entries are consolidated. [Original detailed history](https://github.com
 
 ### Added
 
-- `ThermionWidget` and `ThermionViewer.setViewport` accept a
-  `CameraResizePolicy`. The default preserves vertical field of view. Choose
-  `fixed` to retain an orthographic or custom projection on resize.
+- `ThermionViewer.setCameraResizePolicy(camera, policy)` configures resizing
+  per camera for both Flutter layout and manual viewport changes. The default
+  preserves vertical field of view. Use `fixed` for an orthographic or custom
+  projection.
 
 ### Known issues
 

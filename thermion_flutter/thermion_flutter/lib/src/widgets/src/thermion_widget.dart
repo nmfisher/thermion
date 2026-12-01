@@ -17,15 +17,8 @@ class ThermionWidget extends StatefulWidget {
   const ThermionWidget({
     Key? key,
     required ThermionViewer viewer,
-    CameraResizePolicy cameraResizePolicy =
-        CameraResizePolicy.preserveVerticalFov,
     ThermionResizeCallback? onResize,
-  }) : this._(
-         key: key,
-         viewer: viewer,
-         cameraResizePolicy: cameraResizePolicy,
-         onResize: onResize,
-       );
+  }) : this._(key: key, viewer: viewer, onResize: onResize);
 
   /// Creates and owns a viewer when this widget enters the tree.
   ///
@@ -41,14 +34,11 @@ class ThermionWidget extends StatefulWidget {
     Key? key,
     required ThermionViewerFactory viewerFactory,
     Widget initial = const SizedBox.shrink(),
-    CameraResizePolicy cameraResizePolicy =
-        CameraResizePolicy.preserveVerticalFov,
     ThermionResizeCallback? onResize,
   }) : this._(
          key: key,
          viewerFactory: viewerFactory,
          initial: initial,
-         cameraResizePolicy: cameraResizePolicy,
          onResize: onResize,
        );
 
@@ -57,7 +47,6 @@ class ThermionWidget extends StatefulWidget {
     this.viewer,
     this.viewerFactory,
     this.initial = const SizedBox.shrink(),
-    required this.cameraResizePolicy,
     this.onResize,
   });
 
@@ -69,12 +58,6 @@ class ThermionWidget extends StatefulWidget {
 
   /// Displayed until a viewer returned by [viewerFactory] is ready.
   final Widget initial;
-
-  /// Controls how the active camera responds to a surface resize.
-  ///
-  /// Use [CameraResizePolicy.fixed] with an orthographic or custom projection.
-  /// [onResize] can then adjust that projection before presentation.
-  final CameraResizePolicy cameraResizePolicy;
 
   /// Invoked with physical pixel dimensions whenever the rendering surface is
   /// initially allocated or resized, after the viewport and any
@@ -201,14 +184,7 @@ class _ThermionWidgetState extends State<ThermionWidget> {
     final height = descriptor.height;
     if (width <= 0 || height <= 0) return;
 
-    final view = viewer.view;
-    final policy = widget.cameraResizePolicy;
-    if (policy != CameraResizePolicy.fixed) {
-      final camera = await view.getCamera();
-      if (camera != null) await policy.applyTo(camera, width / height);
-    }
-
-    await view.setViewport(width, height);
+    await viewer.setViewport(width, height);
     await widget.onResize?.call(width, height);
   }
 }

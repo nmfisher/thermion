@@ -279,15 +279,22 @@ abstract class ThermionViewer {
   // Enables/disables frustum culling.
   Future setViewFrustumCulling(bool enabled);
 
-  /// Sets the viewport dimensions and applies [cameraResizePolicy] to the cameras.
+  /// Sets the viewport dimensions and applies each camera's resize policy.
   ///
-  /// Use [CameraResizePolicy.fixed] to retain an explicit frustum or custom
-  /// projection. Throws [ArgumentError] if [width] or [height] is non-positive.
-  Future setViewport(
-    int width,
-    int height, {
-    CameraResizePolicy cameraResizePolicy = CameraResizePolicy.preserveVerticalFov,
-  });
+  /// Resizes all viewer-owned cameras, including inactive ones, and the active
+  /// camera if it was created elsewhere. Throws [ArgumentError] if either
+  /// dimension is non-positive.
+  Future setViewport(int width, int height);
+
+  /// Sets how this viewer resizes [camera] on subsequent viewport changes.
+  /// Use [CameraResizePolicy.fixed] for an orthographic or custom projection.
+  /// The override follows the camera entity until [destroyCamera] or viewer
+  /// disposal. Set [CameraResizePolicy.preserveVerticalFov] to clear it.
+  void setCameraResizePolicy(Camera camera, CameraResizePolicy policy);
+
+  /// Returns the policy for [camera] in this viewer. The default is
+  /// [CameraResizePolicy.preserveVerticalFov].
+  CameraResizePolicy getCameraResizePolicy(Camera camera);
 
   //
   Future setLayerVisibility(VisibilityLayers layer, bool visible);

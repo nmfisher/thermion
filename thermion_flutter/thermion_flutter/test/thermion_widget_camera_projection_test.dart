@@ -16,11 +16,10 @@ void main() {
   });
 
   testWidgets(
-    'ThermionWidget applies its FOV policy and invokes onResize on create and resize',
+    'ThermionWidget resizes the viewer before onResize on create and resize',
     (tester) async {
       final events = <String>[];
-      final camera = _FakeCamera(events);
-      final view = _FakeView(camera, events);
+      final view = _FakeView(events);
       final viewer = _FakeViewer(view, events);
 
       await tester.pumpWidget(
@@ -50,7 +49,6 @@ void main() {
 
       expect(events, [
         'createTexture:400x200',
-        'verticalFov:55.0:0.25:500.0:2.0',
         'setViewport:400x200',
         'onResize:400x200',
       ]);
@@ -69,7 +67,6 @@ void main() {
                 height: 100,
                 child: ThermionWidget(
                   viewer: viewer,
-                  cameraResizePolicy: CameraResizePolicy.preserveHorizontalFov,
                   onResize: (width, height) async {
                     events.add('onResize:${width}x$height');
                   },
@@ -85,7 +82,6 @@ void main() {
 
       expect(events, [
         'resizeTexture:600x200',
-        'horizontalFov:70.0:0.25:500.0:3.0',
         'setViewport:600x200',
         'onResize:600x200',
       ]);
@@ -94,7 +90,7 @@ void main() {
   );
 
   testWidgets(
-    'ThermionWidget.create with a fixed projection runs onResize before staged presentation',
+    'ThermionWidget.create resizes the viewer and runs onResize before staged presentation',
     (tester) async {
       final events = <String>[];
       fakePlugin = _FakeThermionFlutterPlugin(
@@ -103,8 +99,7 @@ void main() {
       );
       ThermionFlutterPlugin.instance = fakePlugin;
 
-      final camera = _FakeCamera(events);
-      final view = _FakeView(camera, events);
+      final view = _FakeView(events);
       final viewer = _FakeViewer(view, events);
 
       Widget buildForSize(double width, double height) {
@@ -119,7 +114,6 @@ void main() {
                 height: height,
                 child: ThermionWidget.create(
                   viewerFactory: () async => viewer,
-                  cameraResizePolicy: CameraResizePolicy.fixed,
                   onResize: (w, h) async {
                     events.add('onResize:${w}x$h');
                   },
@@ -251,6 +245,11 @@ class _FakeViewer implements ThermionViewer {
   final List<String> events;
 
   @override
+  Future<void> setViewport(int width, int height) async {
+    events.add('setViewport:${width}x$height');
+  }
+
+  @override
   Future<void> dispose() async {
     events.add('viewerDispose');
   }
@@ -260,58 +259,8 @@ class _FakeViewer implements ThermionViewer {
 }
 
 class _FakeView implements View {
-  _FakeView(this.camera, this.events);
-
-  final _FakeCamera camera;
+  _FakeView(this.events);
   final List<String> events;
-
-  @override
-  Future<Camera?> getCamera() async => camera;
-
-  @override
-  Future setViewport(int width, int height) async {
-    events.add('setViewport:${width}x$height');
-  }
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
-
-class _FakeCamera implements Camera {
-  _FakeCamera(this.events);
-
-  final List<String> events;
-  @override
-  Future<double> getNear() async => 0.25;
-
-  @override
-  Future<double> getCullingFar() async => 500;
-
-  @override
-  Future<double> getHorizontalFieldOfView() async => 70;
-
-  @override
-  Future<double> getVerticalFieldOfView() async => 55;
-
-  @override
-  Future<void> setProjectionFromHorizontalFieldOfView(
-    double degrees,
-    double near,
-    double far,
-    double aspect,
-  ) async {
-    events.add('horizontalFov:$degrees:$near:$far:$aspect');
-  }
-
-  @override
-  Future<void> setProjectionFromVerticalFieldOfView(
-    double degrees,
-    double near,
-    double far,
-    double aspect,
-  ) async {
-    events.add('verticalFov:$degrees:$near:$far:$aspect');
-  }
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
