@@ -163,8 +163,8 @@ void main() async {
   test('setViewport resizes a view with a detached camera', () async {
     await withHeadlessViewer((viewer) async {
       await viewer.view.setCamera(null);
-      expect(await viewer.view.getCameraOrNull(), isNull);
-      await expectLater(viewer.view.getCamera(), throwsStateError);
+      expect(await viewer.view.getCamera(), isNull);
+      await expectLater(viewer.getActiveCamera(), throwsStateError);
 
       await viewer.setViewport(800, 400);
       final viewport = await viewer.view.getViewport();

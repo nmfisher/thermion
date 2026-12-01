@@ -2,6 +2,13 @@
 
 Earlier entries are consolidated. [Original detailed history](https://github.com/nmfisher/thermion/blob/29a53ae682891be0aed05c59fe7ad5f490d2e44e/CHANGELOG.md).
 
+## Unreleased
+
+### Breaking changes
+
+- `View.getCamera()` now returns `Future<Camera?>`. Handle a null result when the
+  view has no camera attached.
+
 ## 0.8.0
 
 This release uses Filament 1.77.2.

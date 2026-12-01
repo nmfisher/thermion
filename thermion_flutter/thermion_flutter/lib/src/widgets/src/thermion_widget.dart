@@ -204,7 +204,7 @@ class _ThermionWidgetState extends State<ThermionWidget> {
     final view = viewer.view;
     final policy = widget.cameraResizePolicy;
     if (policy != CameraResizePolicy.fixed) {
-      final camera = await view.getCameraOrNull();
+      final camera = await view.getCamera();
       if (camera != null) await policy.applyTo(camera, width / height);
     }
 

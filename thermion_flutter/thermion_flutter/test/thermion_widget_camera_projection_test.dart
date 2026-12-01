@@ -266,7 +266,7 @@ class _FakeView implements View {
   final List<String> events;
 
   @override
-  Future<Camera?> getCameraOrNull() async => camera;
+  Future<Camera?> getCamera() async => camera;
 
   @override
   Future setViewport(int width, int height) async {

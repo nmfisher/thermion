@@ -477,11 +477,8 @@ abstract class View<T> extends NativeHandle<T> {
 
   Future setCamera(Camera? camera);
 
-  /// Returns the attached camera. Throws [StateError] if the view has no camera.
-  Future<Camera> getCamera();
-
   /// Returns the attached camera, or null if the view has no camera.
-  Future<Camera?> getCameraOrNull() => getCamera();
+  Future<Camera?> getCamera();
 
   Future setPostProcessing(bool enabled);
   Future setAntiAliasing(bool msaa, bool fxaa, bool taa);

@@ -88,7 +88,7 @@ void main() async {
         return -viewMatrix.forward;
       }).toList();
 
-      final camera = await viewer.view.getCamera();
+      final camera = await viewer.getActiveCamera();
 
       final (numCameraPositions, width, height, channels) = (
         cameraPositions.length,
@@ -151,7 +151,7 @@ void main() async {
         return forward;
       }).toList();
 
-      final camera = await viewer.view.getCamera();
+      final camera = await viewer.getActiveCamera();
       final vp = await viewer.view.getViewport();
       final (width, height) = (vp.width, vp.height);
 
@@ -217,7 +217,7 @@ void main() async {
         viewMatrix.invert();
         return -viewMatrix.forward;
       }).toList();
-      final camera = await viewer.view.getCamera();
+      final camera = await viewer.getActiveCamera();
       await camera.setLensProjection(near: 0.75, far: 100);
       final vp = await viewer.view.getViewport();
 

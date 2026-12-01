@@ -88,7 +88,7 @@ void main() async {
     late double error;
     await scene().execute((result) async {
       final view = result.viewer.view;
-      final camera = await view.getCamera();
+      final camera = await result.viewer.getActiveCamera();
       final vp = await view.getViewport();
       await view.setAntiAliasing(false, false, true);
       await view.setTemporalAntiAliasingOptions(options);
