@@ -28,14 +28,7 @@ import 'package:thermion_dart/src/bindings/src/thermion_dart_ffi.g.dart'
 ///   Hot-restart safe — messages to dead ports are silently dropped.
 /// - **Flutter-synced** (Linux): Flutter's persistent frame callback drives
 ///   the same Dart callback pipeline as the native display-link sources.
-///
-/// The first native start attaches a [ffi.NativeFinalizer] that stops the
-/// native scheduler when the isolate group shuts down. A platform display
-/// link keeps ticking on its own thread until stopped, and a tick that
-/// reaches a direct callback after the Dart VM shuts down aborts the
-/// process. On macOS the engine shuts the VM down as the app terminates,
-/// without detaching plugins, so this is the stop that runs on every quit.
-class FrameScheduler implements ffi.Finalizable {
+class FrameScheduler {
   FrameScheduler._({
     int Function()? sourceClockUs,
     int Function()? steadyClockUs,
@@ -90,13 +83,24 @@ class FrameScheduler implements ffi.Finalizable {
   ffi.NativeCallable<FrameTickCallbackFunction>? _tickCallable;
   ReceivePort? _framePort;
 
+  // Used as a Dart VM shutdown hook, NOT for garbage collection:
+  // On macOS Cmd-Q (and sudden engine teardown), Flutter shuts down the Dart VM
+  // without detaching plugins. If the native display link ticks our
+  // NativeCallable.listener after VM shutdown, the process aborts in
+  // DLRT_GetFfiCallbackMetadata.
+  //
+  // The Dart VM runs all attached NativeFinalizers during isolate-group
+  // shutdown *before* tearing down FFI callbacks, so attaching this to a
+  // static (never-GC'd) token guarantees FrameScheduler_stop() runs on quit
+  // and can never fire mid-process on a background GC thread (e.g. if a
+  // FrameScheduler.forTesting instance is collected). `ffi.nullptr` is passed
+  // as the token because the C scheduler is a static singleton and needs no
+  // instance pointer.
+  static final _shutdownToken = _ShutdownToken();
   static final _shutdownStop = ffi.NativeFinalizer(
-    ffi.Native.addressOf<
-          ffi.NativeFunction<ffi.Void Function(ffi.Pointer<ffi.Void>)>
-        >(FrameScheduler_finalize)
-        .cast(),
+    ffi.Native.addressOf<ffi.NativeFinalizerFunction>(FrameScheduler_finalize),
   );
-  bool _shutdownStopAttached = false;
+  static bool _shutdownStopAttached = false;
 
   int Function()? _flutterTargetFps;
   int _flutterAppliedFpsLimit = 0;
@@ -138,7 +142,9 @@ class FrameScheduler implements ffi.Finalizable {
     _active = true;
     final generation = ++_sourceGeneration;
     if (!_shutdownStopAttached) {
-      _shutdownStop.attach(this, ffi.nullptr);
+      // Attach once to a static root so the finalizer only runs at isolate-
+      // group shutdown, never during normal GC.
+      _shutdownStop.attach(_shutdownToken, ffi.nullptr);
       _shutdownStopAttached = true;
     }
 
@@ -421,3 +427,5 @@ class FrameScheduler implements ffi.Finalizable {
     return true;
   }
 }
+
+final class _ShutdownToken implements ffi.Finalizable {}
