@@ -282,7 +282,7 @@ abstract class ThermionViewer {
   /// Sets the viewport dimensions and applies [cameraResizePolicy] to the cameras.
   ///
   /// Use [CameraResizePolicy.fixed] to retain an explicit frustum or custom
-  /// projection. Resizes with a non-positive dimension are ignored.
+  /// projection. Throws [ArgumentError] if [width] or [height] is non-positive.
   Future setViewport(
     int width,
     int height, {

@@ -173,14 +173,16 @@ void main() async {
     });
   });
 
-  test('setViewport ignores zero dimensions and preserves the projection', () async {
+  test('setViewport rejects non-positive dimensions and preserves the projection', () async {
     await withHeadlessViewer((viewer) async {
       await viewer.setViewport(800, 400);
       final camera = await viewer.getActiveCamera();
       final projection = await camera.getProjectionMatrix();
 
-      await viewer.setViewport(0, 100);
-      await viewer.setViewport(100, 0);
+      await expectLater(viewer.setViewport(0, 100), throwsArgumentError);
+      await expectLater(viewer.setViewport(100, 0), throwsArgumentError);
+      await expectLater(viewer.setViewport(-1, 100), throwsArgumentError);
+      await expectLater(viewer.setViewport(100, -1), throwsArgumentError);
 
       final viewport = await viewer.view.getViewport();
       expect(viewport.width, 800);

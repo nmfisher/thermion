@@ -57,8 +57,11 @@ class ThermionViewerFFI extends ThermionViewer {
     int height, {
     CameraResizePolicy cameraResizePolicy = CameraResizePolicy.preserveVerticalFov,
   }) async {
-    if (width <= 0 || height <= 0) {
-      return;
+    if (width <= 0) {
+      throw ArgumentError.value(width, 'width', 'must be positive');
+    }
+    if (height <= 0) {
+      throw ArgumentError.value(height, 'height', 'must be positive');
     }
     await view.setViewport(width, height);
     if (cameraResizePolicy == CameraResizePolicy.fixed) return;
