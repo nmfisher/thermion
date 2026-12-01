@@ -727,6 +727,10 @@ jobs:
         with:
           flutter-version: '3.44.8'
           channel: stable
+      - name: Resolve Flutter Gradle plugin dependencies from Maven Central
+        # Flutter's included Gradle build resolves its plugin classpath
+        # independently of the app. Its Kotlin dependencies live in Maven Central.
+        run: git -C "$FLUTTER_ROOT" apply "$GITHUB_WORKSPACE/.github/patches/flutter-android-gradle-plugin-repositories.patch"
       - name: Generate integration harness
         run: python3 scripts/create-runtime-materials-test-app.py --platform android --destination "$RUNNER_TEMP/runtime-materials-app"
       - name: Enable emulator acceleration
