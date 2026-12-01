@@ -1,3 +1,4 @@
+import 'package:image/image.dart' as img;
 import 'package:test/test.dart';
 import 'package:thermion_dart/thermion_dart.dart';
 import 'helpers.dart';
@@ -5,6 +6,30 @@ import 'helpers.dart';
 void main() async {
   final testHelper = TestHelper("material");
   await testHelper.setup();
+
+  test('decode PNG converts RGB to linear and preserves alpha when requested', () async {
+    final png = img.Image(width: 1, height: 1, numChannels: 4);
+    png.setPixelRgba(0, 0, 128, 64, 32, 96);
+    final encoded = img.encodePng(png);
+
+    for (final alpha in [false, true]) {
+      final image = await FilamentApp.instance!.decodeImage(encoded, requireAlpha: alpha);
+      try {
+        expect(await image.getChannels(), alpha ? 4 : 3);
+        expect(
+          await image.getData(),
+          orderedEquals([
+            closeTo(0.215861, 0.001),
+            closeTo(0.051269, 0.001),
+            closeTo(0.014444, 0.001),
+            if (alpha) closeTo(96 / 255, 0.001),
+          ]),
+        );
+      } finally {
+        await image.destroy();
+      }
+    }
+  });
 
   test('decode PNG and set 2D texture', () async {
     await ViewerBuilder(testHelper).setBackgroundColor(kRed).execute((result) async {
