@@ -157,10 +157,19 @@ void main() async {
     expect(app.cameraProjections.containsKey(address), isFalse);
   });
 
-  test('setViewport with zero dimensions updates viewport without throwing', () async {
+  test('setViewport ignores zero dimensions and preserves the projection', () async {
     await withHeadlessViewer((viewer) async {
+      await viewer.setViewport(800, 400);
+      final camera = await viewer.getActiveCamera();
+      final projection = await camera.getProjectionMatrix();
+
       await viewer.setViewport(0, 100);
       await viewer.setViewport(100, 0);
+
+      final viewport = await viewer.view.getViewport();
+      expect(viewport.width, 800);
+      expect(viewport.height, 400);
+      _expectMatricesClose(await camera.getProjectionMatrix(), projection);
     });
   });
 }

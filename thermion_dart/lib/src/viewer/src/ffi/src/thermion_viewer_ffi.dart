@@ -53,10 +53,10 @@ class ThermionViewerFFI extends ThermionViewer {
 
   //
   Future setViewport(int width, int height) async {
-    await view.setViewport(width.toInt(), height.toInt());
     if (width <= 0 || height <= 0) {
       return;
     }
+    await view.setViewport(width, height);
 
     final aspect = width.toDouble() / height.toDouble();
     final updated = <Camera>{};
