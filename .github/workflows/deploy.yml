@@ -5,7 +5,7 @@ name: Deploy site
 # Cloudflare Pages project (thermion-docs → thermion.dev).
 #
 # The whole site is already cross-origin-isolated via docs/public/_headers
-# (COOP same-origin + COEP credentialless on /*), so the gallery's
+# (COOP same-origin + COEP require-corp on /*), so the gallery's
 # SharedArrayBuffer (multithreaded WASM) works without any path-scoped headers.
 #
 # Fires on:
@@ -87,17 +87,9 @@ jobs:
         run: dart run thermion_dart:download_web -o web --materials gizmo,wireframe,edge_outline,silhouette
       - name: Copy shared assets
         run: cp -r examples/assets examples/dart/web_gallery/web/assets
-      - name: Compile gallery to WASM
+      - name: Compile gallery to WebAssembly and JavaScript
         working-directory: examples/dart/web_gallery
-        # THERMION_VERSION is baked into the bundle via String.fromEnvironment
-        # (web/versions.dart) and shown in the gallery's bottom-right badge.
-        # FILAMENT_VERSION must match thermion_dart/lib/filament_version.dart
-        # (generated from /filament.version); it's display-only here.
-        run: |
-          FILAMENT_VERSION="$(cat filament.version | awk '{print $2}')"
-          dart compile wasm web/main.dart -o web/main.wasm \
-            -DTHERMION_VERSION="$THERMION_VERSION" \
-            -DFILAMENT_VERSION="$FILAMENT_VERSION"
+        run: dart tool/build.dart
       - name: Stage gallery under docs output
         run: |
           mkdir -p docs/dist/gallery

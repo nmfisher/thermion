@@ -1,6 +1,5 @@
-// Compile the gallery's Dart entry to web/main.wasm with the same compile-time
-// version defines the deploy workflow uses, so the local badge matches the
-// deployed one. thermion_dart.js/.wasm must already exist in web/ (run
+// Compile both Dart entry points with the same version badge for local and
+// deployed galleries. thermion_dart.js/.wasm must already exist in web/ (run
 // `dart run thermion_dart:download_web -o web` first if not).
 //
 //   dart run tool/build.dart          # version read from thermion_dart
@@ -10,7 +9,7 @@ import 'dart:io';
 void main(List<String> args) async {
   final skipVersion = args.contains('--skip-version');
 
-  final repoRoot = Directory('../..').absolute.path;
+  final repoRoot = Directory('../../..').absolute.path;
   final pubspec = File('$repoRoot/thermion_dart/pubspec.yaml');
   final filamentVersionFile = File('$repoRoot/filament.version');
 
@@ -32,18 +31,16 @@ void main(List<String> args) async {
     ];
   }
 
-  final result = await Process.run(
-    Platform.resolvedExecutable,
-    [
-      'compile',
-      'wasm',
-      'web/main.dart',
-      '-o',
-      'web/main.wasm',
-      ...defineArgs,
-    ],
-  );
-  stdout.write(result.stdout);
-  stderr.write(result.stderr);
-  exit(result.exitCode);
+  for (final target in [
+    ['wasm', '-o', 'web/main.wasm'],
+    ['js', '-O2', '-o', 'web/main.dart.js'],
+  ]) {
+    final result = await Process.run(
+      Platform.resolvedExecutable,
+      ['compile', ...target, ...defineArgs, 'web/main.dart'],
+    );
+    stdout.write(result.stdout);
+    stderr.write(result.stderr);
+    if (result.exitCode != 0) exit(result.exitCode);
+  }
 }
