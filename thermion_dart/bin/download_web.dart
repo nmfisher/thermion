@@ -112,6 +112,7 @@ void main(List<String> args) async {
   String outputDir = 'web';
   String variant = 'default';
   String backend = defaultWebBackend;
+  bool webp = false;
   String? materialsArg;
 
   for (var i = 0; i < args.length; i++) {
@@ -129,6 +130,8 @@ void main(List<String> args) async {
         exit(64);
       }
       backend = args[++i];
+    } else if (args[i] == '--webp') {
+      webp = true;
     } else if (args[i] == '--materials') {
       if (i + 1 >= args.length) {
         stderr.writeln('--materials requires a material list.');
@@ -137,7 +140,7 @@ void main(List<String> args) async {
       materialsArg = args[++i];
     } else if (args[i] == '-h' || args[i] == '--help') {
       stdout.writeln(
-        'Usage: dart run thermion_dart:download_web [-o <dir>] [--variant <name>] [--backend <name>] [--materials <list>]',
+        'Usage: dart run thermion_dart:download_web [-o <dir>] [--variant <name>] [--backend <name>] [--webp] [--materials <list>]',
       );
       stdout.writeln('  -o, --output   Output directory (default: web/)');
       stdout.writeln('  --variant      Engine variant: ${_variants.keys.join(', ')} (default: default)');
@@ -149,6 +152,7 @@ void main(List<String> args) async {
       stdout.writeln('                  webgpu            WebGPU-capable engine with WGSL');
       stdout.writeln('                  hybrid            WebGPU-capable engine with GLSL and WGSL');
       stdout.writeln('                  WebGPU and hybrid use the main-thread engine with precompiled materials.');
+      stdout.writeln('  --webp         Enable WebP textures in glTF assets.');
       stdout.writeln('  --materials    Comma-separated helper keys, for example gizmo,image.');
       stdout.writeln(
         '                 Available keys: '
@@ -165,11 +169,10 @@ void main(List<String> args) async {
   }
   final String zipSuffix;
   try {
-    zipSuffix = withWebBackend((
-      zipSuffix: variantSuffix,
-      cacheSuffix: variantSuffix,
-      warnings: const [],
-    ), backend).zipSuffix;
+    zipSuffix = withWebpTextures(
+      withWebBackend((zipSuffix: variantSuffix, cacheSuffix: variantSuffix, warnings: const []), backend),
+      webp,
+    ).zipSuffix;
   } on FormatException catch (error) {
     stderr.writeln(error.message);
     exit(64);

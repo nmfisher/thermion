@@ -1,5 +1,5 @@
-/// Pure resolution of the `features` user define: compile-time opt-outs for
-/// the native libraries (gltfio, KTX/Basis, PNG/JPEG decoding).
+/// Pure resolution of the `features` user define for native libraries and
+/// optional WebP textures in glTF assets.
 ///
 /// Kept free of any build-hook or native-assets imports so it can be unit
 /// tested directly (see test/resolve_pubspec_features_test.dart) and imported
@@ -16,20 +16,19 @@
 ///         gltf: false            # default true
 ///         ktx: false             # default true
 ///         image_decoding: false  # default true
+///         webp: true             # default false, requires glTF
 /// ```
 ///
-/// Semantics are opt-out: an absent key (or no `features` map at all) keeps
-/// the feature, so existing apps build exactly as before.
+/// WebP is opt-in. The other features default to enabled.
 library;
 
 import 'material_tools.dart' show MaterialToolsError;
 
-/// Resolved feature switches for one build. Every field is `true` unless the
-/// app explicitly disabled it.
-typedef ThermionFeatures = ({bool gltf, bool ktx, bool imageDecoding});
+/// Resolved feature switches for one build.
+typedef ThermionFeatures = ({bool gltf, bool ktx, bool imageDecoding, bool webp});
 
 /// Keys accepted under `features.*`.
-const List<String> featureKeys = ['gltf', 'ktx', 'image_decoding'];
+const List<String> featureKeys = ['gltf', 'ktx', 'image_decoding', 'webp'];
 
 /// The C define each disabled feature adds to the Thermion compile. The
 /// headers default every switch to 1, so enabled features pass nothing and
@@ -43,7 +42,7 @@ const Map<String, String> _featureDefines = {
 /// Resolves the `features` user define.
 ///
 /// [raw] is `input.userDefines['features']`:
-///  - null -> every feature enabled;
+///  - null -> glTF, KTX and PNG/JPEG decoding enabled;
 ///  - a map keyed by [featureKeys] with unquoted YAML booleans;
 ///  - anything else, or a non-boolean value, throws [MaterialToolsError]
 ///    naming the key (stricter than `runtime_materials`' warn-and-continue:
@@ -61,7 +60,7 @@ const Map<String, String> _featureDefines = {
 /// disabled.
 ThermionFeatures resolveFeatures(Object? raw, {required void Function(String) onWarning}) {
   if (raw == null) {
-    return (gltf: true, ktx: true, imageDecoding: true);
+    return (gltf: true, ktx: true, imageDecoding: true, webp: false);
   }
   if (raw is! Map) {
     throw MaterialToolsError(
@@ -84,10 +83,12 @@ ThermionFeatures resolveFeatures(Object? raw, {required void Function(String) on
     }
     values[name] = value;
   }
+  final gltf = values['gltf'] ?? true;
   final features = (
-    gltf: values['gltf'] ?? true,
+    gltf: gltf,
     ktx: values['ktx'] ?? true,
     imageDecoding: values['image_decoding'] ?? true,
+    webp: gltf && (values['webp'] ?? false),
   );
   if (features.gltf && (!features.ktx || !features.imageDecoding)) {
     final disabled = [
@@ -111,7 +112,7 @@ ThermionFeatures resolveFeatures(Object? raw, {required void Function(String) on
 Map<String, String> disabledFeatureDefines(ThermionFeatures features) {
   final enabled = {'gltf': features.gltf, 'ktx': features.ktx, 'image_decoding': features.imageDecoding};
   return {
-    for (final key in featureKeys)
+    for (final key in _featureDefines.keys)
       if (!enabled[key]!) _featureDefines[key]!: '0',
   };
 }

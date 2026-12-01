@@ -7,6 +7,20 @@ import 'package:thermion_dart/src/hooks/built_in_materials.dart';
 import 'package:thermion_dart/src/hooks/web_artifacts.dart';
 
 void main() {
+  test('WebP keeps other engine settings and has its own cache and build directory', () {
+    final runtime = withRuntimeMaterials(resolveWebVariant('main_thread'), true);
+    expect(withWebpTextures(runtime, false), runtime);
+    final webpRuntime = withWebpTextures(runtime, true);
+    expect(webpRuntime.zipSuffix, '-main-thread-runtime-materials-webp');
+    expect(webpRuntime.cacheSuffix, webpRuntime.zipSuffix);
+    expect(webLocalBuildDir(webpRuntime.zipSuffix), 'build-main-thread-runtime-materials-webp');
+
+    final webpWebGpu = withWebpTextures(withWebBackend(resolveWebVariant('main_thread'), 'webgpu'), true);
+    expect(webpWebGpu.zipSuffix, '-main-thread-webgpu-webp');
+    expect(webLocalBuildDir(webpWebGpu.zipSuffix), 'build-webgpu-webp');
+    expect(webLocalBuildDir('-webgpu-webp'), 'build-webgpu-webp');
+  });
+
   test('each built-in requires its own true key', () {
     final warnings = <String>[];
     expect(selectBuiltInMaterials(null, onWarning: warnings.add), isEmpty);

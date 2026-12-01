@@ -25,6 +25,7 @@ option(THERMION_ENABLE_RUNTIME_MATERIALS
 option(THERMION_ENABLE_GLTF "Load glTF assets (gltfio_core, Draco, ubershader)" ON)
 option(THERMION_ENABLE_KTX "KTX1/KTX2 textures (ktxreader, basis_transcoder)" ON)
 option(THERMION_ENABLE_IMAGE_DECODING "PNG/JPEG decoding (stb)" ON)
+option(THERMION_ENABLE_WEBP "Decode WebP textures in glTF assets" OFF)
 
 # WebGPU needs the Emdawnwebgpu package from the Filament web archive.
 # The browser's GPUDevice belongs to the thread that requested it.
@@ -398,6 +399,15 @@ target_link_libraries(${MODULE_NAME}
  png
  ${EXTERNAL_ALL_LIBRARIES}
 )
+
+if(THERMION_ENABLE_GLTF AND THERMION_ENABLE_WEBP)
+  add_library(webpdecoder STATIC IMPORTED)
+  set_target_properties(webpdecoder PROPERTIES
+    IMPORTED_LOCATION_DEBUG "${CMAKE_CURRENT_SOURCE_DIR}/lib/debug/libwebpdecoder.a"
+    IMPORTED_LOCATION_RELEASE "${CMAKE_CURRENT_SOURCE_DIR}/lib/release/libwebpdecoder.a")
+  target_link_libraries(${MODULE_NAME} webpdecoder)
+  target_compile_definitions(${MODULE_NAME} PRIVATE THERMION_ENABLE_WEBP=1)
+endif()
 
 # Runtime material compilation. filamat's combined archive already bundles
 # glslang/SPIRV/spirv-cross/zstd; shaders provides the SHADERS_PACKAGE chunks

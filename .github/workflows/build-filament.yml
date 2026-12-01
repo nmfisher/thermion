@@ -883,6 +883,11 @@ jobs:
           emcmake cmake -S "$web" -B "$web/build-webgpu" -DCMAKE_BUILD_TYPE=Release \
             -DTHERMION_ENABLE_WEBGPU=ON
           cmake --build "$web/build-webgpu" --parallel 2
+          if [[ -f "$web/lib/release/libwebpdecoder.a" ]]; then
+            emcmake cmake -S "$web" -B "$web/build-webgpu-webp" -DCMAKE_BUILD_TYPE=Release \
+              -DTHERMION_ENABLE_WEBGPU=ON -DTHERMION_ENABLE_WEBP=ON
+            cmake --build "$web/build-webgpu-webp" --parallel 2
+          fi
 
       - name: Package engine archive
         id: package
@@ -902,6 +907,11 @@ jobs:
           engine_dir="$web/build-webgpu/build/out"
           zip -j "webgpu-engines/thermion_dart-$version-web-webgpu.zip" \
             "$engine_dir/thermion_dart.js" "$engine_dir/thermion_dart.wasm"
+          if [[ -f "$web/lib/release/libwebpdecoder.a" ]]; then
+            engine_dir="$web/build-webgpu-webp/build/out"
+            zip -j "webgpu-engines/thermion_dart-$version-web-webgpu-webp.zip" \
+              "$engine_dir/thermion_dart.js" "$engine_dir/thermion_dart.wasm"
+          fi
 
       - uses: actions/upload-artifact@v4
         with:
@@ -944,8 +954,10 @@ jobs:
       - name: Render a WebGPU scene from the staged archive
         run: |
           set -euo pipefail
-          unzip -o "webgpu-engines/thermion_dart-$WEB_ENGINE_VERSION-web-webgpu.zip" -d "$RUNNER_TEMP/webgpu-scene"
-          python3 scripts/check-webgpu-canvas.py "$RUNNER_TEMP/webgpu-scene" --chrome "$CHROME_EXECUTABLE"
+          for archive in webgpu-engines/*.zip; do
+            unzip -o "$archive" -d "$RUNNER_TEMP/webgpu-scene"
+            python3 scripts/check-webgpu-canvas.py "$RUNNER_TEMP/webgpu-scene" --chrome "$CHROME_EXECUTABLE"
+          done
 
       - name: Publish and verify the public archives
         if: inputs.upload_to_r2
@@ -956,12 +968,15 @@ jobs:
         run: |
           set -euo pipefail
           # Both WebGPU selectors use the same main-thread engine.
-          archive="webgpu-engines/thermion_dart-$WEB_ENGINE_VERSION-web-webgpu.zip"
-          for suffix in webgpu main-thread-webgpu; do
-            artifact="thermion_dart-$WEB_ENGINE_VERSION-web-$suffix.zip"
-            aws s3 cp "$archive" "s3://thermion/$artifact" --endpoint-url "$R2_ENDPOINT"
-            curl -fL --retry 3 "$R2_PUBLIC_URL/$artifact" -o "$RUNNER_TEMP/published-webgpu.zip"
-            cmp "$archive" "$RUNNER_TEMP/published-webgpu.zip"
+          prefix="thermion_dart-$WEB_ENGINE_VERSION-web-"
+          for archive in webgpu-engines/*.zip; do
+            name=$(basename "$archive")
+            for suffix in "${name#"$prefix"}" "main-thread-${name#"$prefix"}"; do
+              artifact="$prefix$suffix"
+              aws s3 cp "$archive" "s3://thermion/$artifact" --endpoint-url "$R2_ENDPOINT"
+              curl -fL --retry 3 "$R2_PUBLIC_URL/$artifact" -o "$RUNNER_TEMP/published-webgpu.zip"
+              cmp "$archive" "$RUNNER_TEMP/published-webgpu.zip"
+            done
           done
 
       - name: Render from the published R2 archive

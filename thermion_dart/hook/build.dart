@@ -130,13 +130,12 @@ void main(List<String> args) async {
 
     if (!input.config.buildCodeAssets) {
       logger.info("buildCodeAssets is false, assumed to be building for web");
-      // Web engines are prebuilt with every feature (a zip per subset would
-      // multiply the published variants); the native-only switches are parsed
-      // and validated above, then reported rather than silently ignored.
+      // The web engine selector handles the WebP opt-in. The standard
+      // glTF, KTX, and PNG/JPEG opt-outs apply to native builds.
       if (anyFeatureDisabled(features)) {
         logger.warning(
-          "web engines are prebuilt with all features; features.* only affects "
-          "native builds (features.gltf: ${features.gltf}, features.ktx: ${features.ktx}, "
+          "glTF, KTX, and PNG/JPEG opt-outs apply to native builds "
+          "(features.gltf: ${features.gltf}, features.ktx: ${features.ktx}, "
           "features.image_decoding: ${features.imageDecoding})",
         );
       }
@@ -150,7 +149,7 @@ void main(List<String> args) async {
         }
         return;
       }
-      final engineDir = await _resolveWebEngine(input, logger, backend);
+      final engineDir = await _resolveWebEngine(input, logger, backend, webp: features.webp);
       output.dependencies.add(input.packageRoot.resolve('native/web/web.version'));
       await publishWebMaterials(
         root: Directory.fromUri(input.packageRoot),
@@ -256,6 +255,9 @@ outputDirectory : ${outputDirectory.path}
     if (runtimeMaterials) {
       logger.info("runtime_materials enabled; linking matp + filamat for runtime material compilation");
       defines["THERMION_ENABLE_RUNTIME_MATERIALS"] = "1";
+    }
+    if (features.webp) {
+      defines["THERMION_ENABLE_WEBP"] = "1";
     }
 
     // Disabled features pass an explicit 0; ThermionFeatures.h defaults every
@@ -411,6 +413,10 @@ outputDirectory : ${outputDirectory.path}
       // unguarded gltfio reference is a LINK error here, not a dlopen failure
       // on a device.
       if (features.gltf) "gltfio_core",
+      if (features.webp) ...[
+        targetOS == OS.windows ? "libwebpdecoder" : "webpdecoder",
+        if (targetOS == OS.android) "cpufeatures-webp",
+      ],
       // The full "gltfio" archive (createFilamentMaterialProvider, the
       // filamat-backed glTF material compiler) was listed on desktop but
       // nothing in Thermion references it (only gltfio_core symbols are
@@ -1192,7 +1198,7 @@ Directory? _findWebDirectory(BuildInput input, Logger logger) {
   return directory.existsSync() ? directory : null;
 }
 
-Future<Directory> _resolveWebEngine(BuildInput input, Logger logger, String backend) async {
+Future<Directory> _resolveWebEngine(BuildInput input, Logger logger, String backend, {required bool webp}) async {
   final packageRoot = input.packageRoot.toFilePath(windows: Platform.isWindows);
 
   // The "web_variant" user define selects which prebuilt engine to fetch:
@@ -1210,9 +1216,12 @@ Future<Directory> _resolveWebEngine(BuildInput input, Logger logger, String back
   // the WebGPU-capable engine for webgpu/hybrid targets — built with
   // THERMION_ENABLE_WEBGPU=ON with Filament's Dawn port and fetched
   // under a -webgpu suffix. webgl2/native keep the default WebGL2 engine.
-  final variant = withWebBackend(
-    withRuntimeMaterials(resolveWebVariant(input.userDefines["web_variant"]), input.userDefines["runtime_materials"]),
-    backend,
+  final variant = withWebpTextures(
+    withWebBackend(
+      withRuntimeMaterials(resolveWebVariant(input.userDefines["web_variant"]), input.userDefines["runtime_materials"]),
+      backend,
+    ),
+    webp,
   );
   for (final warning in variant.warnings) {
     logger.warning(warning);

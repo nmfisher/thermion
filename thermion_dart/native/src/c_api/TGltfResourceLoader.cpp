@@ -44,6 +44,9 @@ namespace
     {
         filament::gltfio::TextureProvider *stb = nullptr;
         filament::gltfio::TextureProvider *ktx2 = nullptr;
+#if THERMION_ENABLE_WEBP
+        filament::gltfio::TextureProvider *webp = nullptr;
+#endif
     };
     std::mutex gTextureProvidersMutex;
     std::unordered_map<filament::gltfio::ResourceLoader *, TextureProviders> gTextureProviders;
@@ -81,14 +84,19 @@ EMSCRIPTEN_KEEPALIVE TGltfResourceLoader *GltfResourceLoader_create(TEngine *tEn
     // combination is enabled:
     //   #if THERMION_ENABLE_IMAGE_DECODING ... createStbProvider ...
     //   #if THERMION_ENABLE_KTX        ... createKtx2Provider ...
-    auto stbDecoder = gltfio::createStbProvider(engine);
-    auto ktxDecoder = gltfio::createKtx2Provider(engine);
-    gltfResourceLoader->addTextureProvider("image/ktx2", ktxDecoder);
-    gltfResourceLoader->addTextureProvider("image/png", stbDecoder);
-    gltfResourceLoader->addTextureProvider("image/jpeg", stbDecoder);
+    TextureProviders providers{gltfio::createStbProvider(engine), gltfio::createKtx2Provider(engine)};
+    gltfResourceLoader->addTextureProvider("image/ktx2", providers.ktx2);
+    gltfResourceLoader->addTextureProvider("image/png", providers.stb);
+    gltfResourceLoader->addTextureProvider("image/jpeg", providers.stb);
+#if THERMION_ENABLE_WEBP
+    providers.webp = gltfio::createWebpProvider(engine);
+    if (providers.webp) {
+        gltfResourceLoader->addTextureProvider("image/webp", providers.webp);
+    }
+#endif
     {
         std::lock_guard<std::mutex> lock(gTextureProvidersMutex);
-        gTextureProviders[gltfResourceLoader] = {stbDecoder, ktxDecoder};
+        gTextureProviders[gltfResourceLoader] = providers;
     }
 
     return reinterpret_cast<TGltfResourceLoader *>(gltfResourceLoader);
@@ -109,6 +117,9 @@ EMSCRIPTEN_KEEPALIVE void GltfResourceLoader_destroy(TEngine *tEngine, TGltfReso
     delete gltfResourceLoader;
     delete providers.stb;
     delete providers.ktx2;
+#if THERMION_ENABLE_WEBP
+    delete providers.webp;
+#endif
 }
 
 EMSCRIPTEN_KEEPALIVE void GltfResourceLoader_addResourceData(

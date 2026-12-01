@@ -94,6 +94,26 @@ class WebPublicationTests(unittest.TestCase):
         self.assertEqual(int(self.count.read_text()), len(BUILD_DIRS))
         self.assertEqual(self.version.read_text(), 'deadbee\n')
 
+    def test_webp_archives_publish_with_the_same_pointer(self):
+        (self.web / 'lib/release/libwebpdecoder.a').touch()
+        self.assert_pointer_unchanged(self.run_step())
+        self.assertFalse(self.count.exists())
+
+        for directory in BUILD_DIRS:
+            output = self.web / f'{directory}-webp/build/out'
+            output.mkdir(parents=True)
+            for name in ['thermion_dart.js', 'thermion_dart.wasm']:
+                (output / name).write_bytes(b'webp engine')
+
+        self.env['FAIL_UPLOAD'] = str(len(BUILD_DIRS) * 2)
+        self.assert_pointer_unchanged(self.run_step())
+        self.env.pop('FAIL_UPLOAD')
+        self.count.unlink()
+        result = self.run_step()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(int(self.count.read_text()), len(BUILD_DIRS) * 2)
+        self.assertEqual(self.version.read_text(), 'deadbee\n')
+
     def test_missing_compiler_prerequisite_fails_both_runtime_builds(self):
         self.command('curl', 'exit 1\n')
         for name in ['Compile web (runtime-materials)', 'Compile web (main-thread runtime-materials)']:

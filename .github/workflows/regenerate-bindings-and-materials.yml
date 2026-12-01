@@ -192,6 +192,7 @@ jobs:
             native-changed:
               - 'thermion_dart/native/**'
               - 'filament.version'
+              - 'thermion_dart/filament.libs.json'
             materials-changed:
               - 'materials/**'
               - 'examples/assets/*.mat'
@@ -431,6 +432,24 @@ jobs:
             -DTHERMION_ENABLE_RUNTIME_MATERIALS=ON
           cmake --build thermion_dart/native/web/build-main-thread-runtime-materials --parallel 2
 
+      - name: Compile web (WebP)
+        if: steps.changes.outputs.native-changed == 'true'
+        run: |
+          set -euo pipefail
+          web=thermion_dart/native/web
+          if [[ ! -f "$web/lib/release/libwebpdecoder.a" ]]; then exit 0; fi
+          for suffix in "" -main-thread -runtime-materials -main-thread-runtime-materials; do
+            main_thread=OFF
+            runtime_materials=OFF
+            if [[ "$suffix" == -main-thread* ]]; then main_thread=ON; fi
+            if [[ "$suffix" == *-runtime-materials ]]; then runtime_materials=ON; fi
+            build="$web/build${suffix}-webp"
+            emcmake cmake -S "$web" -B "$build" -DCMAKE_BUILD_TYPE=Release \
+              -DTHERMION_ENABLE_WEBP=ON -DTHERMION_WEB_MAIN_THREAD="$main_thread" \
+              -DTHERMION_ENABLE_RUNTIME_MATERIALS="$runtime_materials"
+            cmake --build "$build" --parallel 2
+          done
+
       - name: Test web uploads without visible frames
         if: steps.changes.outputs.native-changed == 'true'
         run: |
@@ -456,6 +475,13 @@ jobs:
           WEB_ROOT="$GITHUB_WORKSPACE/thermion_dart/native/web"
           variants=("" "-main-thread" "-runtime-materials" "-main-thread-runtime-materials")
           build_dirs=("build" "build-main-thread" "build-runtime-materials" "build-main-thread-runtime-materials")
+          if [[ -f "$WEB_ROOT/lib/release/libwebpdecoder.a" ]]; then
+            base_variants=("${variants[@]}")
+            for suffix in "${base_variants[@]}"; do
+              variants+=("${suffix}-webp")
+              build_dirs+=("build${suffix}-webp")
+            done
+          fi
           # Check the complete set before uploading or changing web.version.
           for build_dir in "${build_dirs[@]}"; do
             for file in thermion_dart.js thermion_dart.wasm; do

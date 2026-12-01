@@ -46,6 +46,10 @@
 #define THERMION_ENABLE_RUNTIME_MATERIALS 0
 #endif
 
+#ifndef THERMION_ENABLE_WEBP
+#define THERMION_ENABLE_WEBP 0
+#endif
+
 // Built-in helper materials (<KEY>_ENABLED, one per BuiltInMaterial key in
 // lib/src/filament/src/interface/built_in_material.dart). hook/build.dart
 // passes an explicit =0 or =1 for EVERY key on native builds; these defaults

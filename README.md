@@ -170,8 +170,15 @@ instead of failing deeper in the FFI layer:
 rejected by the build hook: Filament's resource loader has no defined
 completion semantics without its texture decoders. Disable `gltf` as well.
 Unknown keys under `features` warn; non-boolean values are build errors.
-Web engines are prebuilt with every feature, so `features.*` only affects
-native builds (the hook logs a warning on web).
+These glTF, KTX, and PNG/JPEG opt-outs apply to native builds.
+
+#### WebP textures in glTF
+
+Set `features.webp: true` under `hooks.user_defines.thermion_dart` in your
+app's pubspec to enable `EXT_texture_webp` textures. WebP is off by default.
+glTFs that supply a PNG or JPEG fallback can use it with the WebP switch off.
+On web, the switch selects a WebP-enabled Wasm engine. Plain Dart web apps
+can select the same engine with `dart run thermion_dart:download_web --webp`.
 
 #### Optional helper materials
 

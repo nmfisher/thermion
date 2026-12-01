@@ -87,6 +87,9 @@ String webLocalBuildDir(String zipSuffix) {
     case '-webgpu':
     case '-main-thread-webgpu':
       return 'build-webgpu';
+    case '-webgpu-webp':
+    case '-main-thread-webgpu-webp':
+      return 'build-webgpu-webp';
     default:
       return 'build$zipSuffix';
   }
@@ -131,6 +134,16 @@ WebVariantResolution withRuntimeMaterials(WebVariantResolution variant, Object? 
   return (
     zipSuffix: '${variant.zipSuffix}-runtime-materials',
     cacheSuffix: '${variant.cacheSuffix}-runtime-materials',
+    warnings: variant.warnings,
+  );
+}
+
+/// Selects an engine linked with the glTF WebP decoder.
+WebVariantResolution withWebpTextures(WebVariantResolution variant, bool enabled) {
+  if (!enabled) return variant;
+  return (
+    zipSuffix: '${variant.zipSuffix}-webp',
+    cacheSuffix: '${variant.cacheSuffix}-webp',
     warnings: variant.warnings,
   );
 }
