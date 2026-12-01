@@ -1,7 +1,7 @@
 // Pure-Dart headless example: camera positioning and projections — lookAt,
 // lens projection (focal length), and vertical field-of-view projection.
 //
-// Run with:  dart run dart_camera_projections.dart [assets_dir] [mode]
+// Run with:  dart run dart-camera-projections.dart [assets_dir] [mode]
 //   mode: lens | fov  (default lens)
 // (default assets_dir=examples/assets)
 //
@@ -44,16 +44,24 @@ Future<void> main(List<String> argv) async {
   if (mode == 'fov') {
     // Explicit vertical field of view (degrees) — deterministic framing.
     await camera.setProjectionFromVerticalFieldOfView(
-        45.0, 0.1, 100.0, width / height);
+      45.0,
+      0.1,
+      100.0,
+      width / height,
+    );
   } else {
     // Physical lens: 28mm focal length by default feel.
     await camera.setLensProjection(
-        near: 0.1, far: 100.0, aspect: width / height, focalLength: 28.0);
+      near: 0.1,
+      far: 100.0,
+      aspect: width / height,
+      focalLength: 28.0,
+    );
   }
 
   // Position the camera and aim it at the origin.
   await camera.lookAt(Vector3(2, 2, 2), focus: Vector3(0, 0, 0));
-  print('Camera at ${camera.getPosition()} ($mode mode)');
+  print('Camera at ${await camera.getPosition()} ($mode mode)');
 
   // Capture a frame.
   final result = await app.capture(
@@ -62,8 +70,13 @@ Future<void> main(List<String> argv) async {
     pixelDataFormat: PixelDataFormat.RGBA,
     pixelDataType: PixelDataType.FLOAT,
   );
-  final png = await pixelBufferToPng(result.first.$2, width, height,
-      hasAlpha: true, isFloat: true);
+  final png = await pixelBufferToPng(
+    result.first.$2,
+    width,
+    height,
+    hasAlpha: true,
+    isFloat: true,
+  );
   await io.File('camera_$mode.png').writeAsBytes(png);
   print('Wrote camera_$mode.png');
 

@@ -1,7 +1,7 @@
 // Pure-Dart headless example: render an animated glTF frame-by-frame to PNGs,
 // using the accumulated-clock animationManager.update pattern.
 //
-// Run with:  dart run dart_animation_render.dart [assets_dir] [frames]
+// Run with:  dart run dart-animation-render.dart [assets_dir] [frames]
 // (defaults: assets_dir=examples/assets, frames=10)
 //
 // Adapted from examples/dart/cli_headless/bin/render_demo.dart in the thermion
@@ -34,7 +34,11 @@ Future<void> main(List<String> argv) async {
 
   final camera = await viewer.getActiveCamera();
   await camera.setLensProjection(
-      near: 0.1, far: 100.0, aspect: 1.0, focalLength: 28.0);
+    near: 0.1,
+    far: 100.0,
+    aspect: 1.0,
+    focalLength: 28.0,
+  );
   await camera.lookAt(Vector3(3, 2, 3), focus: Vector3(0, 0, 0));
 
   await viewer.loadIbl(assetUri('default_env_ibl.ktx'));
@@ -72,10 +76,16 @@ Future<void> main(List<String> argv) async {
       pixelDataFormat: PixelDataFormat.RGBA,
       pixelDataType: PixelDataType.FLOAT,
     );
-    final png = await pixelBufferToPng(result.first.$2, width, height,
-        hasAlpha: true, isFloat: true);
-    await io.File('${outDir.path}/frame_${i.toString().padLeft(4, '0')}.png')
-        .writeAsBytes(png);
+    final png = await pixelBufferToPng(
+      result.first.$2,
+      width,
+      height,
+      hasAlpha: true,
+      isFloat: true,
+    );
+    await io.File(
+      '${outDir.path}/frame_${i.toString().padLeft(4, '0')}.png',
+    ).writeAsBytes(png);
   }
   print('Wrote $frameCount frames to ${outDir.path}');
 

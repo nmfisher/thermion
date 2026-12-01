@@ -1,9 +1,8 @@
 ---
 name: thermion-shadows
 description: >
-  Enable and configure shadows in Thermion. Covers the three switches that all
-  must be on (view-level setShadowsEnabled, a shadow-casting light, and a
-  shadow-receiving surface), shadow types (PCF, VSM, DPCF, PCSS), per-light
+  Enable and configure shadows in Thermion. Covers the view, light, caster,
+  and receiver settings, shadow types (PCF, VSM, DPCF, PCSS), per-light
   castShadows and ShadowOptions via the LightManager (map size, cascades and
   split positions, biases, screen-space contact shadows), per-renderable
   setCastShadows/setReceiveShadows, soft-shadow tuning, and ground-plane
@@ -14,12 +13,12 @@ description: >
   shadow bias, shadow acne, contact shadows, ground shadow, drop shadow.
 ---
 
-Shadows in Thermion need **three things switched on** — miss any one and you
-get no shadows:
+Shadows in Thermion need four things switched on:
 
 1. Shadows enabled on the view,
 2. a light that **casts** shadows,
-3. a surface that **receives** shadows.
+3. a renderable that **casts** shadows,
+4. a surface that **receives** shadows.
 
 The minimal working setup (a floating cube over a ground plane):
 
@@ -31,6 +30,7 @@ await ground.setReceiveShadows(true);
 
 final cube = await viewer.loadGltf('assets/cube.glb');
 await cube.setTransform(Matrix4.translation(Vector3(0, 0.5, 0)));
+await cube.setCastShadows(true);
 
 // A shadow-casting sun:
 await viewer.addDirectLight(
@@ -42,13 +42,13 @@ await viewer.setShadowsEnabled(true);
 await viewer.setShadowType(ShadowType.PCF);
 ```
 
-## The three switches live at different levels
+## Shadow controls
 
 | Level | API | Default |
 |---|---|---|
 | View | `viewer.setShadowsEnabled(bool)` / `viewer.setShadowType(...)` | disabled |
-| Light | `DirectLight(castShadows:)` or `lightManager.setShadowCaster(entity, true)` | `false` (sun constructor: `true`) |
-| Renderable | `asset.setCastShadows(bool)` / `asset.setReceiveShadows(bool)` | cast: on, receive: on for geometry |
+| Light | `DirectLight(castShadows:)` or `lightManager.setShadowCaster(entity, true)` | `true` for `DirectLight.sun` and `DirectLight.spot` |
+| Renderable | `asset.setCastShadows(bool)` / `asset.setReceiveShadows(bool)` | both off for procedural geometry |
 
 ## Shadow types
 
@@ -109,24 +109,14 @@ await viewer.view.setVsmShadowOptions(VsmShadowOptions(msaaSamples: 4));
 
 ## Moving shadows
 
-Shadow direction follows the light: move the sun and the shadows follow.
-
 ```dart
 await viewer.setLightDirection(sunEntity, Vector3(-0.5, -1, -0.2));
-```
-
-Softer shadow edges: increase the sun's angular radius.
-
-```dart
-viewer.app.lightManager.setSunAngularRadius(sunEntity, 2.0); // degrees
 ```
 
 ## Gotchas
 
 - **No dedicated ground-shadow API** — "a shadow on the floor" means a plane
   (or any geometry) with `setReceiveShadows(true)`.
-- `setShadowsEnabled(true)` alone is not enough — the light must cast and a
-  surface must receive.
 - Shadow **acne** (striping): raise `constantBias`/`normalBias` or `mapSize`.
   **Peter-panning** (detached shadows): biases too high — lower them.
 - Pixelated shadow edges: higher `mapSize`, more cascades, or switch
@@ -142,7 +132,6 @@ viewer.app.lightManager.setSunAngularRadius(sunEntity, 2.0); // degrees
 
 ## Docs
 
-- https://thermion.dev/shadows/ — dedicated shadows page (the three switches,
-  shadow types, per-light options, troubleshooting)
+- https://thermion.dev/materials/#add-shadows — shadow types, per-light options, troubleshooting
 - Filament's own shadow docs describe the underlying model:
   https://google.github.io/filament/Filament.html#shadowing

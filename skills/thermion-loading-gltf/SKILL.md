@@ -34,17 +34,17 @@ final asset = await viewer.loadGltf(
   releaseSourceData: false,  // true: no further createInstance calls possible
   requiredGeometryCapabilities: const {},  // e.g. {SceneAssetGeometryCapability.barycentrics}:
                                            //   unwelded vertices with barycentrics, enabling
-                                           //   free material swapping (wireframe, flat shading,
-                                           //   stencil highlights). ~3x vertex memory.
+                                           //   wireframe swaps and flat shading.
   resourceUri: null,         // for .gltf: where relative resources live
                              //      (defaults to the .gltf file's own URI)
 );
 ```
 
-URI schemes: **`file://` always works**; **`asset://`** (and plain paths, which
-are treated as asset paths) only inside a Flutter application. `.glb` is
-self-contained; `.gltf` resolves its `.bin`/textures relative to its own URI
-unless you pass `resourceUri`.
+Flutter resolves plain paths and `asset://` through its asset bundle.
+Native Flutter also accepts `file://`. Pure Dart uses filesystem paths by
+default and follows your resource loader's URI support when you supply one.
+For a `.gltf` with external buffers or textures, relative resources resolve
+against the model's directory by default. Pass `resourceUri` to override it.
 
 From an in-memory buffer:
 
@@ -52,9 +52,10 @@ From an in-memory buffer:
 final asset = await viewer.loadGltfFromBuffer(bytes);
 ```
 
-Non-glTF formats (OBJ, FBX, …) are not built in — load them via the
-[`assimp_dart`](https://pub.dev/packages/assimp_dart) package, which converts
-to glTF buffers first.
+For native OBJ or FBX imports, parse the model with
+[`assimp_dart`](https://pub.dev/packages/assimp_dart) and upload the returned
+mesh data with `viewer.createGeometry()`. See the repository's
+`examples/dart/examples_lib/lib/src/load_via_assimp_io.dart` for the bridge.
 
 ## Querying the asset
 
@@ -70,9 +71,9 @@ final Aabb3 bounds = await asset.getBoundingBox();
 await asset.transformToUnitCube();                 // normalize to a 1x1x1 cube at the origin
 ```
 
-Gotcha: `asset.transformToUnitCube()` reads the root entity's bounds, which can
-be bogus when the root has no renderable component. If you know the object-space
-box, normalize through the transform manager instead:
+`asset.transformToUnitCube()` uses child bounds if the root has no renderable
+component. To normalize using known object-space bounds, call the transform
+manager directly:
 
 ```dart
 viewer.app.transformManager.transformToUnitCube(
@@ -117,11 +118,11 @@ await viewer.setLayerVisibility(VisibilityLayers.LAYER_1, false);
 await viewer.destroyAsset(asset);  // destroys asset + instances
                                   // (NOT manually created material instances —
                                   // destroy those yourself)
-await viewer.destroyAssets();      // destroys all renderable entities incl. cameras
+await viewer.destroyAssets();      // destroys assets owned by this viewer
 ```
 
-After `destroyAssets()`, **every** `ThermionEntity` handle is invalid — discard
-all references immediately.
+Discard entity handles from the destroyed assets and their instances. Lights
+and cameras have separate cleanup APIs.
 
 ## Gotchas
 
@@ -129,10 +130,8 @@ all references immediately.
   `camera.lookAt(Vector3(3, 3, 3))` after loading.
 - `releaseSourceData: true` (at load or via `asset.releaseSourceData()`) frees
   the CPU-side glTF copy but permanently disables `createInstance`.
-- `requiredGeometryCapabilities: {SceneAssetGeometryCapability.barycentrics}`
-  is required for later wireframe/flat-shading swaps and stencil highlights
-  (`setFlatShading`/`setStencilHighlight` throw without it); it costs ~3x
-  vertex memory but preserves animations, skeletons, and instancing.
+- Request `SceneAssetGeometryCapability.barycentrics` for wireframe and
+  flat shading. It expands shared vertices to individual triangle corners.
 
 ## References
 
@@ -143,5 +142,4 @@ all references immediately.
 
 ## Docs
 
-- https://thermion.dev/entities/ — loading, entity queries, instancing, cleanup
-- https://thermion.dev/viewer/ — loading section of the viewer walkthrough
+- https://thermion.dev/viewer/#load-and-display-a-model — loading, entity queries, instancing, cleanup

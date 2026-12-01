@@ -1,7 +1,7 @@
 // Pure-Dart headless example: IBL + skybox + sun, plus a three-point
 // (key/fill/rim) setup of colored point lights.
 //
-// Run with:  dart run dart_lighting.dart [assets_dir]
+// Run with:  dart run dart-lighting.dart [assets_dir]
 // (default assets_dir=examples/assets)
 //
 // Adapted from examples/dart/examples_lib (lighting_setup) and
@@ -32,7 +32,11 @@ Future<void> main(List<String> argv) async {
 
   final camera = await viewer.getActiveCamera();
   await camera.setLensProjection(
-      near: 0.1, far: 100.0, aspect: 1.0, focalLength: 28.0);
+    near: 0.1,
+    far: 100.0,
+    aspect: 1.0,
+    focalLength: 28.0,
+  );
   await camera.lookAt(Vector3(2, 2, 2), focus: Vector3(0, 0, 0));
 
   // Subject.
@@ -49,24 +53,30 @@ Future<void> main(List<String> argv) async {
 
   // Three-point rig: warm key, cool fill, white rim. Intensity for point
   // lights is luminous flux in lumens; falloffRadius is world units.
-  await viewer.addDirectLight(DirectLight.point(
-    position: Vector3(3.5, 2.5, 2.0),
-    color: LinearColor(1.0, 0.82, 0.55),
-    intensity: 90000,
-    falloffRadius: 8.0,
-  ));
-  await viewer.addDirectLight(DirectLight.point(
-    position: Vector3(-3.2, 1.6, -1.5),
-    color: LinearColor(0.55, 0.72, 1.0),
-    intensity: 60000,
-    falloffRadius: 8.0,
-  ));
-  await viewer.addDirectLight(DirectLight.point(
-    position: Vector3(0.0, 3.8, -3.5),
-    color: LinearColor(1.0, 1.0, 1.0),
-    intensity: 70000,
-    falloffRadius: 8.0,
-  ));
+  await viewer.addDirectLight(
+    DirectLight.point(
+      position: Vector3(3.5, 2.5, 2.0),
+      color: LinearColor(1.0, 0.82, 0.55),
+      intensity: 90000,
+      falloffRadius: 8.0,
+    ),
+  );
+  await viewer.addDirectLight(
+    DirectLight.point(
+      position: Vector3(-3.2, 1.6, -1.5),
+      color: LinearColor(0.55, 0.72, 1.0),
+      intensity: 60000,
+      falloffRadius: 8.0,
+    ),
+  );
+  await viewer.addDirectLight(
+    DirectLight.point(
+      position: Vector3(0.0, 3.8, -3.5),
+      color: LinearColor(1.0, 1.0, 1.0),
+      intensity: 70000,
+      falloffRadius: 8.0,
+    ),
+  );
 
   // Capture a frame.
   final result = await app.capture(
@@ -75,8 +85,13 @@ Future<void> main(List<String> argv) async {
     pixelDataFormat: PixelDataFormat.RGBA,
     pixelDataType: PixelDataType.FLOAT,
   );
-  final png = await pixelBufferToPng(result.first.$2, width, height,
-      hasAlpha: true, isFloat: true);
+  final png = await pixelBufferToPng(
+    result.first.$2,
+    width,
+    height,
+    hasAlpha: true,
+    isFloat: true,
+  );
   await io.File('lighting.png').writeAsBytes(png);
   print('Wrote lighting.png');
 

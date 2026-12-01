@@ -4,10 +4,9 @@ description: >
   Play and control 3D animation in Thermion: glTF animation clips (play, stop,
   loop, crossfade, speed, reverse, scrubbing), manual morph target / blend
   shape weights, and bone/skeletal animation (bone inspection, BoneAnimationData,
-  bone transforms). Includes the critical rule that animations must be ticked
-  every frame with animationManager.update and that update takes an absolute
-  monotonic clock rather than a delta. Use when playing, pausing, blending,
-  scrubbing, or hand-driving character animation.
+  bone transforms). Covers render-scheduled animation playback and manual
+  animationManager.update timestamps for offline capture. Use when playing,
+  pausing, blending, scrubbing, or hand-driving character animation.
   Triggers: animation, animations, play
   animation, gltf animation, animation clip, morph target, blend shape, morph
   weights, bone, skeleton, skeletal animation, skinning, crossfade, animation
@@ -48,22 +47,15 @@ await asset.stopGltfAnimation(0);
 await asset.stopGltfAnimationByName('Walk');
 ```
 
-## Ticking: `animationManager.update` — the part everyone misses
+## Frame timing
 
-Playing a clip does nothing visible until **you advance the clock every
-frame**:
+Flutter's render scheduler advances animations automatically. Native
+`app.render()` also advances animations. Keep playback on the render
+scheduler's clock when using these paths.
 
-```dart
-// Flutter: a ticker/timer each frame:
-final animationManager = viewer.app.animationManager;
-await animationManager.update(elapsedNanos);
-
-// Pure Dart / headless: inside the render loop:
-await app.animationManager.update(clockNanos);
-```
-
-The argument is an **absolute monotonic clock in nanoseconds**, not a delta —
-`update` computes elapsed time as `clock - firstClock`. Accumulate it:
+For an offline loop that calls `capture()` directly, advance animations
+before each capture with an increasing timestamp in nanoseconds. Use a
+fixed interval for deterministic output:
 
 ```dart
 final dtNanos = (1e9 / fps).round();
@@ -71,25 +63,20 @@ var clockNanos = 0;
 for (var i = 0; i < frameCount; i++) {
   clockNanos += dtNanos;               // advance by one frame's worth
   await app.animationManager.update(clockNanos); // must increase each call
-  // ...render/capture the frame...
+  // Capture the frame with app.capture().
 }
 ```
 
-Start the clock at `dtNanos` (not 0) on the first frame so the manager's
-"first call" sentinel triggers exactly once. With `speed: s`, use
-`dtNanos = (1e9 / fps * s).round()`.
-
-The first `update()` after `playGltfAnimation` applies animation frame 0 —
-no extra priming call is needed.
+Start with a positive timestamp so the first update establishes the start
+time. Leave `dtNanos` tied to the output frame rate. The animation system
+applies the clip's `speed` and `startOffset` when sampling the pose.
 
 ## Scrubbing
 
 `setGltfAnimationTime(index, seconds)` jumps to a specific time. It is
 dispatched on the render thread and is safe for morph-target animations.
-For continuous playback, prefer `playGltfAnimation` + `animationManager.update`
-and control time via `speed`/`startOffset` (or `reverse`) — calling
-`setGltfAnimationTime` every frame works but re-scrubs the whole clip each
-call.
+For continuous playback, use `playGltfAnimation` with `speed`, `startOffset`,
+or `reverse` and follow the frame timing above.
 
 ## Morph targets (blend shapes)
 
@@ -111,8 +98,8 @@ Keyframed morph animation: build a `MorphAnimationData` and
 clear with `asset.clearMorphAnimationData(entity)`. Active animations overwrite
 manual weights on their next tick; clear the custom animation before taking
 persistent manual control. When custom animations overlap, the most recently
-added animation has priority. Weight changes only show once animation frames
-tick (`update` as above).
+added animation has priority. Manual weight setters take effect on the next
+rendered frame, and keyframed weights advance with the animation clock.
 
 ## Bones / skeletal
 
@@ -138,20 +125,10 @@ rotation around each bone's rest-position local axes),
 
 ## Gotchas
 
-- **No ticking, no motion** — `playGltfAnimation` alone renders the rest pose.
-  Call `animationManager.update` every frame.
-- `update` takes an **absolute clock** (accumulate!), and the value must
-  increase between calls.
-- `setGltfAnimationTime` is render-thread-dispatched and safe for morph
-  animations; use it to scrub to an exact time, `playGltfAnimation` +
-  `update` for continuous playback (thermion.dev/animations).
 - Don't call animation methods while the app is backgrounded (render thread
   paused) — see the "Animations when backgrounded" note at
-  https://thermion.dev/filament/.
-- Morph weights are an all-targets array — to activate one target, zero the
-  rest.
+  https://thermion.dev/viewer/#animations-when-backgrounded.
 - `resetBones()` before `addBoneAnimation`, or results are unpredictable.
-- Per-frame `speed`-scaled dt: `(1e9 / fps * speed).round()`.
 
 ## References
 
@@ -162,4 +139,4 @@ rotation around each bone's rest-position local axes),
 
 ## Docs
 
-- https://thermion.dev/animations/ — animations, morph targets, bones
+- https://thermion.dev/viewer/#play-a-gltf-animation — animations, morph targets, bones
