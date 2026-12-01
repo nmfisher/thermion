@@ -227,11 +227,15 @@ struct TTemporalAntiAliasingOptions {
     /** filament::TemporalAntiAliasingOptions::JitterPattern (0 = RGSS_X4,
      *  1 = UNIFORM_HELIX_X4, 2 = HALTON_23_X8, 3 = HALTON_23_X16, 4 = HALTON_23_X32). */
     uint8_t jitterPattern;
+    /** reject history on newly exposed surfaces using the previous depth buffer. */
+    bool depthDisocclusion;
 };
 typedef struct TTemporalAntiAliasingOptions TTemporalAntiAliasingOptions;
 
 EMSCRIPTEN_KEEPALIVE void View_setTemporalAntiAliasingOptions(TView *tView, TTemporalAntiAliasingOptions options);
 EMSCRIPTEN_KEEPALIVE TTemporalAntiAliasingOptions View_getTemporalAntiAliasingOptions(TView *tView);
+EMSCRIPTEN_KEEPALIVE void View_setMotionVectorsOptions(TView *tView, bool enabled);
+EMSCRIPTEN_KEEPALIVE bool View_getMotionVectorsEnabled(TView *tView);
 EMSCRIPTEN_KEEPALIVE void View_setLayerEnabled(TView *tView, int layer, bool visible);
 EMSCRIPTEN_KEEPALIVE void View_setCamera(TView *tView, TCamera *tCamera);
 EMSCRIPTEN_KEEPALIVE TScene* View_getScene(TView *tView);

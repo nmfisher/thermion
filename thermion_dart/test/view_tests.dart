@@ -1087,6 +1087,38 @@ void main() async {
     });
   });
 
+  test('motion vectors can be enabled and disabled independently of TAA', () async {
+    await ViewerBuilder(testHelper).setRenderTargetEnabled(true).execute((result) async {
+      final view = result.viewer.view;
+      expect(view.getMotionVectorsOptions().enabled, isFalse);
+
+      await view.setMotionVectorsOptions(const MotionVectorsOptions(enabled: true));
+      await view.setAntiAliasing(false, false, true);
+      expect(view.getMotionVectorsOptions().enabled, isTrue);
+      expect(view.getTemporalAntiAliasingOptions().depthDisocclusion, isFalse);
+
+      await view.setMotionVectorsOptions(const MotionVectorsOptions());
+      expect(view.getMotionVectorsOptions().enabled, isFalse);
+    });
+  });
+
+  test('TAA depth disocclusion can be toggled and survives AA changes', () async {
+    await ViewerBuilder(testHelper).setRenderTargetEnabled(true).execute((result) async {
+      final view = result.viewer.view;
+      expect(view.getTemporalAntiAliasingOptions().depthDisocclusion, isFalse);
+
+      await view.setTemporalAntiAliasingOptions(const TemporalAntiAliasingOptions(depthDisocclusion: true));
+      await view.setAntiAliasing(false, false, true);
+      expect(view.getTemporalAntiAliasingOptions().depthDisocclusion, isTrue);
+      expect(view.getMotionVectorsOptions().enabled, isFalse);
+
+      await view.setAntiAliasing(false, false, false);
+      expect(view.getTemporalAntiAliasingOptions().depthDisocclusion, isTrue);
+      await view.setTemporalAntiAliasingOptions(const TemporalAntiAliasingOptions());
+      expect(view.getTemporalAntiAliasingOptions().depthDisocclusion, isFalse);
+    });
+  });
+
   test('ThermionViewer.setTemporalAntiAliasingOptions forwards to the view', () async {
     await ViewerBuilder(testHelper).setRenderTargetEnabled(true).execute((result) async {
       await result.viewer.setTemporalAntiAliasingOptions(

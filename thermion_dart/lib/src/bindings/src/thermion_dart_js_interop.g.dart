@@ -2811,6 +2811,7 @@ extension type GeneratedBindings(NativeLibrary _) implements JSObject {
   external Pointer<TCamera> _View_getCamera(Pointer<TView> tView);
   external Pointer<TColorGrading> _View_getColorGrading(Pointer<TView> tView);
   external void _View_getFogOptions(Pointer<TFogOptions> TFogOptions_out, Pointer<TView> tView);
+  external int _View_getMotionVectorsEnabled(Pointer<TView> tView);
   external void _View_getMultiSampleAntiAliasingOptions(
     Pointer<TMultiSampleAntiAliasingOptions> TMultiSampleAntiAliasingOptions_out,
     Pointer<TView> tView,
@@ -2935,6 +2936,14 @@ extension type GeneratedBindings(NativeLibrary _) implements JSObject {
     Pointer<TView> tView,
     int layer,
     bool visible,
+    int requestId,
+    VoidCallback onComplete,
+  );
+  external void _View_setMotionVectorsOptions(Pointer<TView> tView, bool enabled);
+  external void _View_setMotionVectorsOptionsJobThread(
+    Pointer<TJobThread> jobThread,
+    Pointer<TView> tView,
+    bool enabled,
     int requestId,
     VoidCallback onComplete,
   );
@@ -10253,6 +10262,11 @@ TFogOptions View_getFogOptions(Pointer<TView> tView) {
   return TFogOptions_out.toDart();
 }
 
+bool View_getMotionVectorsEnabled(Pointer<TView> tView) {
+  final result = GeneratedBindings.instance._View_getMotionVectorsEnabled(tView.cast());
+  return result == 1;
+}
+
 TMultiSampleAntiAliasingOptions View_getMultiSampleAntiAliasingOptions(Pointer<TView> tView) {
   final TMultiSampleAntiAliasingOptions_out = TMultiSampleAntiAliasingOptions.stackAlloc();
   final result = GeneratedBindings.instance._View_getMultiSampleAntiAliasingOptions(
@@ -10624,6 +10638,28 @@ void View_setLayerEnabledJobThread(
     tView.cast(),
     layer,
     visible,
+    requestId,
+    onComplete as Pointer<NativeFunction<VoidCallbackFunction>>,
+  );
+  return result;
+}
+
+void View_setMotionVectorsOptions(Pointer<TView> tView, bool enabled) {
+  final result = GeneratedBindings.instance._View_setMotionVectorsOptions(tView.cast(), enabled);
+  return result;
+}
+
+void View_setMotionVectorsOptionsJobThread(
+  Pointer<TJobThread> jobThread,
+  Pointer<TView> tView,
+  bool enabled,
+  int requestId,
+  DartVoidCallback onComplete,
+) {
+  final result = GeneratedBindings.instance._View_setMotionVectorsOptionsJobThread(
+    jobThread.cast(),
+    tView.cast(),
+    enabled,
     requestId,
     onComplete as Pointer<NativeFunction<VoidCallbackFunction>>,
   );
@@ -14102,7 +14138,7 @@ extension TTemporalAntiAliasingOptionsExt on Pointer<TTemporalAntiAliasingOption
 
 final class TTemporalAntiAliasingOptions extends Struct {
   Pointer<TTemporalAntiAliasingOptions> get address => super.address.cast();
-  static const int byteSize = 20;
+  static const int byteSize = 24;
 
   /// history feedback, between 0 (maximum temporal AA) and 1 (no temporal AA).
   double get feedback {
@@ -14238,10 +14274,22 @@ final class TTemporalAntiAliasingOptions extends Struct {
     NativeLibrary.instance.setValue(addr, val.toJS, 'i8');
   }
 
+  /// reject history on newly exposed surfaces using the previous depth buffer.
+  bool get depthDisocclusion {
+    final addr = Pointer<TTemporalAntiAliasingOptions>(this.address.addr + 20);
+    final value = NativeLibrary.instance.getValue(addr, 'i8');
+    return value.toDartInt == 1;
+  }
+
+  set depthDisocclusion(bool val) {
+    final addr = Pointer<TTemporalAntiAliasingOptions>(this.address.addr + 20);
+    NativeLibrary.instance.setValue(addr, (val ? 1 : 0).toJS, 'i8');
+  }
+
   TTemporalAntiAliasingOptions(super.address);
 
   static Pointer<TTemporalAntiAliasingOptions> stackAlloc() {
-    return Pointer<TTemporalAntiAliasingOptions>(NativeLibrary.instance.stackAlloc<TTemporalAntiAliasingOptions>(20));
+    return Pointer<TTemporalAntiAliasingOptions>(NativeLibrary.instance.stackAlloc<TTemporalAntiAliasingOptions>(24));
   }
 }
 
