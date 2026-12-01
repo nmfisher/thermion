@@ -1,0 +1,50 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index a95a747..02f651a 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -89,7 +89,7 @@ option(FILAMENT_USE_ABSEIL_LOGGING "Use Abseil to log, may increase binary size"
+ 
+ option(FILAMENT_ENABLE_EXPERIMENTAL_GCC_SUPPORT "Enable GCC support (unsupported)" OFF)
+ 
+-option(FILAMENT_SUPPORTS_WEBP_TEXTURES "Enable webp texture support for Filament (builds libwebp when ON)" OFF)
++option(FILAMENT_SUPPORTS_WEBP_TEXTURES "Enable webp texture support for Filament (builds libwebp when ON)" ON)
+ 
+ # This is to disable GTAO for the short-term while we investigate a way to better manage size increases.
+ # On the regular filament build (where size is of less concern), we enable GTAO by default.
+diff --git a/libs/gltfio/src/ResourceLoader.cpp b/libs/gltfio/src/ResourceLoader.cpp
+index 357153c..17457dc 100644
+--- a/libs/gltfio/src/ResourceLoader.cpp
++++ b/libs/gltfio/src/ResourceLoader.cpp
+@@ -866,7 +866,9 @@ void ResourceLoader::asyncUpdateLoad() {
+ std::pair<Texture*, CacheResult> ResourceLoader::Impl::getOrCreateTexture(FFilamentAsset* asset,
+         size_t textureIndex, TextureProvider::TextureFlags flags) {
+     const cgltf_texture& srcTexture = asset->mSourceAsset->hierarchy->textures[textureIndex];
+-    const cgltf_image* image = srcTexture.webp_image ? srcTexture.webp_image : srcTexture.basisu_image ?
++    const bool hasWebp = srcTexture.webp_image &&
++            mTextureProviders.find("image/webp") != mTextureProviders.end();
++    const cgltf_image* image = hasWebp ? srcTexture.webp_image : srcTexture.basisu_image ?
+             srcTexture.basisu_image : srcTexture.image;
+ 
+     if (!image) {
+diff --git a/third_party/libwebp/tnt/CMakeLists.txt b/third_party/libwebp/tnt/CMakeLists.txt
+index 15cc91c..2a6533e 100644
+--- a/third_party/libwebp/tnt/CMakeLists.txt
++++ b/third_party/libwebp/tnt/CMakeLists.txt
+@@ -16,7 +16,7 @@ set(WEBP_BUILD_EXTRAS OFF)
+ set(WEBP_BUILD_FUZZTEST OFF)
+ 
+ if (WASM)
+-    set(WEBP_BUILD_WEBP_JS ON)
++    set(WEBP_BUILD_WEBP_JS OFF)
+     set(WEBP_ENABLE_SIMD OFF)
+     # ensure non-empty config var value
+     if (WASM_PTHREADS)
+@@ -39,6 +39,7 @@ set(TARGET webpdecoder)
+ target_include_directories(${TARGET} PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/../src>)
+ set_target_properties(${TARGET} PROPERTIES FOLDER ThirdParty)
+ 
++install(TARGETS ${TARGET} ARCHIVE DESTINATION lib/${DIST_DIR})
+ if (ANDROID)
+-    install(TARGETS ${TARGET} ARCHIVE DESTINATION lib/${DIST_DIR})
++    install(TARGETS cpufeatures-webp ARCHIVE DESTINATION lib/${DIST_DIR})
+ endif()

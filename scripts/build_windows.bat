@@ -103,6 +103,7 @@ REM Build native runtime host tools with the same backend configuration as the r
 REM Export only Release tools so Debug runtime builds reuse those executables
 REM without globally remapping unrelated imported targets such as Python.
 call git apply "%SCRIPT_DIR%filament-no-exceptions.patch" || exit /b 1
+call git apply "%SCRIPT_DIR%filament-webp-textures.patch" || exit /b 1
 REM Bundle smol-v into libfilamat_combined.a (omitted from upstream's
 REM FILAMAT_DEPS despite the filamat target linking it) - without it every
 REM consumer of the combined archive hits undefined _ZN5smolv... symbols.

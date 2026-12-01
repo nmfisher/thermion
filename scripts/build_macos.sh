@@ -139,6 +139,7 @@ export FILAMENT_HOST_TOOLS_OPTIONS="-DFILAMENT_SUPPORTS_WEBGPU=ON"
 
 # Keep host tools separate from the runtime archives built below.
 git apply "$SCRIPT_DIR/filament-no-exceptions.patch" || exit 1
+git apply "$SCRIPT_DIR/filament-webp-textures.patch" || exit 1
 
 # Build matp (the material parser behind matc) into the runtime archives and
 # install its include-resolution headers, for runtime material compilation.

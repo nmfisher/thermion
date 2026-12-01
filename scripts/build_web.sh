@@ -138,6 +138,7 @@ git checkout "${FILAMENT_VERSION}" || {
 
 # Keep host tools separate from the runtime archives built below.
 git apply "$SCRIPT_DIR/filament-no-exceptions.patch" || exit 1
+git apply "$SCRIPT_DIR/filament-webp-textures.patch" || exit 1
 
 # Patch libz CMakeLists.txt to fix duplicate libz.a output issue (Emscripten-specific)
 echo "Patching libz CMakeLists.txt for Emscripten..."
