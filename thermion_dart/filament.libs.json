@@ -1,6 +1,6 @@
 {
-  "android/debug": "259ae451560e334681aa3ec4b554c9d472930535307a1c3ee51c5dac1ddce8b3",
-  "android/release": "e8df75a010cab5e481a128d7c2b4c14b0235134bc0b930c3032c160dd7b33355",
+  "android/debug": "49609c4800d03572bcba7e1c31f0e63429699e626673cabc7cbc408ae8583068",
+  "android/release": "1c4cc5be0ee35c47d7d26c82bff6bdddb414d64233a144ebeb49ab1e4bdeb09a",
   "ios-simulator/debug": "6f4186c88a3f6f35c61b34d8ba47c419e8e52f09b3106fcbb0edd6196927e08c",
   "ios-simulator/release": "1ab3de4bdbff7cd390694d49ef039068cc57ce1a196cf2778b8e95e117a7c3dd",
   "ios/debug": "8fb1b25166fa6d812198ae30ef9c68381afe633e2ec2d0d5f1f0152b17e67ca5",
