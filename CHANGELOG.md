@@ -9,6 +9,18 @@ Earlier entries are consolidated. [Original detailed history](https://github.com
 - `View.getCamera()` now returns `Future<Camera?>`. Handle a null result when the
   view has no camera attached.
 
+### Known issues
+
+#### Linux X11 OpenGL startup on older drivers
+
+With Filament v1.81.0, Linux apps using Filament's default X11 OpenGL
+platform (GLX) can fail at startup with `GLXBadFBConfig` when the driver
+rejects the initial OpenGL 4.6 context request. We reproduced this on
+Mesa 23.2.1 with OpenGL 4.5. Thermion's Flutter Linux OpenGL path uses EGL.
+
+Apps that need to keep using an affected GLX driver can stay on Thermion
+0.8.0 until the Filament fallback is fixed.
+
 ## 0.8.0
 
 This release uses Filament 1.77.2.

@@ -1,8 +1,8 @@
 diff --git a/CMakeLists.txt b/CMakeLists.txt
-index a95a747..0f36c0d 100644
+index fcc3f61..1dd4890 100644
 --- a/CMakeLists.txt
 +++ b/CMakeLists.txt
-@@ -135,7 +135,18 @@ set(FILAMENT_OSMESA_PATH "" CACHE STRING
+@@ -141,7 +141,18 @@ set(FILAMENT_OSMESA_PATH "" CACHE STRING
  set(SPIRV_CROSS_EXCEPTIONS_TO_ASSERTIONS OFF)
  
  if (NOT FILAMENT_ENABLE_EXCEPTIONS)
@@ -22,7 +22,7 @@ index a95a747..0f36c0d 100644
      set(SPIRV_CROSS_EXCEPTIONS_TO_ASSERTIONS ON)
  endif()
  
-@@ -209,6 +220,11 @@ if (NOT FILAMENT_OSMESA_PATH STREQUAL "")
+@@ -246,6 +257,11 @@ if (NOT FILAMENT_OSMESA_PATH STREQUAL "")
      set(FILAMENT_SUPPORTS_OSMESA TRUE CACHE BOOL "Enable OSMesa (headless GL context) for Filament" FORCE)
  endif()
  
@@ -34,27 +34,31 @@ index a95a747..0f36c0d 100644
  if (LINUX)
      if (FILAMENT_SUPPORTS_WAYLAND)
          add_definitions(-DFILAMENT_SUPPORTS_WAYLAND)
-@@ -997,24 +1013,27 @@ if (WASM)
-     add_subdirectory(web/examples)
- endif()
+@@ -1039,14 +1055,14 @@ add_subdirectory(${FILAMENT}/filament)
  
+ set(FILAMENT_SAMPLES_BINARY_DIR ${PROJECT_BINARY_DIR}/samples)
+ 
+-# assimp is only used by filamentapp's MeshAssimp, which is not built for WASM.
 -if (IS_HOST_PLATFORM OR ANDROID)
--   add_subdirectory(${LIBRARIES}/filamentapp)
--   add_subdirectory(${EXTERNAL}/libassimp/tnt)
-+# filamentapp and assimp need C++ exceptions; runtime builds skip them.
++# The native sample app and assimp need C++ exceptions.
 +if ((IS_HOST_PLATFORM OR ANDROID) AND FILAMENT_ENABLE_EXCEPTIONS)
-+    add_subdirectory(${LIBRARIES}/filamentapp)
-+    add_subdirectory(${EXTERNAL}/libassimp/tnt)
+    add_subdirectory(${EXTERNAL}/libassimp/tnt)
  endif()
  
- if (IS_HOST_PLATFORM)
+ # filamentapp must come before the web/ subdirectories so that its target is
+ # already defined when the WASM samples link against it.
+-if (IS_HOST_PLATFORM OR ANDROID OR WASM)
++if (WASM OR ((IS_HOST_PLATFORM OR ANDROID) AND FILAMENT_ENABLE_EXCEPTIONS))
+    add_subdirectory(${LIBRARIES}/filamentapp)
+ endif()
+ 
+@@ -1063,15 +1079,16 @@ if (IS_HOST_PLATFORM)
      if (FILAMENT_SUPPORTS_OPENGL)
          add_subdirectory(${LIBRARIES}/bluegl)
      endif()
 +endif()
 +
-+# Desktop tools have their own host build. Runtime builds import those tools
-+# so their image encoders and command-line parsers do not enter this build.
++# Runtime builds import the tools built separately with exceptions enabled.
 +if (IS_HOST_PLATFORM AND FILAMENT_ENABLE_EXCEPTIONS)
      add_subdirectory(${LIBRARIES}/imageio)
      add_subdirectory(${LIBRARIES}/filament-matp)
@@ -68,7 +72,7 @@ index a95a747..0f36c0d 100644
  
      add_subdirectory(${TOOLS}/cmgen)
      add_subdirectory(${TOOLS}/cso-lut)
-@@ -1036,6 +1055,12 @@ if (IS_HOST_PLATFORM)
+@@ -1094,6 +1111,12 @@ if (IS_HOST_PLATFORM)
      add_subdirectory(${TOOLS}/specgen)
  endif()
  
@@ -82,10 +86,12 @@ index a95a747..0f36c0d 100644
  if ((NOT CMAKE_CROSSCOMPILING AND NOT FILAMENT_IMPORT_PREBUILT_EXECUTABLES) OR FILAMENT_EXPORT_PREBUILT_EXECUTABLES)
      export(TARGETS matc cmgen filamesh mipgen resgen uberz glslminifier FILE ${IMPORT_EXECUTABLES})
 diff --git a/build.sh b/build.sh
-index 05a2c8d..074e794 100644
+index 74125cd..0773a65 100644
 --- a/build.sh
 +++ b/build.sh
-@@ -286,6 +286,7 @@ function build_tools_for_split_build {
+@@ -285,10 +285,11 @@ function build_tools_for_split_build {
+         -DFILAMENT_EXPORT_PREBUILT_EXECUTABLES_DIR=${PREBUILT_TOOLS_DIR} \
+         -DCMAKE_BUILD_TYPE="${build_type_arg}" \
          ${WEBGPU_OPTION} \
          ${architectures} \
          -DFILAMENT_ENABLE_EXCEPTIONS=ON \
@@ -93,7 +99,11 @@ index 05a2c8d..074e794 100644
          ${MUTEX_DEBUG_OPTION} \
          ../..
  
-@@ -594,7 +595,9 @@ function build_android {
+     ${BUILD_COMMAND} ${WEB_HOST_TOOLS}
+ 
+@@ -593,11 +594,13 @@ function build_android {
+ 
+     # Suppress intermediate desktop tools install
      local old_install_command=${INSTALL_COMMAND}
      INSTALL_COMMAND=
  
@@ -104,7 +114,11 @@ index 05a2c8d..074e794 100644
  
      # When building the samples, we need to partially "install" the host tools so Gradle can see
      # them.
-@@ -637,6 +640,11 @@ function build_android {
+     if [[ "${BUILD_ANDROID_SAMPLES}" == "true" ]]; then
+         if [[ "${ISSUE_DEBUG_BUILD}" == "true" ]]; then
+@@ -636,10 +639,15 @@ function build_android {
+ 
+     if [[ "${ISSUE_RELEASE_BUILD}" == "true" ]]; then
          archive_android "Release"
      fi
  
@@ -116,7 +130,11 @@ index 05a2c8d..074e794 100644
      local root_dir=$(pwd)
  
      pushd android > /dev/null
-@@ -816,7 +824,9 @@ function build_ios {
+ 
+     if [[ "${ISSUE_DEBUG_BUILD}" == "true" ]]; then
+@@ -883,11 +891,13 @@ function build_tvos {
+ function build_ios {
+     # Suppress intermediate desktop tools install
      local old_install_command=${INSTALL_COMMAND}
      INSTALL_COMMAND=
  
@@ -127,6 +145,8 @@ index 05a2c8d..074e794 100644
  
      INSTALL_COMMAND=${old_install_command}
  
+     # In theory, we could support iPhone architectures older than arm64, but
+     # only arm64 devices support OpenGL 3.0 / Metal
 diff --git a/libs/fgviewer/src/ApiHandler.cpp b/libs/fgviewer/src/ApiHandler.cpp
 index b07d923..d3e56ce 100644
 --- a/libs/fgviewer/src/ApiHandler.cpp

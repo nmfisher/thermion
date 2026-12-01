@@ -309,10 +309,15 @@ jobs:
 
       - name: Setup NDK
         uses: nttld/setup-ndk@v1
+        id: ndk
         with:
-          ndk-version: r25c
+          # Match the NDK that Flutter uses to link the Thermion library.
+          ndk-version: r28c
+          link-to-sdk: true
 
       - name: Build Filament
+        env:
+          ANDROID_NDK_HOME: ${{ steps.ndk.outputs.ndk-path }}
         run: |
           mkdir -p output
           chmod +x scripts/build_android.sh

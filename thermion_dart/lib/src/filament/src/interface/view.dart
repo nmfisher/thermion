@@ -67,7 +67,7 @@ class TemporalAntiAliasingOptions {
     this.feedback = 0.12,
     this.sharpness = 0.0,
     this.lodBias = -1.0,
-    this.varianceGamma = 1.0,
+    this.varianceGamma = 0.7,
     this.preventFlickering = false,
     this.boxType = TaaBoxType.AABB,
     this.boxClipping = TaaBoxClipping.ACCURATE,
@@ -77,7 +77,7 @@ class TemporalAntiAliasingOptions {
   /// Texturing LOD bias (typically -1 or -2).
   final double lodBias;
 
-  /// History rejection variance gamma, range [0.75, 1.25].
+  /// History rejection variance gamma, range [0.6, 1.25].
   ///
   /// Higher values increase ghosting; lower values increase jittering.
   final double varianceGamma;

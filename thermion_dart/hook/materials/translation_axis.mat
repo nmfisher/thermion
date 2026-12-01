@@ -29,7 +29,7 @@ material {
     culling : none,
     instanced : false,
     vertexDomain : object,
-    variantFilter : [ dynamicLighting, directionalLighting, shadowReceiver, skinning, ssr, stereo ]
+    variantFilter : [ shadowReceiver, skinning, ssr, stereo ]
 }
 
 vertex {

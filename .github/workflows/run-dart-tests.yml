@@ -66,11 +66,30 @@ jobs:
       matrix:
         include:
           - name: Linux
-            os: ubuntu-22.04
+            os: ubuntu-24.04
+            container: &linux_opengl_image ubuntu:26.10
           - name: Windows
             os: windows-2022
     runs-on: ${{ matrix.os }}
+    container: ${{ matrix.container || '' }}
     steps:
+      - &setup_linux_opengl
+        name: Install and verify the Linux OpenGL test environment
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            build-essential ca-certificates cmake curl git python3 unzip xz-utils zstd \
+            clang lld libc++-dev libc++abi-dev \
+            libdrm-dev libegl-dev libgbm-dev libgl-dev libgles-dev libx11-dev \
+            libgl1-mesa-dri libglx-mesa0 libvulkan1 mesa-utils xauth xvfb zlib1g-dev
+          # Filament v1.81 starts with a GLX 4.6 context request. Verify
+          # the software renderer can create one before running the suite.
+          LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a glxinfo -B | tee "$RUNNER_TEMP/glxinfo.txt"
+          grep -Eq '^OpenGL core profile version string: 4\.6([[:space:]]|$)' "$RUNNER_TEMP/glxinfo.txt"
+          echo 'LIBGL_ALWAYS_SOFTWARE=1' >> "$GITHUB_ENV"
+
       - uses: actions/checkout@v4
         with:
           ref: ${{ inputs.ref || github.head_ref || github.ref }}
@@ -89,15 +108,9 @@ jobs:
           restore-keys: |
             pub-${{ runner.os }}-
 
-      - name: Setup build environment (Linux)
-        if: matrix.name == 'Linux'
-        uses: ./.github/actions/setup-build-env
-
-      - name: Install EGL libraries (Linux)
-        if: matrix.name == 'Linux'
-        run: |
-          sudo apt-get update -y
-          sudo apt-get install -y libegl1 libegl1-mesa-dev libc++-dev libc++abi-dev
+      - &setup_dart_linux_opengl
+        if: runner.os == 'Linux'
+        uses: dart-lang/setup-dart@v1
 
       - name: Setup build environment (Windows)
         if: matrix.name == 'Windows'
@@ -333,9 +346,11 @@ jobs:
           - { name: macOS, os: macos-15, mode: release, enabled: true }
           - { name: macOS, os: macos-15, mode: release, enabled: false }
           - { name: Windows, os: windows-2022, mode: release, enabled: true }
-          - { name: Linux, os: ubuntu-22.04, mode: release, enabled: true }
+          - { name: Linux, os: ubuntu-24.04, container: *linux_opengl_image, mode: release, enabled: true }
     runs-on: ${{ matrix.os }}
+    container: ${{ matrix.container || '' }}
     steps:
+      - *setup_linux_opengl
       - uses: actions/checkout@v4
         with:
           ref: ${{ inputs.ref || github.head_ref || github.ref }}
@@ -349,16 +364,6 @@ jobs:
           key: pub-${{ runner.os }}-${{ hashFiles('thermion_dart/pubspec.lock', 'thermion_dart/pubspec.yaml') }}
           restore-keys: |
             pub-${{ runner.os }}-
-
-      - name: Setup Linux build environment
-        if: matrix.name == 'Linux'
-        uses: ./.github/actions/setup-build-env
-
-      - name: Install Linux EGL headers
-        if: matrix.name == 'Linux'
-        run: |
-          sudo apt-get update -y
-          sudo apt-get install -y libegl1 libegl1-mesa-dev libc++-dev libc++abi-dev
 
       - name: Setup Windows build environment
         if: matrix.name == 'Windows'
@@ -432,10 +437,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: Linux, os: ubuntu-22.04 }
+          - { name: Linux, os: ubuntu-24.04, container: *linux_opengl_image }
           - { name: macOS, os: macos-15 }
     runs-on: ${{ matrix.os }}
+    container: ${{ matrix.container || '' }}
     steps:
+      - *setup_linux_opengl
       - uses: actions/checkout@v4
         with:
           ref: ${{ inputs.ref || github.head_ref || github.ref }}
@@ -449,16 +456,6 @@ jobs:
           key: pub-${{ runner.os }}-${{ hashFiles('thermion_dart/pubspec.lock', 'thermion_dart/pubspec.yaml') }}
           restore-keys: |
             pub-${{ runner.os }}-
-
-      - name: Setup Linux build environment
-        if: matrix.name == 'Linux'
-        uses: ./.github/actions/setup-build-env
-
-      - name: Install Linux EGL libraries
-        if: matrix.name == 'Linux'
-        run: |
-          sudo apt-get update -y
-          sudo apt-get install -y libegl1 libegl1-mesa-dev libc++-dev libc++abi-dev
 
       - name: Set up Dart
         uses: dart-lang/setup-dart@v1
@@ -762,7 +759,8 @@ jobs:
       matrix:
         include:
           - name: Linux opengl-only
-            os: ubuntu-22.04
+            os: ubuntu-24.04
+            container: *linux_opengl_image
             os-key: linux
             backends: opengl
           - name: Windows vulkan-only
@@ -770,7 +768,9 @@ jobs:
             os-key: windows
             backends: vulkan
     runs-on: ${{ matrix.os }}
+    container: ${{ matrix.container || '' }}
     steps:
+      - *setup_linux_opengl
       - uses: actions/checkout@v4
         with:
           ref: ${{ inputs.ref || github.head_ref || github.ref }}
@@ -785,15 +785,7 @@ jobs:
           restore-keys: |
             pub-${{ runner.os }}-
 
-      - name: Setup build environment (Linux)
-        if: matrix.os-key == 'linux'
-        uses: ./.github/actions/setup-build-env
-
-      - name: Install EGL libraries (Linux)
-        if: matrix.os-key == 'linux'
-        run: |
-          sudo apt-get update -y
-          sudo apt-get install -y libegl1 libegl1-mesa-dev libc++-dev libc++abi-dev
+      - *setup_dart_linux_opengl
 
       - name: Setup build environment (Windows)
         if: matrix.os-key == 'windows'
