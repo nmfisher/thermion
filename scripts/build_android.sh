@@ -117,9 +117,9 @@ git apply "$SCRIPT_DIR/filament-matp-runtime.patch" || exit 1
 echo "Patching Filament build.sh to skip samples..."
 sed -i.bak 's|\${architectures} \\$|\${architectures} -DFILAMENT_SKIP_SAMPLES=ON -DFILAMENT_BUILD_TESTING=OFF -DFILAMENT_ENABLE_RTTI=ON \\|g' build.sh
 
-# Android's cross-build CMake command has no ${architectures} argument, so
-# disable upstream tests there explicitly. Some debug tests require C++ exceptions.
-sed -i.bak 's|\${EXCEPTIONS_OPTION} \\$|\${EXCEPTIONS_OPTION} -DFILAMENT_BUILD_TESTING=OFF \\|g' build.sh
+# Skip samples and tests in the Android cross-build. The samples depend on
+# filamentapp, which is disabled in the no-exceptions runtime build.
+sed -i.bak '/^function build_android_target {/,/^}/s|\${EXCEPTIONS_OPTION} \\$|\${EXCEPTIONS_OPTION} -DFILAMENT_SKIP_SAMPLES=ON -DFILAMENT_BUILD_TESTING=OFF \\|g' build.sh
 
 # Suppress warnings in the vendored tinyexr that trip its own -Weverything -Werror
 # (new in Filament v1.75.0; CLANG_COMPILE_FLAGS are per-source COMPILE_FLAGS,
@@ -136,6 +136,27 @@ fi
 # Set compiler to clang (Filament requires clang, rejects GCC)
 export CC=clang
 export CXX=clang++
+
+# Use the same NDK for the core archives and tinyexr. Filament's build.sh
+# otherwise selects its upstream CI NDK independently of ANDROID_NDK_HOME.
+NDK_DIR=${ANDROID_NDK_HOME:-${ANDROID_NDK_ROOT:-${ANDROID_NDK:-}}}
+NDK_TOOLCHAIN="$NDK_DIR/build/cmake/android.toolchain.cmake"
+if [ -z "$NDK_DIR" ] || [ ! -f "$NDK_TOOLCHAIN" ]; then
+  echo "Error: Set ANDROID_NDK_HOME, ANDROID_NDK_ROOT, or ANDROID_NDK to an installed NDK."
+  exit 1
+fi
+NDK_VERSION=$(sed -n 's/^Pkg\.Revision[[:space:]]*=[[:space:]]*//p' "$NDK_DIR/source.properties")
+if [[ ! "$NDK_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] ||
+    [[ ! "$NDK_DIR" -ef "$ANDROID_HOME/ndk/$NDK_VERSION" ]]; then
+  echo "Error: The selected NDK must be linked under ANDROID_HOME/ndk by its package revision."
+  exit 1
+fi
+sed -i.bak "s/^FILAMENT_NDK_VERSION=.*/FILAMENT_NDK_VERSION=\"$NDK_VERSION\"/" build.sh
+if ! grep -Fxq "FILAMENT_NDK_VERSION=\"$NDK_VERSION\"" build.sh; then
+  echo "Error: Could not set the selected NDK in Filament build.sh."
+  exit 1
+fi
+echo "Using NDK toolchain: $NDK_TOOLCHAIN"
 
 # Run release build
 if [ "$BUILD_RELEASE" = true ]; then
@@ -166,24 +187,6 @@ abi_to_cmake_arch() {
     x86)         echo "x86" ;;
   esac
 }
-
-# Find Android NDK toolchain
-if [ -n "$ANDROID_NDK_HOME" ]; then
-  NDK_TOOLCHAIN="$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake"
-elif [ -n "$ANDROID_NDK_ROOT" ]; then
-  NDK_TOOLCHAIN="$ANDROID_NDK_ROOT/build/cmake/android.toolchain.cmake"
-elif [ -n "$ANDROID_NDK" ]; then
-  NDK_TOOLCHAIN="$ANDROID_NDK/build/cmake/android.toolchain.cmake"
-else
-  echo "Error: Cannot find Android NDK. Set ANDROID_NDK_HOME, ANDROID_NDK_ROOT, or ANDROID_NDK."
-  exit 1
-fi
-
-if [ ! -f "$NDK_TOOLCHAIN" ]; then
-  echo "Error: NDK toolchain not found at: $NDK_TOOLCHAIN"
-  exit 1
-fi
-echo "Using NDK toolchain: $NDK_TOOLCHAIN"
 
 # Build tinyexr for each Android architecture using cmake + NDK toolchain.
 # Filament's build.sh -p android only cross-compiles core libs, not tinyexr.

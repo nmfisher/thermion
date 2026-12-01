@@ -1058,7 +1058,7 @@ void main() async {
       final view = result.viewer.view;
       final defaults = view.getTemporalAntiAliasingOptions();
       expect(defaults.lodBias, closeTo(-1.0, 0.001));
-      expect(defaults.varianceGamma, closeTo(1.0, 0.001));
+      expect(defaults.varianceGamma, closeTo(const TemporalAntiAliasingOptions().varianceGamma, 0.001));
       expect(defaults.preventFlickering, isFalse);
       expect(defaults.boxType, TaaBoxType.AABB);
       expect(defaults.boxClipping, TaaBoxClipping.ACCURATE);
