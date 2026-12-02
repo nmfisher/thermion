@@ -1248,51 +1248,50 @@ class FFIFilamentApp extends FilamentApp<Pointer> {
     return List<SwapChain>.unmodifiable(_swapChains);
   }
 
-  final _hooks = <Future Function()>[];
+  // Replace the set on mutation so a running pass keeps its iteration order.
+  var _hooks = <Future Function()>{};
+  final _activeHookPasses = <Object>{};
+  Completer<void>? _hooksIdle;
 
-  //
   @override
   Future registerRequestFrameHook(Future Function() hook) async {
-    while (_processingRenderHooks) {
-      await Future.delayed(Duration(milliseconds: 1));
-    }
-    if (!_hooks.contains(hook)) {
-      _hooks.add(hook);
-    }
+    if (!_hooks.contains(hook)) _hooks = {..._hooks, hook};
   }
 
-  //
   @override
   Future unregisterRequestFrameHook(Future Function() hook) async {
-    while (_processingRenderHooks) {
-      await Future.delayed(Duration(milliseconds: 1));
-    }
-    if (_hooks.contains(hook)) {
-      _hooks.remove(hook);
-    }
+    if (_hooks.contains(hook)) _hooks = {..._hooks}..remove(hook);
+    // External callers may dispose hook resources after this future completes.
+    // A hook unregistering during dispatch must still be able to return.
+    if (!_activeHookPasses.contains(Zone.current[this])) await drainRequestFrameHooks();
   }
 
-  bool _processingRenderHooks = false;
-
-  /// Waits for any request-frame hook that is already running.
-  Future<void> drainRequestFrameHooks() async {
-    while (_processingRenderHooks) {
-      await Future<void>.delayed(const Duration(milliseconds: 1));
-    }
+  Future<void> drainRequestFrameHooks() {
+    if (_activeHookPasses.isEmpty) return Future<void>.value();
+    return (_hooksIdle ??= Completer<void>()).future;
   }
 
-  //
   @override
   Future render({int? frameTimeInNanos}) async {
-    _processingRenderHooks = true;
-    try {
-      for (final hook in _hooks) {
-        await hook.call();
+    if (_hooks.isNotEmpty) {
+      final pass = Object();
+      _activeHookPasses.add(pass);
+      try {
+        await runZoned(() async {
+          for (final hook in _hooks) {
+            if (_hooks.contains(hook)) await hook();
+          }
+        }, zoneValues: {this: pass});
+      } catch (err) {
+        _logger.severe(err);
+      } finally {
+        _activeHookPasses.remove(pass);
+        if (_activeHookPasses.isEmpty) {
+          _hooksIdle?.complete();
+          _hooksIdle = null;
+        }
       }
-    } catch (err) {
-      _logger.severe(err);
     }
-    _processingRenderHooks = false;
 
     await renderManager.render(frameTimeInNanos: frameTimeInNanos);
   }
