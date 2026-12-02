@@ -19,7 +19,7 @@
       text-shadow: 0 1px 2px #000;
     }
     #selector label { pointer-events: none; }
-    #example-select {
+    #example-select, #physics-reset {
       font: 12px ui-monospace, monospace; padding: 3px 6px;
       background: rgba(0,0,0,0.55); color: #eee; border: 1px solid #555;
       border-radius: 4px; max-width: 220px;
@@ -110,6 +110,7 @@
   <div id="selector">
     <label for="example-select">example:</label>
     <select id="example-select"></select>
+    <button id="physics-reset" type="button" hidden>Drop again</button>
   </div>
   <div id="info">loading…</div>
   <div id="version-badge"></div>
@@ -146,6 +147,17 @@
   </script>
   <script src="thermion_dart.js"></script>
   <script type="module">
+    window.loadPhysics = async () => {
+      await new Promise((resolve, reject) => {
+        const script = document.createElement('script');
+        script.src = './reactphysics3d_dart.js';
+        script.onload = resolve;
+        script.onerror = () => reject(new Error('Could not load ReactPhysics3D.'));
+        document.head.appendChild(script);
+      });
+      window.rp3d = await reactphysics3d_dart();
+    };
+
     async function startGallery() {
       let app;
       try {

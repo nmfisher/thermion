@@ -9,6 +9,8 @@ web/main.mjs.map
 web/main.wasm.map
 web/thermion_dart.js
 web/thermion_dart.wasm
+web/reactphysics3d_dart.js
+web/reactphysics3d_dart.wasm
 # Assets are copied/symlinked from examples/assets at serve/deploy time.
 /web/assets
 .dart_tool/

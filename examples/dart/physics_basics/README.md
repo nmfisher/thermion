@@ -2,7 +2,7 @@
 
 Standalone Dart example demonstrating rigid-body physics with [`reactphysics3d_dart`](https://pub.dev/packages/reactphysics3d_dart) and rendering with `thermion_dart` (both headless native and interactive WASM web).
 
-> This package is intentionally kept separate from `examples/dart/examples_lib` and `examples/dart/web_gallery` so the standard web gallery does not need to link ReactPhysics3D into the main Thermion WASM bundle.
+Select [physics_basics in the gallery](https://thermion.dev/gallery/?example=physics_basics) to drop boxes and spheres into the arena. Drag to orbit, scroll to zoom, and choose **Drop again** to restart.
 
 ## Headless (Native)
 

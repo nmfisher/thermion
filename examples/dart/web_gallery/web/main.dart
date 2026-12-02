@@ -11,12 +11,15 @@ import 'package:thermion_examples_lib/examples_lib.dart';
 import 'package:web/web.dart';
 
 import 'effects_controls.dart';
+import 'physics.dart';
 import 'versions.dart';
 import 'web_input_handler.dart';
 
 /// Assets are served at a relative `assets/` path on web (the default web
 /// resource loader fetches them over HTTP).
 const assetsDir = "assets";
+
+final _scenes = {...galleryScenes, 'physics_basics': setupPhysicsBasics};
 
 Future<void> main() async {
   // Surface any failure into the DOM so headless verification can read it
@@ -35,7 +38,7 @@ Future<void> main() async {
 /// reloads the page with `?example=<name>`.
 void _buildSelector(String current) {
   final select = document.getElementById("example-select") as HTMLSelectElement;
-  for (final name in galleryScenes.keys) {
+  for (final name in _scenes.keys) {
     final opt = HTMLOptionElement();
     opt.value = name;
     opt.textContent = name;
@@ -68,7 +71,7 @@ Future<void> _boot() async {
   // ?example=NAME selects the scene; default to basics.
   final exampleName = Uri.base.queryParameters['example'] ?? 'basics';
   final embedded = Uri.base.queryParameters['embed'] == '1';
-  final setup = galleryScenes[exampleName];
+  final setup = _scenes[exampleName];
   final info = document.getElementById("info")!;
 
   // Populate the example-selector dropdown from the gallery scenes so it stays
@@ -80,7 +83,8 @@ Future<void> _boot() async {
   }
 
   if (setup == null) {
-    throw ArgumentError("Unknown example '$exampleName'. Available: ${galleryScenes.keys.join(', ')}");
+    throw ArgumentError(
+        "Unknown example '$exampleName'. Available: ${_scenes.keys.join(', ')}");
   }
 
   // The canvas element is transferred to the worker (transferControlToOffscreen)
