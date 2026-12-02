@@ -1,5 +1,5 @@
 import 'package:reactphysics3d_dart/reactphysics3d_dart.dart';
-import 'package:thermion_dart/thermion_dart.dart';
+import 'package:thermion_dart/thermion_dart.dart' hide Transform;
 
 import 'src/physics_bindings.dart'
     if (dart.library.js_interop) 'src/physics_bindings_web.dart';
@@ -39,6 +39,8 @@ class PhysicsScene {
   late ReactPhysics3D _physics;
   late PhysicsWorld _world;
   final List<(ThermionAsset, RigidBody)> _bodies = [];
+  late List<Transform> _previousPoses;
+  late List<Transform> _currentPoses;
   double _accumulator = 0.0;
   bool _disposed = false;
 
@@ -206,18 +208,38 @@ class PhysicsScene {
   }
 
   /// Advances the simulation by [dt] seconds using fixed 60 Hz substeps and
-  /// copies the updated rigid-body transforms to the Thermion renderables.
+  /// renders between the last two simulated poses using the remaining time.
   Future<void> step(double dt) async {
     if (_disposed) return;
     _accumulator += dt.clamp(0.0, 0.1);
-    var steps = 0;
-    while (_accumulator >= fixedTimeStep) {
-      _accumulator -= fixedTimeStep;
-      steps++;
-    }
-    if (steps > 0) {
-      await advanceFixed(steps);
-    }
+    withPhysicsBindings(() {
+      while (_accumulator >= fixedTimeStep) {
+        _world.update(fixedTimeStep);
+        _previousPoses = _currentPoses;
+        _currentPoses = _readPoses();
+        _accumulator -= fixedTimeStep;
+      }
+    });
+
+    final alpha = _accumulator / fixedTimeStep;
+    await _applyPoses([
+      for (var i = 0; i < _bodies.length; i++)
+        _interpolate(_previousPoses[i], _currentPoses[i], alpha),
+    ]);
+  }
+
+  static Transform _interpolate(Transform from, Transform to, double alpha) {
+    final position = Vector3.zero();
+    Vector3.mix(from.position, to.position, alpha, position);
+
+    // q and -q describe the same rotation. Blend along the shorter arc.
+    final a = from.orientation;
+    final b = to.orientation;
+    final dot = a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w;
+    final orientation = a.scaled(1 - alpha)
+      ..add(b.scaled(dot < 0 ? -alpha : alpha))
+      ..normalize();
+    return (position: position, orientation: orientation);
   }
 
   /// Steps the simulation exactly [steps] times at [fixedTimeStep] (60 Hz)
@@ -235,11 +257,19 @@ class PhysicsScene {
   /// Copies every dynamic rigid body's transform to its Thermion entity.
   Future<void> syncTransforms() async {
     if (_disposed) return;
-    final poses = withPhysicsBindings(
-      () => [for (final (mesh, body) in _bodies) (mesh, body.transform)],
-    );
-    for (final (mesh, transform) in poses) {
-      await mesh.setTransform(
+    _currentPoses = withPhysicsBindings(_readPoses);
+    _previousPoses = _currentPoses;
+    await _applyPoses(_currentPoses);
+  }
+
+  List<Transform> _readPoses() => [
+    for (final (_, body) in _bodies) body.transform,
+  ];
+
+  Future<void> _applyPoses(List<Transform> poses) async {
+    for (var i = 0; i < poses.length; i++) {
+      final transform = poses[i];
+      await _bodies[i].$1.setTransform(
         Matrix4.compose(
           transform.position,
           transform.orientation,
