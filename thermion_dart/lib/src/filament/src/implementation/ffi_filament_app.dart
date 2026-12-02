@@ -1248,51 +1248,54 @@ class FFIFilamentApp extends FilamentApp<Pointer> {
     return List<SwapChain>.unmodifiable(_swapChains);
   }
 
-  final _hooks = <Future Function()>[];
+  // Replace the set on edits so a running loop can finish iterating its original
+  // set. Before calling each hook, the loop checks whether it is still registered.
+  var _hooks = <Future Function()>{};
+  final _activeHookPasses = <Object>{};
+  Completer<void>? _hooksIdle;
 
-  //
   @override
   Future registerRequestFrameHook(Future Function() hook) async {
-    while (_processingRenderHooks) {
-      await Future.delayed(Duration(milliseconds: 1));
-    }
-    if (!_hooks.contains(hook)) {
-      _hooks.add(hook);
-    }
+    if (!_hooks.contains(hook)) _hooks = {..._hooks, hook};
   }
 
-  //
   @override
   Future unregisterRequestFrameHook(Future Function() hook) async {
-    while (_processingRenderHooks) {
-      await Future.delayed(Duration(milliseconds: 1));
-    }
-    if (_hooks.contains(hook)) {
-      _hooks.remove(hook);
-    }
+    if (_hooks.contains(hook)) _hooks = {..._hooks}..remove(hook);
+    // An active hook pass would deadlock waiting for itself. Callers outside
+    // an active pass wait for all passes so they can safely dispose hook resources.
+    if (!_activeHookPasses.contains(Zone.current[this])) await drainRequestFrameHooks();
   }
 
-  bool _processingRenderHooks = false;
-
-  /// Waits for any request-frame hook that is already running.
-  Future<void> drainRequestFrameHooks() async {
-    while (_processingRenderHooks) {
-      await Future<void>.delayed(const Duration(milliseconds: 1));
-    }
+  Future<void> drainRequestFrameHooks() {
+    if (_activeHookPasses.isEmpty) return Future<void>.value();
+    return (_hooksIdle ??= Completer<void>()).future;
   }
 
-  //
   @override
   Future render({int? frameTimeInNanos}) async {
-    _processingRenderHooks = true;
-    try {
-      for (final hook in _hooks) {
-        await hook.call();
+    if (_hooks.isNotEmpty) {
+      final pass = Object();
+      _activeHookPasses.add(pass);
+      try {
+        // The zone carries this app's pass token across awaits inside a hook.
+        // An unrelated caller can run while the hook is suspended, but its
+        // zone has no token for this pass.
+        await runZoned(() async {
+          for (final hook in _hooks) {
+            if (_hooks.contains(hook)) await hook();
+          }
+        }, zoneValues: {this: pass});
+      } catch (err) {
+        _logger.severe(err);
+      } finally {
+        _activeHookPasses.remove(pass);
+        if (_activeHookPasses.isEmpty) {
+          _hooksIdle?.complete();
+          _hooksIdle = null;
+        }
       }
-    } catch (err) {
-      _logger.severe(err);
     }
-    _processingRenderHooks = false;
 
     await renderManager.render(frameTimeInNanos: frameTimeInNanos);
   }
