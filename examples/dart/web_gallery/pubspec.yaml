@@ -7,6 +7,8 @@ environment:
   sdk: ^3.3.0
 
 dependencies:
+  physics_basics:
+    path: ../physics_basics
   thermion_dart:
     path: ../../../thermion_dart
   thermion_examples_lib:

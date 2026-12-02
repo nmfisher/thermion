@@ -1,6 +1,9 @@
 import 'package:reactphysics3d_dart/reactphysics3d_dart.dart';
 import 'package:thermion_dart/thermion_dart.dart';
 
+import 'src/physics_bindings.dart'
+    if (dart.library.js_interop) 'src/physics_bindings_web.dart';
+
 /// Basic rigid-body physics scene: boxes and spheres dropped into a walled arena.
 ///
 /// The simulation runs with `reactphysics3d_dart` and renders with
@@ -40,7 +43,7 @@ class PhysicsScene {
   bool _disposed = false;
 
   PhysicsScene._(this._boxMeshes, this._sphereMeshes) {
-    _buildPhysicsWorld();
+    withPhysicsBindings(_buildPhysicsWorld);
   }
 
   /// Creates the lit arena, meshes, and initial ReactPhysics3D world on [viewer].
@@ -71,8 +74,8 @@ class PhysicsScene {
       double g,
       double b,
     ) async {
-      final material =
-          await FilamentApp.instance!.createUbershaderMaterialInstance();
+      final material = await FilamentApp.instance!
+          .createUbershaderMaterialInstance();
       viewer.onDispose(material.destroy);
       await material.setParameterInt('baseColorIndex', -1);
       await material.setParameterFloat4('baseColorFactor', r, g, b, 1.0);
@@ -207,14 +210,13 @@ class PhysicsScene {
   Future<void> step(double dt) async {
     if (_disposed) return;
     _accumulator += dt.clamp(0.0, 0.1);
-    var stepped = false;
+    var steps = 0;
     while (_accumulator >= fixedTimeStep) {
-      _world.update(fixedTimeStep);
       _accumulator -= fixedTimeStep;
-      stepped = true;
+      steps++;
     }
-    if (stepped) {
-      await syncTransforms();
+    if (steps > 0) {
+      await advanceFixed(steps);
     }
   }
 
@@ -222,17 +224,21 @@ class PhysicsScene {
   /// and syncs transforms to the renderables.
   Future<void> advanceFixed(int steps) async {
     if (_disposed) return;
-    for (var i = 0; i < steps; i++) {
-      _world.update(fixedTimeStep);
-    }
+    withPhysicsBindings(() {
+      for (var i = 0; i < steps; i++) {
+        _world.update(fixedTimeStep);
+      }
+    });
     await syncTransforms();
   }
 
   /// Copies every dynamic rigid body's transform to its Thermion entity.
   Future<void> syncTransforms() async {
     if (_disposed) return;
-    for (final (mesh, body) in _bodies) {
-      final transform = body.transform;
+    final poses = withPhysicsBindings(
+      () => [for (final (mesh, body) in _bodies) (mesh, body.transform)],
+    );
+    for (final (mesh, transform) in poses) {
       await mesh.setTransform(
         Matrix4.compose(
           transform.position,
@@ -247,9 +253,11 @@ class PhysicsScene {
   /// positions again.
   Future<void> reset() async {
     if (_disposed) return;
-    _physics.dispose();
     _accumulator = 0.0;
-    _buildPhysicsWorld();
+    withPhysicsBindings(() {
+      _physics.dispose();
+      _buildPhysicsWorld();
+    });
     await syncTransforms();
   }
 
@@ -258,6 +266,6 @@ class PhysicsScene {
     if (_disposed) return;
     _disposed = true;
     _bodies.clear();
-    _physics.dispose();
+    withPhysicsBindings(_physics.dispose);
   }
 }

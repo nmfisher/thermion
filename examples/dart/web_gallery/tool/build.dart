@@ -5,6 +5,7 @@
 //   dart run tool/build.dart          # version read from thermion_dart
 //   dart run tool/build.dart --skip-version  # omit defines (badge shows "dev")
 import 'dart:io';
+import 'dart:isolate';
 
 void main(List<String> args) async {
   final skipVersion = args.contains('--skip-version');
@@ -29,6 +30,18 @@ void main(List<String> args) async {
       '-DTHERMION_VERSION=${versionMatch.group(1)!.trim()}',
       '-DFILAMENT_VERSION=$filamentVersion',
     ];
+  }
+
+  final physicsLib = await Isolate.resolvePackageUri(
+    Uri.parse('package:reactphysics3d_dart/'),
+  );
+  if (physicsLib == null) {
+    throw StateError('Run dart pub get to resolve reactphysics3d_dart.');
+  }
+  for (final ext in ['js', 'wasm']) {
+    final name = 'reactphysics3d_dart.$ext';
+    await File.fromUri(physicsLib.resolve('../native/web/$name'))
+        .copy('web/$name');
   }
 
   for (final target in [
