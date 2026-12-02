@@ -247,7 +247,7 @@ refactor. The independent command-wakeup and shutdown fix follows separately.
 ### Worker command wakeups and shutdown
 
 Web commands wake their owning worker without waiting for browser
-`requestAnimationFrame` callbacks. The worker checks a 2 ms budget after each command,
+`requestAnimationFrame` callbacks. The worker checks a 2 ms budget between commands,
 calls its installed after-batch callback, then yields to browser events. This lets
 Filament uploads complete while drawing is paused or browser frames stop.
 

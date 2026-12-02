@@ -29,7 +29,7 @@ have no engine pointer. There is no resource-to-thread registry or active-thread
 fallback. An app destroys its resources and awaits their jobs before destroying
 its job thread. Creating another thread leaves existing threads alive.
 
-Tasks run FIFO. Native workers wait on a condition variable and drain accepted work before joining. Web workers wake when commands arrive and run batches of up to eight commands. They yield to browser events between batches. Destruction transfers ownership to the stopping worker, which drains accepted work, deletes itself and exits. Drawing is scheduled separately by each render manager. `THERMION_WEB_MAIN_THREAD` runs commands inline without a worker.
+Tasks run FIFO. Native workers wait on a condition variable and drain accepted work before joining. Web workers wake when commands arrive and check a 2 ms budget between commands. They yield to browser events between batches. Destruction transfers ownership to the stopping worker, which drains accepted work, deletes itself and exits. Drawing is scheduled separately by each render manager. `THERMION_WEB_MAIN_THREAD` runs commands inline without a worker.
 
 The deque is lock-protected (`_taskMutex`). The worker releases the lock while running each task, so Dart can enqueue work while another task runs.
 
@@ -271,7 +271,7 @@ Every generated FFI binding that needs to touch Filament takes the `*_JobThread`
 2. Call the `*_JobThread` FFI function. The C wrapper packages the target call + a capture of `(requestId, onComplete)` into a `std::packaged_task`, pushes it onto `JobThread::_tasks`, and returns immediately.
 3. Dart awaits the completer associated with `requestId`.
 
-On the worker, `WebJobThread::pumpTasks()` runs up to eight commands, invokes the installed backend-flush callback and yields before another batch. Completions are posted asynchronously through the module-lifetime callback queue. Drawing can run between batches; multiple queued commands are not an atomic transaction.
+On the worker, `WebJobThread::pumpTasks()` drains queued commands until the queue is empty or the 2 ms budget expires between commands. It then invokes the installed backend-flush callback and yields before another batch. A single command or the flush can take longer than 2 ms. Completions are posted asynchronously through the module-lifetime callback queue. Drawing can run between batches, so a sequence of queued commands can span frames.
 
 The net effect is that Dart code can `await` a Filament call as if it were synchronous, but the actual GL work happens on the worker where the canvas lives.
 

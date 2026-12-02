@@ -158,7 +158,7 @@ void WebJobThread::pumpTasks() {
         task();
         task = {};
         lock.lock();
-        if (emscripten_get_now() >= deadlineMs) break;
+        if (!_tasks.empty() && emscripten_get_now() >= deadlineMs) break;
     }
     // Run the installed backend flush even when no drawing callback arrives.
     lock.unlock();
