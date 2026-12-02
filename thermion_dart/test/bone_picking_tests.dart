@@ -123,6 +123,7 @@ class BoneVisualizer {
 
     final view = viewer.view;
     final camera = await view.getCamera();
+    if (camera == null) return null;
     final viewport = await view.getViewport();
     final projMatrix = await camera.getProjectionMatrix();
     final viewMatrix = await camera.getViewMatrix();

@@ -4,6 +4,18 @@ Earlier entries are consolidated. [Original detailed history](https://github.com
 
 ## Unreleased
 
+### Breaking changes
+
+- `View.getCamera()` now returns `Future<Camera?>`. Handle a null result when the
+  view has no camera attached.
+
+### Added
+
+- `ThermionViewer.setCameraResizePolicy(camera, policy)` configures resizing
+  per camera for both Flutter layout and manual viewport changes. The default
+  preserves vertical field of view. Use `fixed` for an orthographic or custom
+  projection.
+
 ### Known issues
 
 #### Linux X11 OpenGL startup on older drivers

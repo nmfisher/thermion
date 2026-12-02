@@ -491,7 +491,10 @@ abstract class View<T> extends NativeHandle<T> {
   Future setPresentationRenderTarget(covariant RenderTarget? renderTarget) => setRenderTarget(renderTarget);
 
   Future setCamera(Camera? camera);
-  Future<Camera> getCamera();
+
+  /// Returns the attached camera, or null if the view has no camera.
+  Future<Camera?> getCamera();
+
   Future setPostProcessing(bool enabled);
   Future setAntiAliasing(bool msaa, bool fxaa, bool taa);
   Future setMultiSampleAntiAliasingOptions(MultiSampleAntiAliasingOptions options);

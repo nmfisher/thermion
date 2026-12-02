@@ -34,11 +34,16 @@ class InitializeResult {
 /// loader and rendering surfaces.
 abstract class ThermionFlutterPlugin {
   static late final _logger = Logger("ThermionFlutterPlugin");
-  static ThermionFlutterPluginImpl? _instance;
+  static ThermionFlutterPlugin? _instance;
 
   static ThermionFlutterPlugin get instance {
     _instance ??= ThermionFlutterPluginImpl();
     return _instance!;
+  }
+
+  @visibleForTesting
+  static set instance(ThermionFlutterPlugin? value) {
+    _instance = value;
   }
 
   ThermionFlutterOptions _options = const ThermionFlutterOptions();

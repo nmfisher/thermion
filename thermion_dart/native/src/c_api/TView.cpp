@@ -578,6 +578,9 @@ namespace thermion
         {
             THERMION_ENGINE_API_GUARD;
             auto view = reinterpret_cast<View *>(tView);
+            if (!view->hasCamera()) {
+                return nullptr;
+            }
             return reinterpret_cast<TCamera *>(&(view->getCamera()));
         }
 

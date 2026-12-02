@@ -1,6 +1,35 @@
 import 'package:thermion_dart/thermion_dart.dart';
+
 import '../../filament/src/interface/defaults.dart';
+
 import 'dart:async';
+
+/// How a viewport resize affects the camera projection.
+enum CameraResizePolicy {
+  /// Keep the vertical field of view of a symmetric perspective camera.
+  preserveVerticalFov,
+
+  /// Keep the horizontal field of view of a symmetric perspective camera.
+  preserveHorizontalFov,
+
+  /// Keep the supplied projection, including orthographic and custom matrices.
+  fixed;
+
+  /// Applies this policy using the camera's current projection parameters.
+  Future<void> applyTo(Camera camera, double aspect) async {
+    if (this == fixed) return;
+
+    final near = await camera.getNear();
+    final far = await camera.getCullingFar();
+    if (this == preserveHorizontalFov) {
+      final fov = await camera.getHorizontalFieldOfView();
+      await camera.setProjectionFromHorizontalFieldOfView(fov, near, far, aspect);
+    } else {
+      final fov = await camera.getVerticalFieldOfView();
+      await camera.setProjectionFromVerticalFieldOfView(fov, near, far, aspect);
+    }
+  }
+}
 
 // A high-level interface for managing scene:
 // - adding/removing assets, lights and cameras
@@ -250,8 +279,22 @@ abstract class ThermionViewer {
   // Enables/disables frustum culling.
   Future setViewFrustumCulling(bool enabled);
 
-  // Sets the viewport sizes and updates all cameras to use the new aspect ratio.
+  /// Sets the viewport dimensions and applies each camera's resize policy.
+  ///
+  /// Resizes all viewer-owned cameras, including inactive ones, and the active
+  /// camera if it was created elsewhere. Throws [ArgumentError] if either
+  /// dimension is non-positive.
   Future setViewport(int width, int height);
+
+  /// Sets how this viewer resizes [camera] on subsequent viewport changes.
+  /// Use [CameraResizePolicy.fixed] for an orthographic or custom projection.
+  /// The override follows the camera entity until [destroyCamera] or viewer
+  /// disposal. Set [CameraResizePolicy.preserveVerticalFov] to clear it.
+  void setCameraResizePolicy(Camera camera, CameraResizePolicy policy);
+
+  /// Returns the policy for [camera] in this viewer. The default is
+  /// [CameraResizePolicy.preserveVerticalFov].
+  CameraResizePolicy getCameraResizePolicy(Camera camera);
 
   //
   Future setLayerVisibility(VisibilityLayers layer, bool visible);
@@ -364,7 +407,7 @@ abstract class ThermionViewer {
   //
   Future setActiveCamera(covariant Camera camera);
 
-  //
+  /// Returns the active camera. Throws [StateError] if no camera is attached.
   Future<Camera> getActiveCamera();
 
   //

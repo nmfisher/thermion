@@ -1,15 +1,20 @@
 import 'dart:async';
 import 'dart:math' show pi;
+
 import 'package:thermion_dart/src/filament/src/implementation/ffi_indirect_light.dart';
 import 'package:thermion_dart/src/filament/src/implementation/ffi_ktx1_bundle.dart';
 import 'package:thermion_dart/src/filament/src/implementation/ffi_skybox.dart';
 import 'package:thermion_dart/src/filament/src/implementation/ffi_texture.dart';
 import 'package:thermion_dart/src/filament/src/interface/scene.dart';
+
 import '../../../../filament/src/implementation/grid_overlay.dart';
+
 import 'package:thermion_dart/thermion_dart.dart';
+
 import '../../../../filament/src/implementation/ffi_asset.dart';
 import '../../../../filament/src/implementation/ffi_scene.dart';
 import '../../../../filament/src/implementation/ffi_filament_app.dart';
+
 import 'package:vector_math/vector_math_64.dart' as v64;
 import 'package:logging/logging.dart';
 
@@ -46,28 +51,38 @@ class ThermionViewerFFI extends ThermionViewer {
     _initialize();
   }
 
-  //
+  @override
   Future setViewport(int width, int height) async {
-    await view.setViewport(width.toInt(), height.toInt());
-
+    if (width <= 0) {
+      throw ArgumentError.value(width, 'width', 'must be positive');
+    }
+    if (height <= 0) {
+      throw ArgumentError.value(height, 'height', 'must be positive');
+    }
+    await view.setViewport(width, height);
+    final aspect = width / height;
     for (final camera in _cameras) {
-      var near = await camera.getNear();
-      if (near.abs() < 0.000001) {
-        near = kNear;
-      }
-      var far = await camera.getCullingFar();
-      if (far.abs() < 0.000001) {
-        far = kFar;
-      }
-
-      var aspect = width.toDouble() / height.toDouble();
-      var focalLength = await camera.getFocalLength();
-      if (focalLength.abs() < 0.1) {
-        focalLength = kFocalLength;
-      }
-      await camera.setLensProjection(near: near, far: far, aspect: aspect, focalLength: focalLength);
+      await getCameraResizePolicy(camera).applyTo(camera, aspect);
+    }
+    final activeCamera = await view.getCamera();
+    if (activeCamera != null && !_cameras.contains(activeCamera)) {
+      await getCameraResizePolicy(activeCamera).applyTo(activeCamera, aspect);
     }
   }
+
+  @override
+  void setCameraResizePolicy(Camera camera, CameraResizePolicy policy) {
+    final entity = camera.getEntity();
+    if (policy == CameraResizePolicy.preserveVerticalFov) {
+      _cameraResizePolicies.remove(entity);
+    } else {
+      _cameraResizePolicies[entity] = policy;
+    }
+  }
+
+  @override
+  CameraResizePolicy getCameraResizePolicy(Camera camera) =>
+      _cameraResizePolicies[camera.getEntity()] ?? CameraResizePolicy.preserveVerticalFov;
 
   Future _initialize() async {
     view = await _app.createView(createScene: true);
@@ -182,6 +197,7 @@ class ThermionViewerFFI extends ThermionViewer {
       await _serializeSceneResourceOperation(_disposeSceneResources);
     } finally {
       _onDispose.clear();
+      _cameraResizePolicies.clear();
       _lifecycle = _ViewerLifecycle.disposed;
     }
   }
@@ -641,6 +657,8 @@ class ThermionViewerFFI extends ThermionViewer {
   // NativeHandle.hashCode calls getNativeHandle(), which throws after destruction.
   final _assets = Set<ThermionAsset>.identity();
   final _cameras = <Camera>{};
+  // View.getCamera() can return a new Dart wrapper for the same camera entity.
+  final _cameraResizePolicies = <ThermionEntity, CameraResizePolicy>{};
 
   bool _ownsAsset(ThermionAsset asset) {
     // Only owners are stored in _assets. Their instances have the same viewer ownership.
@@ -1001,8 +1019,10 @@ class ThermionViewerFFI extends ThermionViewer {
 
   //
   Future destroyCamera(FFICamera camera) async {
+    final entity = camera.getEntity();
     await camera.destroy();
     _cameras.remove(camera);
+    _cameraResizePolicies.remove(entity);
   }
 
   //
@@ -1012,7 +1032,7 @@ class ThermionViewerFFI extends ThermionViewer {
 
   //
   Future<Camera> getActiveCamera() async {
-    return view.getCamera();
+    return await view.getCamera() ?? (throw StateError('View has no active camera'));
   }
 
   //

@@ -44,6 +44,7 @@ class FreeFlightInputHandlerDelegateV2 extends InputHandlerDelegate {
     if (translation.length2 > 0) {
       try {
         final camera = await view.getCamera();
+        if (camera == null) return;
         final current = await camera.getModelMatrix();
         final updated = current * Matrix4.compose(translation, Quaternion.identity(), Vector3.all(1));
         await camera.setModelMatrix(updated);
@@ -61,6 +62,11 @@ class FreeFlightInputHandlerDelegateV2 extends InputHandlerDelegate {
     Vector3 translation = Vector3.zero();
 
     final activeCamera = await view.getCamera();
+    if (activeCamera == null) {
+      _heldKeys.clear();
+      _scaleDelta = null;
+      return;
+    }
 
     Matrix4 current = await activeCamera.getModelMatrix();
 
@@ -109,7 +115,9 @@ class FreeFlightInputHandlerDelegateV2 extends InputHandlerDelegate {
             translation = Vector3(
               0,
               0,
-              (_scaleDelta! - scale) * sensitivity.touchScaleSensitivity * current.getTranslation().length.abs(),
+              ((_scaleDelta ?? scale) - scale) *
+                  sensitivity.touchScaleSensitivity *
+                  current.getTranslation().length.abs(),
             );
             _scaleDelta = scale;
           }
