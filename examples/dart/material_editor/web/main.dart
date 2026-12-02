@@ -6,6 +6,7 @@ import 'package:thermion_dart/src/bindings/src/thermion_dart_js_interop.g.dart';
 import 'package:thermion_dart/src/filament/src/implementation/ffi_filament_app.dart';
 import 'package:thermion_dart/thermion_dart.dart'
     hide NativeLibrary, Image_decode;
+import 'package:thermion_dart/thermion_dart_web.dart' show WebCanvasViewport;
 import 'package:web/web.dart';
 
 /// Default shader shown in the editor — a normal-debugging look that still
@@ -56,10 +57,8 @@ Future<void> _boot() async {
   // index.html awaits the Emscripten module onto window.thermion_dart first.
   NativeLibrary.initBindings('thermion_dart');
 
-  final canvas =
-      document.getElementById('thermion_canvas') as HTMLCanvasElement;
-  canvas.width = canvas.clientWidth;
-  canvas.height = canvas.clientHeight;
+  final canvasViewport = WebCanvasViewport('thermion_canvas');
+  final (w, h) = canvasViewport.initialSize;
 
   await FFIFilamentApp.create(
     config: FFIFilamentConfig(backend: Backend.OPENGL),
@@ -76,10 +75,9 @@ Future<void> _boot() async {
 
   final viewer = ThermionViewerFFI(app: app);
   await viewer.initialized;
+  viewer.onDispose(canvasViewport.dispose);
 
-  final w = canvas.clientWidth;
-  final h = canvas.clientHeight;
-  var swapChain = await app.createHeadlessSwapChain(w, h);
+  final swapChain = await app.createHeadlessSwapChain(w, h);
   await app.renderManager.attach(viewer.view, swapChain);
   await viewer.view.setViewport(w, h);
 
@@ -254,48 +252,31 @@ Future<void> _boot() async {
     }.toJS,
   );
 
-  // ---- resize + render loop -------------------------------------------->
-
-  Timer? resizeTimer;
-  window.addEventListener(
-    'resize',
-    (Event _) {
-      resizeTimer?.cancel();
-      resizeTimer = Timer(const Duration(milliseconds: 150), () async {
-        try {
-          final cw = canvas.clientWidth;
-          final chh = canvas.clientHeight;
-          if (cw == 0 || chh == 0) return;
-          await app.renderManager.detach(viewer.view);
-          await app.destroySwapChain(swapChain);
-          swapChain = await app.createHeadlessSwapChain(cw, chh);
-          await app.renderManager.attach(viewer.view, swapChain);
-          await viewer.view.setViewport(cw, chh);
-          await camera.setLensProjection(
-            near: 0.1,
-            far: 100.0,
-            aspect: cw / chh,
-            focalLength: 28.0,
-          );
-        } catch (e) {
-          print('resize failed: $e');
-        }
-      });
-    }.toJS,
-  );
-
   var firstFrame = true;
-  void pump(num _) {
-    app.render();
+  late final JSFunction pump;
+  Future<void> renderFrame() async {
+    await canvasViewport
+        .resizeIfNeeded(viewer.setViewport)
+        .catchError((Object error) {
+      print('Canvas resize failed: $error');
+    });
+    await app.render();
     if (firstFrame) {
       firstFrame = false;
       loading?.setAttribute('hidden', '');
     }
-    window.requestAnimationFrame(pump.toJS);
+    window.requestAnimationFrame(pump);
   }
 
+  pump = ((num _) {
+    unawaited(renderFrame().catchError((Object error, StackTrace stack) {
+      final el = document.getElementById('error') as HTMLElement;
+      el.textContent = '$error\n$stack';
+      el.style.display = 'block';
+    }));
+  }).toJS;
   loadingText('Starting render loop…');
-  window.requestAnimationFrame(pump.toJS);
+  window.requestAnimationFrame(pump);
 }
 
 Future<void> _applyToAll(

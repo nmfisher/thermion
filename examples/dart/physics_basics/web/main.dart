@@ -8,6 +8,7 @@ import 'package:thermion_dart/src/bindings/src/thermion_dart_js_interop.g.dart';
 import 'package:thermion_dart/src/filament/src/implementation/ffi_filament_app.dart';
 import 'package:thermion_dart/thermion_dart.dart'
     hide NativeLibrary, Image_decode;
+import 'package:thermion_dart/thermion_dart_web.dart' show WebCanvasViewport;
 import 'package:web/web.dart';
 
 const assetsDir = 'assets';
@@ -35,10 +36,8 @@ Future<void> _boot() async {
   final loading = document.getElementById('loading');
   final loadingText = document.getElementById('loading-text');
 
-  final w0 = canvas.clientWidth;
-  final h0 = canvas.clientHeight;
-  canvas.width = w0;
-  canvas.height = h0;
+  final canvasViewport = WebCanvasViewport(canvas.id);
+  final (w0, h0) = canvasViewport.initialSize;
 
   await FFIFilamentApp.create(
     config: FFIFilamentConfig(backend: Backend.OPENGL),
@@ -47,8 +46,9 @@ Future<void> _boot() async {
 
   final viewer = ThermionViewerFFI(app: app);
   await viewer.initialized;
+  viewer.onDispose(canvasViewport.dispose);
 
-  var swapChain = await app.createHeadlessSwapChain(w0, h0);
+  final swapChain = await app.createHeadlessSwapChain(w0, h0);
   await app.renderManager.attach(viewer.view, swapChain);
   await viewer.view.setViewport(w0, h0);
 
@@ -137,38 +137,15 @@ Future<void> _boot() async {
 
   info.textContent = 'physics_basics — drag to orbit, scroll to zoom';
 
-  Timer? resizeTimer;
-  window.addEventListener(
-    'resize',
-    (Event _) {
-      resizeTimer?.cancel();
-      resizeTimer = Timer(const Duration(milliseconds: 150), () async {
-        try {
-          final w = canvas.clientWidth;
-          final h = canvas.clientHeight;
-          if (w == 0 || h == 0) return;
-          await app.renderManager.detach(viewer.view);
-          await app.destroySwapChain(swapChain);
-          swapChain = await app.createHeadlessSwapChain(w, h);
-          await app.renderManager.attach(viewer.view, swapChain);
-          await viewer.view.setViewport(w, h);
-          await camera.setLensProjection(
-            near: await camera.getNear(),
-            far: await camera.getCullingFar(),
-            aspect: w / h,
-            focalLength: await camera.getFocalLength(),
-          );
-        } catch (e) {
-          print('resize failed: $e');
-        }
-      });
-    }.toJS,
-  );
-
   var firstFrame = true;
   num? lastTimestamp;
   late final JSFunction pump;
   Future<void> renderFrame(num timestamp) async {
+    await canvasViewport.resizeIfNeeded(viewer.setViewport).catchError((
+      Object error,
+    ) {
+      print('Canvas resize failed: $error');
+    });
     final dt = lastTimestamp == null
         ? 0.0
         : (timestamp - lastTimestamp!) / 1000.0;

@@ -3,10 +3,12 @@ import 'dart:js_interop';
 import 'dart:math' as math;
 
 import 'package:logging/logging.dart';
-import 'package:thermion_dart/src/bindings/src/thermion_dart_js_interop.g.dart';
+import 'package:thermion_dart/src/bindings/src/thermion_dart_js_interop.g.dart'
+    as js;
 import 'package:thermion_dart/src/filament/src/implementation/ffi_filament_app.dart';
 import 'package:thermion_dart/thermion_dart.dart'
     hide NativeLibrary, Image_decode;
+import 'package:thermion_dart/thermion_dart_web.dart' show WebCanvasViewport;
 import 'package:thermion_examples_lib/examples_lib.dart';
 import 'package:web/web.dart';
 
@@ -63,7 +65,7 @@ Future<void> _boot() async {
   installVersionBadge();
 
   // Load the Emscripten module that index.html placed on window.thermion_dart.
-  NativeLibrary.initBindings("thermion_dart");
+  js.NativeLibrary.initBindings("thermion_dart");
 
   final canvas =
       document.getElementById("thermion_canvas") as HTMLCanvasElement;
@@ -87,20 +89,8 @@ Future<void> _boot() async {
         "Unknown example '$exampleName'. Available: ${_scenes.keys.join(', ')}");
   }
 
-  // The canvas element is transferred to the worker (transferControlToOffscreen)
-  // when Filament creates its GL context, so its backing size can't be set via
-  // canvas.width after that. The native emscripten resize API is the only way
-  // to size a transferred OffscreenCanvas, and it works both before and after
-  // the transfer — so we use it everywhere, syncing to the CSS size x DPR.
-  // Sync the canvas backing store to its CSS size BEFORE the engine creates
-  // its GL context. Once Filament transfers the canvas to the worker
-  // (transferControlToOffscreen) the backing store can't be resized from
-  // here, so this must happen first. The same dimensions are used for the
-  // swapchain + viewport so the scene isn't drawn off-canvas.
-  final w0 = canvas.clientWidth;
-  final h0 = canvas.clientHeight;
-  canvas.width = w0;
-  canvas.height = h0;
+  final canvasViewport = WebCanvasViewport(canvas.id);
+  final (w0, h0) = canvasViewport.initialSize;
 
   await FFIFilamentApp.create(
     config: FFIFilamentConfig(backend: Backend.OPENGL),
@@ -109,6 +99,7 @@ Future<void> _boot() async {
 
   final viewer = ThermionViewerFFI(app: app);
   await viewer.initialized;
+  viewer.onDispose(canvasViewport.dispose);
 
   // The loading overlay (declared in index.html) spans boot + the scene's asset
   // fetch (the animation scene pulls ~15MB). Its text is advanced here as each
@@ -116,10 +107,9 @@ Future<void> _boot() async {
   final loading = document.getElementById('loading');
   final loadingText = document.getElementById('loading-text');
 
-  // A headless swapchain's backing size is fixed at creation, so resizing the
-  // browser means rebuilding it. Track the current swapchain and rebuild it
-  // (detach -> destroy -> create -> attach -> viewport) on resize.
-  var swapChain = await app.createHeadlessSwapChain(w0, h0);
+  // WebGL presents to the canvas framebuffer. The same swapchain can drive
+  // rendering for the lifetime of the canvas, including across resizes.
+  final swapChain = await app.createHeadlessSwapChain(w0, h0);
   await app.renderManager.attach(viewer.view, swapChain);
   await viewer.view.setViewport(w0, h0);
 
@@ -222,31 +212,6 @@ Future<void> _boot() async {
   info.textContent =
       '$exampleName — drag to ${lookAround ? 'look around' : 'orbit'}, scroll to zoom';
 
-  // Debounced resize: rebuild the swapchain at the new canvas size and re-sync
-  // the projection aspect so the scene keeps its proportions.
-  Timer? resizeTimer;
-  window.addEventListener(
-      'resize',
-      (Event _) {
-        resizeTimer?.cancel();
-        resizeTimer = Timer(const Duration(milliseconds: 150), () async {
-          try {
-            final w = canvas.clientWidth;
-            final h = canvas.clientHeight;
-            if (w == 0 || h == 0) return;
-            await app.renderManager.detach(viewer.view);
-            await app.destroySwapChain(swapChain);
-            swapChain = await app.createHeadlessSwapChain(w, h);
-            await app.renderManager.attach(viewer.view, swapChain);
-            await viewer.view.setViewport(w, h);
-            await _syncAspect(camera, w, h);
-          } catch (e) {
-            // Resize failures must not kill the render loop.
-            print('resize failed: $e');
-          }
-        });
-      }.toJS);
-
   // On web FILAMENT_SINGLE_THREADED is true: render() is fire-and-forget and
   // the C++ worker drives the actual rAF loop. Its RenderManager tick advances
   // animations using the worker's absolute monotonic frame time, so this pump
@@ -256,6 +221,11 @@ Future<void> _boot() async {
   num? firstTimestamp;
   late final JSFunction pump;
   Future<void> renderFrame(num timestamp) async {
+    await canvasViewport
+        .resizeIfNeeded(viewer.setViewport)
+        .catchError((Object error) {
+      print('Canvas resize failed: $error');
+    });
     firstTimestamp ??= timestamp;
     // Material animation uses elapsed seconds, independently of the native
     // skeletal-animation clock. Await writes before requesting the next frame.
@@ -285,19 +255,4 @@ Future<void> _boot() async {
     }));
   }).toJS;
   window.requestAnimationFrame(pump);
-}
-
-/// Re-apply the camera's current lens with the real viewport aspect, so the
-/// scene isn't stretched on non-square canvases.
-Future<void> _syncAspect(Camera camera, int w, int h) async {
-  final aspect = w / h;
-  final near = await camera.getNear();
-  final far = await camera.getCullingFar();
-  final focal = await camera.getFocalLength();
-  await camera.setLensProjection(
-    near: near,
-    far: far,
-    aspect: aspect,
-    focalLength: focal,
-  );
 }
