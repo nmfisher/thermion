@@ -1248,7 +1248,8 @@ class FFIFilamentApp extends FilamentApp<Pointer> {
     return List<SwapChain>.unmodifiable(_swapChains);
   }
 
-  // Replace the set on mutation so a running pass keeps its iteration order.
+  // Replace the set on edits so a running loop can finish iterating its original
+  // set. Before calling each hook, the loop checks whether it is still registered.
   var _hooks = <Future Function()>{};
   final _activeHookPasses = <Object>{};
   Completer<void>? _hooksIdle;
@@ -1261,8 +1262,8 @@ class FFIFilamentApp extends FilamentApp<Pointer> {
   @override
   Future unregisterRequestFrameHook(Future Function() hook) async {
     if (_hooks.contains(hook)) _hooks = {..._hooks}..remove(hook);
-    // External callers may dispose hook resources after this future completes.
-    // A hook unregistering during dispatch must still be able to return.
+    // An active hook pass would deadlock waiting for itself. Callers outside
+    // an active pass wait for all passes so they can safely dispose hook resources.
     if (!_activeHookPasses.contains(Zone.current[this])) await drainRequestFrameHooks();
   }
 
@@ -1277,6 +1278,9 @@ class FFIFilamentApp extends FilamentApp<Pointer> {
       final pass = Object();
       _activeHookPasses.add(pass);
       try {
+        // The zone carries this app's pass token across awaits inside a hook.
+        // An unrelated caller can run while the hook is suspended, but its
+        // zone has no token for this pass.
         await runZoned(() async {
           for (final hook in _hooks) {
             if (_hooks.contains(hook)) await hook();
