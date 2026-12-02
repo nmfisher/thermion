@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:js_interop';
 import 'dart:js_interop_unsafe';
+import 'dart:math' as math;
 import 'dart:ui_web' as ui_web;
 
 import 'package:logging/logging.dart';
@@ -251,6 +252,11 @@ class ThermionFlutterPluginImpl extends ThermionFlutterPlugin
     return asset.buffer.asUint8List(asset.offsetInBytes, asset.lengthInBytes);
   }
 
+  // Align the window's animation-frame timeline with Filament's steady clock.
+  static final int _frameClockOffsetUs =
+      js.FrameScheduler_steadyClockUs().toInt() -
+      (window.performance.now() * 1000).round();
+
   static void _tick(JSNumber timestamp) {
     if (_stackPtr != null) {
       js.NativeLibrary.instance.stackRestore(_stackPtr!);
@@ -260,18 +266,23 @@ class ThermionFlutterPluginImpl extends ThermionFlutterPlugin
 
     final apps = _appsBySwapChain.values.map((b) => b.app).toList();
     final targetFps = apps.isEmpty ? 0 : apps.first.targetFramerate;
-    final rendered = _shouldRender(timestamp.toDartDouble, targetFps);
-    if (rendered) {
-      // One rAF loop drives every engine.
+    final timestampMs = timestamp.toDartDouble;
+    final rendered = _shouldRender(timestampMs, targetFps);
+    if (rendered && apps.isNotEmpty) {
+      final frameTimeUs = math.max(
+        0,
+        _frameClockOffsetUs + (timestampMs * 1000).round(),
+      );
+      final frameTimeNanos = frameTimeUs * 1000;
       for (final app in apps) {
-        app.render();
+        app.render(frameTimeInNanos: frameTimeNanos);
       }
+    }
 
-      // RenderManager still executes its backend task queue while paused, but
-      // it does not produce a new frame, so do not notify Flutter of one.
-      if (!_renderPaused) {
-        _textureDescriptorRegistry.markFrameAvailable();
-      }
+    // RenderManager still executes its backend task queue while paused, but
+    // it does not produce a new frame, so do not notify Flutter of one.
+    if (rendered && !_renderPaused) {
+      _textureDescriptorRegistry.markFrameAvailable();
     }
     _frameRequestId = window.requestAnimationFrame(_tick.toJS);
   }

@@ -1,6 +1,5 @@
 #include "rendering/RenderManager.hpp"
 #include <algorithm>
-#include <chrono>
 #include <emscripten/emscripten.h>
 #include <emscripten/html5.h>
 #include <emscripten/eventloop.h>
@@ -80,16 +79,16 @@ void RenderManager::requestNextFrame() {
 }
 
 void RenderManager::onFrameTimeout(void* manager) {
-    onAnimationFrame(0, manager);
+    onAnimationFrame(emscripten_performance_now(), manager);
 }
 
-bool RenderManager::onAnimationFrame(double, void* manager) {
+bool RenderManager::onAnimationFrame(double timestampMs, void* manager) {
     auto* self = static_cast<RenderManager*>(manager);
     self->mAnimationFrameRequest = -1;
-    // Use the same native steady clock as the other frame schedulers.
-    const auto now = std::chrono::steady_clock::now();
-    self->tick(std::chrono::duration_cast<std::chrono::nanoseconds>(
-        now.time_since_epoch()).count());
+    // rAF uses this worker's performance timeline. Emscripten's steady clock
+    // can have a different origin when pthreads synchronize their clocks.
+    static thread_local const double clockOffsetMs = emscripten_get_now() - emscripten_performance_now();
+    self->tick(static_cast<uint64_t>(std::max(0.0, timestampMs + clockOffsetMs) * 1e6));
     if (self->mFrameLoopRunning) {
         self->requestNextFrame();
     }
