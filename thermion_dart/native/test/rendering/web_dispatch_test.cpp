@@ -47,7 +47,13 @@ static void startRound(void*) {
         raw->addDetachedTask([i] {
             check(!emscripten_is_main_browser_thread(), "task ran on the browser thread");
             check(executed.fetch_add(1) == i, "queue violated FIFO");
-            if (i == 0) emscripten_set_timeout([](void*) { yielded = true; }, 0, nullptr);
+            if (i == 0) {
+                emscripten_set_timeout([](void*) { yielded = true; }, 0, nullptr);
+                // One expensive job should use the batch budget by itself.
+                const double end = emscripten_get_now() + 5.0;
+                while (emscripten_get_now() < end) {}
+            }
+            if (i == 1) check(yielded, "worker started a second job after exhausting its time budget");
             const auto end = std::chrono::steady_clock::now() + std::chrono::microseconds(50);
             while (std::chrono::steady_clock::now() < end) {}
         });
