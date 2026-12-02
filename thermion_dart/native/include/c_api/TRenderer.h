@@ -44,7 +44,7 @@ EMSCRIPTEN_KEEPALIVE void Renderer_readPixels(
     uint8_t *out,
     size_t outLength
 );
-EMSCRIPTEN_KEEPALIVE void Renderer_setFrameInterval(
+EMSCRIPTEN_KEEPALIVE void Renderer_setFrameRateOptions(
     TRenderer *tRenderer,
     float headRoomRatio,
     float scaleRate,

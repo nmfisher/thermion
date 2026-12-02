@@ -4099,7 +4099,7 @@ external void Renderer_setClearOptionsJobThread(
 );
 
 @ffi.Native<ffi.Void Function(ffi.Pointer<TRenderer>, ffi.Float, ffi.Float, ffi.Uint8, ffi.Uint8)>(isLeaf: true)
-external void Renderer_setFrameInterval(
+external void Renderer_setFrameRateOptions(
   ffi.Pointer<TRenderer> tRenderer,
   double headRoomRatio,
   double scaleRate,
