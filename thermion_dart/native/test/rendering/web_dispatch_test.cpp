@@ -8,6 +8,7 @@ using namespace thermion;
 // Exercise the production queue without creating a Filament engine.
 
 static std::atomic<int> executed{0};
+static std::atomic<bool> secondJobQueued{false};
 static bool completed = false; // browser-only
 static int roundNumber = 0;
 static int polls = 0;
@@ -39,6 +40,7 @@ static void startRound(void*) {
     completed = false;
     polls = 0;
     executed = 0;
+    secondJobQueued = false;
     yielded = false;
     auto owner = JobThread::create("");
     check(owner != nullptr, "worker failed to start");
@@ -47,10 +49,18 @@ static void startRound(void*) {
         raw->addDetachedTask([i] {
             check(!emscripten_is_main_browser_thread(), "task ran on the browser thread");
             check(executed.fetch_add(1) == i, "queue violated FIFO");
-            if (i == 0) emscripten_set_timeout([](void*) { yielded = true; }, 0, nullptr);
+            if (i == 0) {
+                emscripten_set_timeout([](void*) { yielded = true; }, 0, nullptr);
+                // Exhaust the budget with job 1 already waiting when job 0 returns.
+                // An empty queue would also let the timer fire with the old batch limit.
+                const double end = emscripten_get_now() + 5.0;
+                while (emscripten_get_now() < end || !secondJobQueued.load()) {}
+            }
+            if (i == 1) check(yielded, "worker started a second job after exhausting its time budget");
             const auto end = std::chrono::steady_clock::now() + std::chrono::microseconds(50);
             while (std::chrono::steady_clock::now() < end) {}
         });
+        if (i == 1) secondJobQueued.store(true);
     }
     raw->addDetachedTask([raw] {
         check(yielded, "task batches did not yield to the worker event loop");

@@ -146,17 +146,19 @@ void WebJobThread::pumpCallback(void* arg) {
 
 void WebJobThread::pumpTasks() {
     CurrentThreadScope current(*this);
-    // Keep the existing batch limit. Yield to browser events between batches,
-    // and flush Filament commands even if no animation frame arrives.
+    // Yield between jobs once the batch has used its share of the worker loop.
+    // A running job cannot be interrupted.
+    constexpr double batchBudgetMs = 2.0;
     std::unique_lock<std::mutex> lock(_taskMutex);
-    unsigned taskCount = 0;
-    while (!_tasks.empty() && taskCount++ < 8) {
+    const double deadlineMs = emscripten_get_now() + batchBudgetMs;
+    while (!_tasks.empty()) {
         auto task = std::move(_tasks.front());
         _tasks.pop_front();
         lock.unlock();
         task();
         task = {};
         lock.lock();
+        if (!_tasks.empty() && emscripten_get_now() >= deadlineMs) break;
     }
     // Run the installed backend flush even when no drawing callback arrives.
     lock.unlock();
