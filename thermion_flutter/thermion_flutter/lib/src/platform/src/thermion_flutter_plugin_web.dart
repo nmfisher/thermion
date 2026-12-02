@@ -251,6 +251,11 @@ class ThermionFlutterPluginImpl extends ThermionFlutterPlugin
     return asset.buffer.asUint8List(asset.offsetInBytes, asset.lengthInBytes);
   }
 
+  // Align the window's animation-frame timeline with Filament's steady clock.
+  static final int _frameClockOffsetUs =
+      js.FrameScheduler_steadyClockUs().toInt() -
+      (window.performance.now() * 1000).round();
+
   static void _tick(JSNumber timestamp) {
     if (_stackPtr != null) {
       js.NativeLibrary.instance.stackRestore(_stackPtr!);
@@ -262,9 +267,10 @@ class ThermionFlutterPluginImpl extends ThermionFlutterPlugin
     final targetFps = apps.isEmpty ? 0 : apps.first.targetFramerate;
     final rendered = _shouldRender(timestamp.toDartDouble, targetFps);
     if (rendered) {
-      // One rAF loop drives every engine.
       for (final app in apps) {
-        app.render();
+        final frameTimeUs =
+            _frameClockOffsetUs + (timestamp.toDartDouble * 1000).round();
+        app.render(frameTimeInNanos: frameTimeUs * 1000);
       }
 
       // RenderManager still executes its backend task queue while paused, but
