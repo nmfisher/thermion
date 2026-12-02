@@ -2062,7 +2062,7 @@ extension type GeneratedBindings(NativeLibrary _) implements JSObject {
     int requestId,
     VoidCallback onComplete,
   );
-  external void _Renderer_setFrameInterval(
+  external void _Renderer_setFrameRateOptions(
     Pointer<TRenderer> tRenderer,
     double headRoomRatio,
     double scaleRate,
@@ -8211,14 +8211,14 @@ void Renderer_setClearOptionsJobThread(
   return result;
 }
 
-void Renderer_setFrameInterval(
+void Renderer_setFrameRateOptions(
   Pointer<TRenderer> tRenderer,
   double headRoomRatio,
   double scaleRate,
   int history,
   int interval,
 ) {
-  final result = GeneratedBindings.instance._Renderer_setFrameInterval(
+  final result = GeneratedBindings.instance._Renderer_setFrameRateOptions(
     tRenderer.cast(),
     headRoomRatio,
     scaleRate,
