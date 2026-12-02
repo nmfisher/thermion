@@ -68,7 +68,7 @@ EMSCRIPTEN_KEEPALIVE void Renderer_renderStandaloneView(TRenderer *tRenderer, TV
     renderer->renderStandaloneView(view);
 }
 
-EMSCRIPTEN_KEEPALIVE void Renderer_setFrameRateOptions(
+EMSCRIPTEN_KEEPALIVE void Renderer_setFrameInterval(
     TRenderer *tRenderer,
     float headRoomRatio,
     float scaleRate,
@@ -80,9 +80,16 @@ EMSCRIPTEN_KEEPALIVE void Renderer_setFrameRateOptions(
     filament::Renderer::FrameRateOptions fro;
     fro.headRoomRatio = headRoomRatio;
     fro.scaleRate = scaleRate;
-    fro.interval = interval;
+    fro.history = history;
     fro.interval = interval;
     renderer->setFrameRateOptions(fro);
+}
+
+// Preserve the symbol exported before the implementation matched TRenderer.h.
+EMSCRIPTEN_KEEPALIVE void Renderer_setFrameRateOptions(
+    TRenderer *tRenderer, float headRoomRatio, float scaleRate, uint8_t history, uint8_t interval
+) {
+    Renderer_setFrameInterval(tRenderer, headRoomRatio, scaleRate, history, interval);
 }
 
 EMSCRIPTEN_KEEPALIVE size_t Renderer_getMaxFrameHistorySize(TRenderer *tRenderer) {
