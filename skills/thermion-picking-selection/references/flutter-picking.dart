@@ -1,8 +1,9 @@
 // Flutter example: tap picking with a selection outline. Three cubes; tapping
-// one picks it (View.pick) and gives it a green stencil outline.
+// one picks it (View.pick) and gives it a green outline.
 //
 // Expects assets/ declared in pubspec.yaml containing cube.glb plus the
-// default environment ktx files.
+// default environment IBL. In pubspec.yaml, set silhouette and edge_outline
+// to true under hooks.user_defines.thermion_dart.materials.
 //
 // Adapted from examples/flutter/picking in the thermion repository.
 
@@ -26,89 +27,102 @@ class PickPage extends StatefulWidget {
 }
 
 class _PickPageState extends State<PickPage> {
+  bool _showViewer = false;
+  bool _pickPending = false;
   ThermionViewer? _viewer;
   ThermionAsset? _selected;
+  final _cubes = <ThermionAsset>[];
 
-  Future<void> _load() async {
+  Future<ThermionViewer> _load() async {
     final viewer = await ThermionFlutterPlugin.createViewer();
-    await viewer.setPostProcessing(true);
 
     await viewer.loadIbl('assets/default_env_ibl.ktx');
-    await viewer.addDirectLight(
-        DirectLight.sun(direction: Vector3(0, -1, -1)));
+    await viewer.addDirectLight(DirectLight.sun(direction: Vector3(0, -1, -1)));
 
-    // Outline rendering needs rebuilt (barycentric-aware) vertex buffers.
-    final cubes = <ThermionAsset>[];
     for (final x in [-1.5, 0.0, 1.5]) {
-      final cube = await viewer.loadGltf('assets/cube.glb',
-          requiredGeometryCapabilities: const {
-            SceneAssetGeometryCapability.barycentrics
-          });
+      final cube = await viewer.loadGltf('assets/cube.glb');
       await cube.transformToUnitCube();
       await cube.setTransform(Matrix4.translation(Vector3(x, 0, 0)));
-      cubes.add(cube);
+      _cubes.add(cube);
     }
-
-    // Enable the highlight overlay once, before any setStencilHighlight.
-    await viewer.view.setHighlightOverlayEnabled(true);
-    await viewer.view.setStencilBufferEnabled(true);
 
     final camera = await viewer.getActiveCamera();
     await camera.lookAt(Vector3(2, 2, 4), focus: Vector3(0, 0, 0));
 
-    // Stash for the pick handler.
-    _cubes = cubes;
-
-    setState(() => _viewer = viewer);
+    _viewer = viewer;
+    return viewer;
   }
-
-  late List<ThermionAsset> _cubes;
 
   Future<void> _onTapUp(TapUpDetails details) async {
     final viewer = _viewer;
-    if (viewer == null) return;
-    final pos = details.localPosition;
+    if (viewer == null || _pickPending) return;
+    final pixel =
+        details.localPosition * MediaQuery.devicePixelRatioOf(context);
+    final viewport = await viewer.view.getViewport();
+    final x = pixel.dx.floor();
+    final y = pixel.dy.floor();
+    if (!mounted ||
+        _pickPending ||
+        viewport.width <= 1 ||
+        viewport.height <= 1 ||
+        x < 0 ||
+        y < 0 ||
+        x >= viewport.width ||
+        y >= viewport.height) {
+      return;
+    }
 
-    // Pointer coordinates are logical, top-left origin — same as the pick
-    // API expects (rounded to int). Don't flip Y.
-    await viewer.view.pick(pos.dx.round(), pos.dy.round(), (result) async {
-      if (result.entity == 0) return;
-
-      // Map the hit entity back to one of our assets.
-      ThermionAsset? hit;
-      for (final cube in _cubes) {
-        if (result.entity == cube.entity ||
-            await cube.containsChild(result.entity)) {
-          hit = cube;
-          break;
+    _pickPending = true;
+    try {
+      await viewer.view.pick(x, y, (result) async {
+        try {
+          if (mounted && result.entity != 0) {
+            await _highlightHit(viewer, result.entity);
+          }
+        } finally {
+          _pickPending = false;
         }
-      }
-      if (hit == null) return;
+      });
+    } catch (_) {
+      _pickPending = false;
+      rethrow;
+    }
+  }
 
-      // Clear the previous outline, draw the new one.
-      if (_selected != null) {
-        await viewer.view.removeStencilHighlight(_selected!);
+  Future<void> _highlightHit(
+    ThermionViewer viewer,
+    ThermionEntity entity,
+  ) async {
+    for (final cube in _cubes) {
+      final hit = entity == cube.entity || await cube.containsChild(entity);
+      if (!mounted) return;
+      if (!hit) continue;
+      if (cube == _selected) return;
+
+      final previous = _selected;
+      if (previous != null) {
+        await viewer.view.removeStencilHighlight(previous);
+        if (!mounted) return;
       }
-      await viewer.view.setStencilHighlight(
-        hit,
-        r: 0.0, g: 1.0, b: 0.0,
-        outlineWidth: 3.0,
-      );
-      setState(() => _selected = hit);
-    });
+      await viewer.view.setStencilHighlight(cube, r: 0, g: 1, b: 0);
+      _selected = cube;
+      return;
+    }
   }
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        body: _viewer == null
-            ? Center(
-                child: FilledButton(
-                    onPressed: _load, child: const Text('Load')))
-            : GestureDetector(
-                onTapUp: _onTapUp,
-                child: Stack(children: [
-                  Positioned.fill(child: ThermionWidget(viewer: _viewer!)),
-                ]),
-              ),
-      );
+    body: !_showViewer
+        ? Center(
+            child: FilledButton(
+              onPressed: () => setState(() => _showViewer = true),
+              child: const Text('Load'),
+            ),
+          )
+        : GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTapUp: _onTapUp,
+            child: ThermionWidget.create(viewerFactory: _load),
+          ),
+  );
 }

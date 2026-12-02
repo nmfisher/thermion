@@ -15,10 +15,9 @@ description: >
   background color, background image, hdri.
 ---
 
-Without a light source a Thermion scene renders **black**. There are two light
-sources: direct lights (sun/point/spot) and image-based lighting (IBL). The
-canonical setup combines an IBL with a skybox from the same environment plus a
-sun — that combination is the most flattering default:
+Lit materials need direct light or image-based lighting (IBL). For an
+outdoor scene, use an IBL and skybox from the same environment and add a
+directional light:
 
 ```dart
 await viewer.loadIbl('assets/default_env_ibl.ktx');
@@ -40,7 +39,6 @@ final sunEntity = await viewer.addDirectLight(
     castShadows: true,          // default true for sun
     colorTemperature: 6500,     // Kelvin; alternative to color:
     // color: LinearColor(1.0, 0.9, 0.8),
-    sunAngularRadius: 0.545,    // degrees; bigger = softer shadows
   ),
 );
 
@@ -48,7 +46,7 @@ final sunEntity = await viewer.addDirectLight(
 await viewer.addDirectLight(DirectLight.point(
   position: Vector3(3.5, 2.5, 2.0),
   intensity: 90000,             // lumens
-  falloffRadius: 8.0,           // world units; 0 disables falloff
+  falloffRadius: 8.0,           // world units
   color: LinearColor(1.0, 0.82, 0.55),
 ));
 
@@ -56,7 +54,7 @@ await viewer.addDirectLight(DirectLight.point(
 await viewer.addDirectLight(DirectLight.spot(
   position: Vector3(0, 4, 0),
   direction: Vector3(0, -1, 0),
-  intensity: 100000,            // candela
+  intensity: 100000,            // lumens
   spotLightConeInner: pi / 8,   // radians
   spotLightConeOuter: pi / 4,   // radians
   falloffRadius: 10.0,
@@ -107,7 +105,12 @@ Intensity units by light type (Filament convention):
 |---|---|---|
 | Sun / directional | lux | 100000 |
 | Point | lumens | 100000 |
-| Spot | candela | 100000 |
+| Spot | lumens | 100000 |
+
+Use `setIntensityCandela` to set a point or spot light's intensity in
+candelas explicitly. `DirectLight.sun` creates a directional light. For
+sun disk and halo controls, create a `DirectLight` with `LightType.SUN`
+and apply the sun-specific setters through `LightManager`.
 
 ## IBL (image-based lighting)
 
@@ -125,6 +128,9 @@ await viewer.removeIbl();                          // destroy: true by default
 Only **one** IBL is active at a time — `loadIbl` replaces the existing one.
 
 ## Skybox & backgrounds
+
+For background images, enable `image: true` under
+`hooks.user_defines.thermion_dart.materials` in the app's `pubspec.yaml`.
 
 ```dart
 await viewer.loadSkybox('assets/env_skybox.ktx');  // .ktx cubemap
@@ -147,7 +153,6 @@ Gotcha: `removeSkybox` detaches but does **not** destroy — you own the returne
 
 ## Gotchas
 
-- No light → black screen. Either add a sun or load an IBL.
 - Sun `direction` points where the light travels (typically downward); it is a
   direction, not a location. Point/spot lights use `position`.
 - `color` and `colorTemperature` are alternatives — set one, not both.
@@ -165,6 +170,5 @@ Gotcha: `removeSkybox` detaches but does **not** destroy — you own the returne
 
 ## Docs
 
-- https://thermion.dev/lighting/ — dedicated lighting page (direct lights,
-  light manager, IBL, skybox/backgrounds)
-- https://thermion.dev/viewer/ — lighting section of the viewer walkthrough
+- https://thermion.dev/materials/#add-a-light — direct lights
+- https://thermion.dev/materials/#light-a-model-with-an-environment — IBL and skyboxes

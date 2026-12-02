@@ -1,7 +1,7 @@
 // Pure-Dart headless example: capture the same frame twice — once as HDR
 // float pixels, once as 8-bit — demonstrating the capture pixel formats.
 //
-// Run with:  dart run dart_headless_capture.dart [assets_dir]
+// Run with:  dart run dart-headless-capture.dart [assets_dir]
 // (default assets_dir=examples/assets)
 //
 // Adapted from examples/dart/cli_headless/bin/render_demo.dart in the thermion
@@ -47,8 +47,13 @@ Future<void> main(List<String> argv) async {
     pixelDataFormat: PixelDataFormat.RGBA,
     pixelDataType: PixelDataType.FLOAT,
   );
-  final floatPng = await pixelBufferToPng(floatResult.first.$2, width, height,
-      hasAlpha: true, isFloat: true);
+  final floatPng = await pixelBufferToPng(
+    floatResult.first.$2,
+    width,
+    height,
+    hasAlpha: true,
+    isFloat: true,
+  );
   await io.File('capture_hdr.png').writeAsBytes(floatPng);
   print('Wrote capture_hdr.png');
 
@@ -59,8 +64,13 @@ Future<void> main(List<String> argv) async {
     pixelDataFormat: PixelDataFormat.RGBA,
     pixelDataType: PixelDataType.UBYTE,
   );
-  final bytePng = await pixelBufferToPng(byteResult.first.$2, width, height,
-      hasAlpha: true, isFloat: false);
+  final bytePng = await pixelBufferToPng(
+    byteResult.first.$2,
+    width,
+    height,
+    hasAlpha: true,
+    isFloat: false,
+  );
   await io.File('capture_8bit.png').writeAsBytes(bytePng);
   print('Wrote capture_8bit.png');
 

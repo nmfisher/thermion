@@ -14,10 +14,8 @@ description: >
   material instance, setParameter, transparency, emissive, appearance, shader.
 ---
 
-A material instance controls how a surface is shaded. Thermion ships three
-built-in materials — the PBR **ubershader**, **unlit**, and **wireframe** —
-created from the app (`viewer.app`, or `FilamentApp.instance!` in
-single-viewer apps) and applied to assets or geometry.
+A material instance controls how a surface is shaded. Use `viewer.app`
+to create PBR, unlit, or wireframe instances for assets or geometry.
 
 ## PBR ubershader
 
@@ -30,9 +28,6 @@ await mat.setMetallicFactor(1.0);   // 0 = dielectric, 1 = metal
 await mat.setRoughnessFactor(0.15); // 0 = mirror, 1 = fully diffuse
 await mat.setEmissiveFactor(1.0, 0.0, 0.0, 1.0);
 await mat.setDoubleSided(true);
-
-// Textures (see below for creating them):
-await mat.setBaseColorTexture(texture, sampler);
 
 // Apply to everything in the asset:
 await asset.setMaterialInstanceForAll(mat.materialInstance);
@@ -53,6 +48,9 @@ transmission/volume/sheen/IOR together with clearcoat — pick either the
 clearcoat family or the transmission family of features, not both.
 
 ## Unlit and wireframe
+
+For wireframe, set `wireframe: true` under
+`hooks.user_defines.thermion_dart.materials` in the app's `pubspec.yaml`.
 
 ```dart
 // Unlit: flat color, ignores all lighting.
@@ -84,8 +82,9 @@ final saved = await asset.getMaterialInstancesAsMap();
 await asset.setMaterialInstancesFromMap(saved);
 ```
 
-Loading with `requiredGeometryCapabilities: {SceneAssetGeometryCapability.barycentrics}` makes these swaps work on any glTF
-(the loader rebuilds vertex buffers with a superset of attributes).
+The replacement material's required vertex attributes must exist on the mesh.
+Request `SceneAssetGeometryCapability.barycentrics` when loading glTF for
+wireframe. It adds the per-corner attributes that wireframe uses.
 
 ## Generic parameter setters
 
@@ -111,21 +110,30 @@ what a given material supports.
 ## Textures
 
 ```dart
-// Decode encoded bytes (PNG/JPEG) into a caller-owned LinearImage:
-final image = await viewer.app.decodeImage(pngBytes);
-// ...then upload into a texture sized to the image:
-final texture = await viewer.app.createTexture(width, height);
+final textured = await viewer.app.createUbershaderMaterial(
+  hasBaseColorTexture: true,
+  baseColorUV: 0,
+);
+final texture = await LinearImage.decodeToTexture(
+  pngBytes,
+  app: viewer.app,
+  requireAlpha: true,
+  textureFormat: TextureFormat.RGBA32F,
+  pixelDataFormat: PixelDataFormat.RGBA,
+);
 
 final sampler = await viewer.app.createTextureSampler(
   minFilter: TextureMinFilter.LINEAR,
   magFilter: TextureMagFilter.LINEAR,
 );
 
-await mat.setBaseColorTexture(texture, sampler);
+await textured.setBaseColorTexture(texture, sampler);
+await asset.setMaterialInstanceForAll(textured.materialInstance);
 ```
 
-Dispose textures, samplers, and decoded `LinearImage`s (`image.destroy()`)
-when done — GPU memory is not garbage-collected.
+Use a mesh with UV0 for this material. The helper disposes its intermediate
+image. Keep the texture and sampler alive while the material uses them,
+then dispose both.
 
 ## Flat vs smooth shading
 
@@ -142,9 +150,9 @@ the rebuilt vertex buffers).
 
 ## Gotchas
 
-- `setFlatShading` and `setStencilHighlight` **throw** unless the asset was
-  loaded with `requiredGeometryCapabilities: {SceneAssetGeometryCapability.barycentrics}` (~3x vertex memory);
-  wireframe swaps also need it.
+- Request `SceneAssetGeometryCapability.barycentrics` for flat shading and
+  wireframe glTF materials. It expands shared vertices to individual triangle
+  corners.
 - Color values are **linear** (not sRGB) floats in `[0, 1]`.
 - Unlit materials ignore lights and IBL entirely.
 - The ubershader's clearcoat can't coexist with transmission/sheen/IOR.
@@ -158,5 +166,5 @@ the rebuilt vertex buffers).
 
 ## Docs
 
-- https://thermion.dev/materials/ — materials, textures, and procedural
-  geometry walkthrough
+- https://thermion.dev/materials/ — materials and textures
+- https://thermion.dev/build_configuration/#include-the-built-in-materials-you-use — build flags

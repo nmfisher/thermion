@@ -2,8 +2,8 @@
 name: thermion-getting-started
 description: >
   Set up and render a first 3D scene with Thermion, on Flutter or pure Dart.
-  Covers creating a ThermionViewer (ViewerWidget, ThermionFlutterPlugin.createViewer,
-  or headless FFIFilamentApp), loading a glTF model with image-based lighting and
+  Covers ViewerWidget, ThermionWidget.create, and headless FFIFilamentApp,
+  loading a glTF model with image-based lighting and
   a skybox, adding a sun light, positioning the camera, enabling post-processing,
   and disposing the viewer. Use when starting a Thermion project, creating a
   viewer, wiring ThermionWidget, or setting up a headless/offscreen renderer.
@@ -12,13 +12,8 @@ description: >
   hello world 3d, thermion flutter, thermion dart.
 ---
 
-Teaches the three ways to bring up a Thermion renderer and the canonical
-"hello world" scene. Read this before any other Thermion skill — it defines
-the setup boilerplate the others assume.
-
-There is **no `ThermionController`** class. The central object is a
-`ThermionViewer` (one Scene + Camera + View). Low-level engine access is
-`viewer.app`, a `FilamentApp`.
+A `ThermionViewer` ties together a scene, a camera, and a view. For
+low-level engine operations, use its `viewer.app` (`FilamentApp`).
 
 ## Flutter — high level (`ViewerWidget`)
 
@@ -47,38 +42,32 @@ ViewerWidget(
 )
 ```
 
-## Flutter — low level (`createViewer` + `ThermionWidget`)
+## Flutter — custom scene setup
 
-For custom scene setup, create the viewer yourself and render it with
-`ThermionWidget`:
+Use `ThermionWidget.create` to configure a viewer before its first frame.
+It owns the viewer and handles the texture bootstrap required on Linux OpenGL:
 
 ```dart
 import 'package:flutter/material.dart';
 import 'package:thermion_flutter/thermion_flutter.dart';
 import 'package:vector_math/vector_math_64.dart';
 
-ThermionViewer? _viewer;
+ThermionWidget.create(
+  viewerFactory: () async {
+    final viewer = await ThermionFlutterPlugin.createViewer();
+    await viewer.loadIbl('assets/default_env_ibl.ktx');
+    await viewer.loadSkybox('assets/default_env_skybox.ktx');
+    final asset = await viewer.loadGltf('assets/cube.glb');
+    await asset.transformToUnitCube();
 
-// e.g. in initState:
-_viewer = await ThermionFlutterPlugin.createViewer();
-await _viewer!.loadIbl('assets/default_env_ibl.ktx');
-await _viewer!.loadSkybox('assets/default_env_skybox.ktx');
-final asset = await _viewer!.loadGltf('assets/cube.glb');
-
-// The default camera sits at the origin looking down -Z — inside your model.
-// Move it back with lookAt (camera position first, optional focus point):
-final camera = await _viewer!.getActiveCamera();
-await camera.lookAt(Vector3(0, 1, 10), focus: Vector3(0, 0, 0));
-
-// Without a light source the scene renders black. A sun is the usual choice:
-await _viewer!.addDirectLight(DirectLight.sun(direction: Vector3(0, -1, -1)));
-
-// Post-processing (tone mapping, anti-aliasing, bloom) is OFF by default.
-// If unsure, turn it on:
-await _viewer!.setPostProcessing(true);
-
-// In build:
-// ThermionWidget(viewer: _viewer!)
+    final camera = await viewer.getActiveCamera();
+    await camera.lookAt(Vector3(0, 1, 10));
+    await viewer.addDirectLight(
+      DirectLight.sun(direction: Vector3(0, -1, -1)),
+    );
+    return viewer;
+  },
+)
 ```
 
 Declare assets in `pubspec.yaml`:
@@ -122,32 +111,27 @@ await viewer.setViewport(width, height);
 // ...same scene setup as above: loadIbl / loadSkybox / loadGltf / lookAt...
 ```
 
-In pure Dart, load assets with **`file://` URIs** (`file:///abs/path/cube.glb`).
-In Flutter, plain paths are asset-bundle paths; `file://` selects the filesystem.
+The loader above accepts `file://` URIs and paths. The default native loader
+accepts filesystem paths. Flutter uses its asset bundle for plain paths and
+`asset://` URIs. Flutter's native plugin also accepts `file://`.
 
 ## Disposal
 
-```dart
-// Flutter teardown, in order:
-// 1) remove all ThermionWidget/ViewerWidget instances from the widget tree
-// 2) drop all references to the ThermionViewer
-// 3) await viewer.dispose();
-await viewer.dispose();
-```
+`ViewerWidget` and `ThermionWidget.create` dispose their viewers when
+removed from the tree. If you supply an existing viewer with
+`ThermionWidget(viewer: viewer)`, you own its disposal. Unmount the
+rendering widget before awaiting `viewer.dispose()`.
 
 ## Gotchas
 
-- **Only one viewer can be active at a time** (native). Creating a new viewer
-  before `dispose()` on the old one throws. (Web is per-viewer.)
+- Native Flutter viewers share an engine. Web Flutter viewers each get
+  their own engine. Use `viewer.app` for operations on a specific viewer.
 - **The default camera is at `(0, 0, 0)` looking down `-Z`** — a model loaded at
   the origin starts inside the camera. Always `lookAt` from a distance.
 - Coordinates are right-handed, **+Y up, −Z into the screen**.
-- Without a light (sun or IBL) everything renders black.
-- `setPostProcessing(true)` is off by default — enable it for tone mapping and
-  anti-aliasing unless you specifically need it off.
+- Lit materials need a direct light or IBL.
 - The first native build downloads prebuilt Filament binaries (cached after);
   `flutter clean` triggers a fresh download.
-- Nearly every Thermion API is asynchronous — `await` every call.
 
 ## References
 
@@ -160,4 +144,4 @@ await viewer.dispose();
 
 - https://thermion.dev/quickstart/ — ViewerWidget walkthrough
 - https://thermion.dev/viewer/ — ThermionViewer in Flutter
-- https://thermion.dev/filament-api/ — dropping down to FilamentApp
+- https://thermion.dev/build_configuration/#render-with-filamentapp — dropping down to FilamentApp

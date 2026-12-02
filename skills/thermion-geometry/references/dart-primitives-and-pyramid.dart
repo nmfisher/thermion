@@ -2,7 +2,7 @@
 // primitives arranged in a row, plus a hand-built pyramid from raw vertices
 // and indices.
 //
-// Run with:  dart run dart_primitives_and_pyramid.dart [assets_dir]
+// Run with:  dart run dart-primitives-and-pyramid.dart [assets_dir]
 // (default assets_dir=examples/assets)
 //
 // Adapted from examples/dart/examples_lib (geometry_primitives and
@@ -33,7 +33,11 @@ Future<void> main(List<String> argv) async {
 
   final camera = await viewer.getActiveCamera();
   await camera.setLensProjection(
-      near: 0.1, far: 100.0, aspect: 1.0, focalLength: 28.0);
+    near: 0.1,
+    far: 100.0,
+    aspect: 1.0,
+    focalLength: 28.0,
+  );
   await camera.lookAt(Vector3(0, 4, 8), focus: Vector3(0, 0, 0));
 
   await viewer.addDirectLight(DirectLight.sun(direction: Vector3(0, -1, -1)));
@@ -47,7 +51,9 @@ Future<void> main(List<String> argv) async {
   final sphere = await viewer.createGeometry(GeometryUtils.sphere());
   await sphere.setTransform(Matrix4.translation(Vector3(-2, 0, 0)));
 
-  final cylinder = await viewer.createGeometry(GeometryUtils.cylinder(uvs: false));
+  final cylinder = await viewer.createGeometry(
+    GeometryUtils.cylinder(uvs: false),
+  );
   await cylinder.setTransform(Matrix4.translation(Vector3(0, 0, 0)));
 
   final conic = await viewer.createGeometry(GeometryUtils.conic(uvs: false));
@@ -59,15 +65,15 @@ Future<void> main(List<String> argv) async {
   // A custom pyramid: 5 vertices, 6 triangles (2 base + 4 sides).
   final vertices = Float32List.fromList([
     -1.0, -1.0, -1.0, // 0
-     1.0, -1.0, -1.0, // 1
-     1.0, -1.0,  1.0, // 2
-    -1.0, -1.0,  1.0, // 3
-     0.0,  1.0,  0.0, // 4 (apex)
+    1.0, -1.0, -1.0, // 1
+    1.0, -1.0, 1.0, // 2
+    -1.0, -1.0, 1.0, // 3
+    0.0, 1.0, 0.0, // 4 (apex)
   ]);
   final indices = <int>[
-    0, 2, 1, 0, 3, 2, // base
-    0, 1, 4, 1, 2, 4, // sides
-    2, 3, 4, 3, 0, 4,
+    0, 1, 2, 0, 2, 3, // base
+    0, 4, 1, 1, 4, 2, // sides
+    2, 4, 3, 3, 4, 0,
   ];
   final pyramid = await viewer.createGeometry(Geometry(vertices, indices));
   await pyramid.setTransform(Matrix4.translation(Vector3(0, 2, -4)));
@@ -79,8 +85,13 @@ Future<void> main(List<String> argv) async {
     pixelDataFormat: PixelDataFormat.RGBA,
     pixelDataType: PixelDataType.FLOAT,
   );
-  final png = await pixelBufferToPng(result.first.$2, width, height,
-      hasAlpha: true, isFloat: true);
+  final png = await pixelBufferToPng(
+    result.first.$2,
+    width,
+    height,
+    hasAlpha: true,
+    isFloat: true,
+  );
   await io.File('geometry.png').writeAsBytes(png);
   print('Wrote geometry.png');
 

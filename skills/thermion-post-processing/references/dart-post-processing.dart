@@ -1,7 +1,7 @@
 // Pure-Dart headless example: post-processing — FXAA, bloom, ACES tone-mapped
 // warm color grading, and fog.
 //
-// Run with:  dart run dart_post_processing.dart [assets_dir]
+// Run with:  dart run dart-post-processing.dart [assets_dir]
 // (default assets_dir=examples/assets)
 //
 // Adapted from examples/dart/examples_lib (post_processing setup) in the
@@ -37,7 +37,11 @@ Future<void> main(List<String> argv) async {
 
   final camera = await viewer.getActiveCamera();
   await camera.setLensProjection(
-      near: 0.1, far: 100.0, aspect: 1.0, focalLength: 28.0);
+    near: 0.1,
+    far: 100.0,
+    aspect: 1.0,
+    focalLength: 28.0,
+  );
   await camera.lookAt(Vector3(3, 2, 3), focus: Vector3(0, 0, 0));
 
   await viewer.loadSkybox(assetUri('default_env_skybox.ktx'));
@@ -65,11 +69,13 @@ Future<void> main(List<String> argv) async {
   await viewer.view.setColorGrading(grading);
 
   // Light atmospheric fog.
-  await viewer.view.setFogOptions(FogOptions(
-    enabled: true,
-    density: 0.02,
-    linearColor: Vector3(0.8, 0.85, 0.9),
-  ));
+  await viewer.view.setFogOptions(
+    FogOptions(
+      enabled: true,
+      density: 0.02,
+      linearColor: Vector3(0.8, 0.85, 0.9),
+    ),
+  );
 
   // Capture a frame.
   final result = await app.capture(
@@ -78,8 +84,13 @@ Future<void> main(List<String> argv) async {
     pixelDataFormat: PixelDataFormat.RGBA,
     pixelDataType: PixelDataType.FLOAT,
   );
-  final png = await pixelBufferToPng(result.first.$2, width, height,
-      hasAlpha: true, isFloat: true);
+  final png = await pixelBufferToPng(
+    result.first.$2,
+    width,
+    height,
+    hasAlpha: true,
+    isFloat: true,
+  );
   await io.File('post_processing.png').writeAsBytes(png);
   print('Wrote post_processing.png');
 

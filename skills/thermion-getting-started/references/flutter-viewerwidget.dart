@@ -17,10 +17,10 @@ class MyApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => MaterialApp(
-        title: 'Thermion quickstart',
-        theme: ThemeData(useMaterial3: true),
-        home: const HomePage(),
-      );
+    title: 'Thermion quickstart',
+    theme: ThemeData(useMaterial3: true),
+    home: const HomePage(),
+  );
 }
 
 class HomePage extends StatefulWidget {
@@ -41,32 +41,27 @@ class _HomePageState extends State<HomePage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        body: ViewerWidget(
-          assetPath: 'assets/cube.glb',
-          skyboxPath: 'assets/default_env_skybox.ktx',
-          iblPath: 'assets/default_env_ibl.ktx',
-          directLight: DirectLight.sun(direction: Vector3(0, -1, -1)),
-          transformToUnitCube: true,
-          initialCameraPosition: Vector3(0, 2, 4),
-          manipulatorType: ManipulatorType.ORBIT,
-          onViewerAvailable: (viewer) async {
-            // Post-processing (tone mapping, anti-aliasing) is off by default.
-            await viewer.setPostProcessing(true);
-          },
-          onAssetLoaded: (viewer, asset) async {
-            // Spin the model: set a fresh transform ~60x per second. There are
-            // no setPosition/setRotation helpers — transforms are Matrix4.
-            final started = DateTime.now();
-            _spinTimer?.cancel();
-            _spinTimer = Timer.periodic(const Duration(milliseconds: 16),
-                (timer) async {
-              final elapsed = DateTime.now()
-                      .difference(started)
-                      .inMilliseconds /
-                  1000;
-              await asset.setTransform(Matrix4.rotationY(elapsed));
-            });
-          },
-        ),
-      );
+    body: ViewerWidget(
+      assetPath: 'assets/cube.glb',
+      skyboxPath: 'assets/default_env_skybox.ktx',
+      iblPath: 'assets/default_env_ibl.ktx',
+      directLight: DirectLight.sun(direction: Vector3(0, -1, -1)),
+      transformToUnitCube: true,
+      initialCameraPosition: Vector3(0, 2, 4),
+      manipulatorType: ManipulatorType.ORBIT,
+      onAssetLoaded: (viewer, asset) async {
+        // Spin the model: set a fresh transform ~60x per second. There are
+        // no setPosition/setRotation helpers — transforms are Matrix4.
+        final started = DateTime.now();
+        _spinTimer?.cancel();
+        _spinTimer = Timer.periodic(const Duration(milliseconds: 16), (
+          timer,
+        ) async {
+          final elapsed =
+              DateTime.now().difference(started).inMilliseconds / 1000;
+          await asset.setTransform(Matrix4.rotationY(elapsed));
+        });
+      },
+    ),
+  );
 }
