@@ -123,12 +123,10 @@ extern "C"
 {
 
   EMSCRIPTEN_KEEPALIVE void Thermion_setCanvasElementSize(const char *elementName, int width, int height) {
-    if(emscripten_set_canvas_element_size(elementName, width, height) == EM_TRUE) {
-      std::cerr << "Set canvas " << elementName << " to size " << width << "x" << height << std::endl;
-    } else {
-      std::cerr << "Failed to size for canvas " << elementName << std::endl;
+    const auto result = emscripten_set_canvas_element_size(elementName, width, height);
+    if (result != EMSCRIPTEN_RESULT_SUCCESS && result != EMSCRIPTEN_RESULT_DEFERRED) {
+      std::cerr << "Failed to resize canvas " << elementName << " (" << result << ")" << std::endl;
     }
-    
   }
 
   EMSCRIPTEN_KEEPALIVE void Thermion_destroyCanvas(const char *canvasSelector) {

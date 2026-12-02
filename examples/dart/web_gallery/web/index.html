@@ -137,14 +137,6 @@
     <button id="effects-reset" type="button">Reset</button>
   </aside>
 
-  <script>
-    // Give the canvas its real backing size before downloading either WASM
-    // module. Dart repeats this immediately before engine creation in case the
-    // window changed size while the modules were loading.
-    const canvas = document.getElementById('thermion_canvas');
-    canvas.width = canvas.clientWidth;
-    canvas.height = canvas.clientHeight;
-  </script>
   <script src="thermion_dart.js"></script>
   <script type="module">
     window.loadPhysics = async () => {

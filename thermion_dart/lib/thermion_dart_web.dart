@@ -1,5 +1,4 @@
-/// Web-only Thermion entrypoint: WebGPU device export and offscreen
-/// (present-skip) swapchains for JavaScript compositing.
+/// Browser canvas resizing, WebGPU device export and offscreen swapchains.
 ///
 /// Import this library IN ADDITION to `thermion_dart.dart` (it is not
 /// re-exported there). It compiles on every platform, but the features
@@ -10,11 +9,8 @@
 /// import 'package:thermion_dart/thermion_dart_web.dart';
 /// ```
 ///
-/// Everything here is a no-op / null on non-WebGPU backends: the extension
-/// never touches the DOM or calls into the engine unless the app runs the
-/// WebGPU backend on web. [ThermionWebFilamentApp.createOffscreenSwapChain]
-/// throws [UnsupportedError] anywhere else (including native builds, where
-/// the web implementation is not compiled in).
+/// [WebCanvasViewport] tracks canvas layout changes for WebGL viewers.
+/// [ThermionWebFilamentApp] provides WebGPU-specific access.
 library thermion_dart_web;
 
 import 'package:thermion_dart/thermion_dart.dart';
@@ -24,6 +20,7 @@ import 'src/web/gpu_device.dart';
 import 'src/web/offscreen_swapchain.dart' as offscreen;
 
 export 'src/web/gpu_device.dart' show GPUDevice;
+export 'src/web/canvas_viewport.dart' show WebCanvasViewport;
 
 extension ThermionWebFilamentApp on FilamentApp {
   /// The browser `GPUDevice` driving this engine's WebGPU backend, or null

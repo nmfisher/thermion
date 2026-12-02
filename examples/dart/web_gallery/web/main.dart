@@ -8,6 +8,7 @@ import 'package:thermion_dart/src/bindings/src/thermion_dart_js_interop.g.dart'
 import 'package:thermion_dart/src/filament/src/implementation/ffi_filament_app.dart';
 import 'package:thermion_dart/thermion_dart.dart'
     hide NativeLibrary, Image_decode;
+import 'package:thermion_dart/thermion_dart_web.dart' show WebCanvasViewport;
 import 'package:thermion_examples_lib/examples_lib.dart';
 import 'package:web/web.dart';
 
@@ -88,11 +89,8 @@ Future<void> _boot() async {
         "Unknown example '$exampleName'. Available: ${_scenes.keys.join(', ')}");
   }
 
-  // Set the initial bitmap dimensions before the canvas transfers to the worker.
-  final w0 = math.max(1, canvas.clientWidth);
-  final h0 = math.max(1, canvas.clientHeight);
-  canvas.width = w0;
-  canvas.height = h0;
+  final canvasViewport = WebCanvasViewport(canvas.id);
+  final (w0, h0) = canvasViewport.initialSize;
 
   await FFIFilamentApp.create(
     config: FFIFilamentConfig(backend: Backend.OPENGL),
@@ -101,6 +99,7 @@ Future<void> _boot() async {
 
   final viewer = ThermionViewerFFI(app: app);
   await viewer.initialized;
+  viewer.onDispose(canvasViewport.dispose);
 
   // The loading overlay (declared in index.html) spans boot + the scene's asset
   // fetch (the animation scene pulls ~15MB). Its text is advanced here as each
@@ -213,14 +212,6 @@ Future<void> _boot() async {
   info.textContent =
       '$exampleName — drag to ${lookAround ? 'look around' : 'orbit'}, scroll to zoom';
 
-  var lastSize = (w0, h0);
-  var canvasSize = lastSize;
-  ResizeObserver(((JSArray<ResizeObserverEntry> entries, ResizeObserver _) {
-    final rect = entries.toDart.first.contentRect;
-    canvasSize = (rect.width.round(), rect.height.round());
-  }).toJS)
-      .observe(canvas);
-
   // On web FILAMENT_SINGLE_THREADED is true: render() is fire-and-forget and
   // the C++ worker drives the actual rAF loop. Its RenderManager tick advances
   // animations using the worker's absolute monotonic frame time, so this pump
@@ -230,17 +221,11 @@ Future<void> _boot() async {
   num? firstTimestamp;
   late final JSFunction pump;
   Future<void> renderFrame(num timestamp) async {
-    final size = canvasSize;
-    final (width, height) = size;
-    if (size != lastSize && width > 0 && height > 0) {
-      // Apply the latest size between frames to keep viewport updates ordered.
-      lastSize = size;
-      try {
-        await _resizeCanvas(canvas, viewer.view, camera, width, height);
-      } catch (e) {
-        print('Gallery resize to ${width}x$height failed: $e');
-      }
-    }
+    await canvasViewport
+        .resizeIfNeeded(viewer.setViewport)
+        .catchError((Object error) {
+      print('Canvas resize failed: $error');
+    });
     firstTimestamp ??= timestamp;
     // Material animation uses elapsed seconds, independently of the native
     // skeletal-animation clock. Await writes before requesting the next frame.
@@ -270,28 +255,4 @@ Future<void> _boot() async {
     }));
   }).toJS;
   window.requestAnimationFrame(pump);
-}
-
-Future<void> _resizeCanvas(HTMLCanvasElement canvas, View view, Camera camera,
-    int width, int height) async {
-  // The render worker owns the transferred canvas. Emscripten forwards this
-  // resize to it before we update the Filament viewport and camera.
-  final lib = js.NativeLibrary.instance;
-  final stack = lib.stackSave();
-  try {
-    js.Thermion_setCanvasElementSize(
-        js.StringUtils('#${canvas.id}').toNativeUtf8(), width, height);
-  } finally {
-    lib.stackRestore(stack);
-  }
-  await view.setViewport(width, height);
-  final near = await camera.getNear();
-  final far = await camera.getCullingFar();
-  final focal = await camera.getFocalLength();
-  await camera.setLensProjection(
-    near: near,
-    far: far,
-    aspect: width / height,
-    focalLength: focal,
-  );
 }
