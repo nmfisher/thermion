@@ -868,6 +868,7 @@ async function start() {
         views: result.views.length, msTotal: result.msTotal, msPerView: result.msPerView,
         coveragePerFace: result.coveragePerFace, fillPasses: result.fillPasses,
         texelsStillEmpty: result.texelsStillEmpty, badTrianglePixels: result.badTrianglePixels,
+        png: result.png, // Uint8Array PNG of the atlas (also downloaded)
         heldOut: result.heldOut, baked: result.baked, bakedViewIndex: result.bakedViewIndex,
         bakedPerView: result.bakedPerView,
         refSamples: result.refSamples, axisVsCorner: result.axisVsCorner,
@@ -875,8 +876,9 @@ async function start() {
         heldOutLinear: result.heldOutLinear,
         pngBytes: result.png.length,
       };
-      log(`RESULT ${JSON.stringify(summary)}`);
-      console.log('[bake] ' + JSON.stringify(summary)); // marker for the headless harness
+      const { png, ...numbers } = summary;
+      log(`RESULT ${JSON.stringify({ ...numbers, pngBytes: png.length })}`);
+      console.log('[bake] ' + JSON.stringify(numbers)); // marker for the headless harness
       // Download the atlas PNG (mutracer_bake_atlas.png).
       const url = URL.createObjectURL(new Blob([result.png], { type: 'image/png' }));
       const a = document.createElement('a');

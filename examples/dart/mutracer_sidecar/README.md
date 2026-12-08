@@ -194,6 +194,8 @@ URL parameters:
 | `?blend=F`       | `0.85`     | 0..1 weight of the traced image over Thermion's |
 | `?exposure=E`    | `1`        | linear exposure of the traced image            |
 | `?mode=viewport` | `raytrace` | initial mode (`raytrace` or `viewport`)         |
+| `?bake=1`        | off        | cube bake experiment (see below)                |
+| `?bakesamples=N` | `16`       | samples per bake view (with `?bake=1`)          |
 
 `?blend=0` shows Thermion's raw offscreen output alone through the composite
 pass; `?blend=1` shows the path-traced image alone — both still presented by
@@ -406,6 +408,121 @@ screenshot takes 0.7–1.9 s, so the mid-drag captures above prove that a new
 preview image is presented for every camera revision, not the frame rate a
 real GPU gets (half-resolution 1 spp previews there).
 
+## Bake experiment - status
+
+The smallest "bake" experiment on top of the spike: path-trace the cube from
+14 directions, write every cube pixel into the cube's texture atlas by its
+surface position, and show that atlas on the cube in Thermion. A diffuse
+surface then looks the same from any angle — within the limits below. Off by
+default: without `?bake` nothing changes.
+
+**How to run it**
+
+- `?bake=1` — after the scene is committed (BLAS built once) the sidecar
+  runs the bake (`js/mutracer_bake.js`), then the interactive render resumes.
+  `?bakesamples=N` sets the samples per view (default 16).
+- `window.thermionBakeResult()` resolves with
+  `{ png, width, height, views, samples, msTotal, msPerView, coveragePerFace,
+  heldOut, baked, ... }` (`png` is the atlas as a `Uint8Array` PNG, also
+  downloaded as `mutracer_bake_atlas.png`). `window.thermionBakeAtlas` holds
+  the atlas pixels (`rgba` RGBA8, `linear` HDR).
+- With `?bake=1&mode=viewport` Thermion's raster frame of the textured cube
+  can be captured from the sidecar's held-out camera (the orbit camera is
+  moved there once the atlas is uploaded) and compared with
+  `window.thermionBakeHeldOut.image`, MuTracer's view from the same camera
+  (half the canvas size, 4x the bake samples). `window.thermionBakeFlipAtlas(true)`
+  re-uploads the atlas with the rows flipped (texture row convention check).
+
+**What it does**
+
+1. One cube mesh for both renderers (`_CubeGeometry` in `web/main.dart`): the
+   same 24 vertices, per-face normals and index order as `GeometryUtils.cube()`
+   (the `-Z` face reversed), plus UVs that map each face to its own tile of a
+   3x2 atlas (384x256, tiles of 128 px; face order `+Z, -Z, +Y, -Y, +X, -X`,
+   tile = column `f % 3`, row `f / 3`). The arrays are published with the
+   scene description and the sidecar builds the identical MuTracer `Geometry`
+   (with `uv`) from them.
+2. 14 views around the cube in its local space — the 6 axes and the 8 corners
+   — camera at `centre + direction * 6`, looking at the centre, fov 40. Each
+   is an offscreen 128x128 `Render` with the `id` and `position` outputs
+   enabled, converged to `?bakesamples` spp (`id`: object / instance /
+   material / triangle, from the unjittered pixel-centre ray; `position`:
+   world xyz). While a converge runs the frame loop only passes Thermion's
+   frame through: no camera sync, no `engine.update()`, no refine (converge
+   rejects on input changes; `unexpectedCommits` stays 0).
+3. Pixel to texel: cube pixels (`id` object channel == the cube's `aovId`,
+   triangle channel < 12 — verified, 0 bad pixels) take the barycentric
+   weights of their world position on their triangle, interpolate the UVs,
+   and add their linear HDR colour to a 384x256 sum / count buffer.
+4. Texel = sum / count; empty texels are filled from covered 4-neighbours in
+   the same tile until none is empty; the atlas is tone-mapped with
+   `x / (1 + x)` to RGBA8 and encoded as PNG.
+5. Self-check A (MuTracer only): a 15th, held-out view (direction
+   `(1, 0.35, 0.6)`) is compared texel against beauty pixel (tone-mapped
+   both), as is one baked view (the `+X` view) as a baseline: mean absolute
+   RGB difference (0-255) and the % of pixels whose mean difference exceeds
+   16. Both are repeated against a 4x-samples reference render, and the
+   result also carries the mean linear radiance of the atlas texels vs the
+   beauty pixels (`ratio`; 1 = no systematic error) and, per tile, the mean
+   linear radiance the axis views and the corner views deposited on the
+   same texels (`axisVsCorner`).
+6. Thermion shows the atlas: an unlit ubershader material with a base-colour
+   texture (`createUbershaderMaterial(unlit: true, hasBaseColorTexture: true,
+   baseColorUV: 0)`) on the cube, fed by `app.createTexture(384, 256, RGBA8)`
+   + `setImage(UBYTE)`; texture row 0 = v 0.
+
+**Numbers** (headless Chromium, SwiftShader, 16 spp per view, 480x320)
+
+| Measure | Value |
+| --- | --- |
+| Converge time per view (14 views) | 3.5–7.5 s; first view 15.9 s (shader compile); 104 s for the 14 views, ~150 s incl. self-check references and comparison image |
+| Cube pixels per view | 3364 (axis views), 4332 (corner views); none skipped |
+| Coverage per face tile, before filling (`+Z, -Z, +Y, -Y, +X, -X`) | 44.5, 44.7, 44.2, 44.5, 44.5, 44.8 % |
+| Fill | 4 neighbour passes, 0 texels left empty |
+| `badTrianglePixels` (triangle channel >= 12) | 0 |
+| Self-check A, held-out view (4033 px) | mean abs diff **13.9** / 255, **20.7 %** of pixels > 16 (signed mean +7.0); vs 64 spp reference: 13.2 / 19.3 %, linear ratio atlas/beauty 1.19 |
+| Self-check A, baked `+X` view (3364 px, baseline) | 16.4 / 255, 32.8 % > 16; vs 64 spp reference 18.6 / 33.7 %, linear ratio 1.53 |
+| Axis vs corner radiance on shared texels, per tile | `+Z` 1.02, `-Z` 1.17, `+Y` 0.95, `-Y` 5.07 (both near black), `+X` **1.39**, `-X` 1.14 |
+| Step 3b: Thermion raster of the textured cube vs MuTracer held-out view (same camera, fov 40, aspect 1.5; 480x320 raster box-filtered to 240x160 vs 64 spp) | cube pixels (6307): mean abs diff **10.3** / 255; cube mean rgb 127,74,59 vs 119,66,52; with the texture rows flipped 54.2 → row 0 = v 0 confirmed |
+| `unexpectedCommits` after the bake | 0; the interactive render resumes (`restarts` 1) |
+
+**Not verified**
+
+- Real GPU: this container has SwiftShader only; the timings above are
+  software-renderer timings.
+- The texture row convention was verified numerically only (flipped rows give
+  a 5x larger difference and a visibly displaced lit face), not by eye on a
+  real GPU, and the ground/sky part of the 3b comparison is not meaningful
+  (Thermion's skybox and lit ground vs MuTracer's background colour differ by
+  design; only the cube pixels are reported).
+- The raster frame is ~6 % brighter than MuTracer's held-out image on the cube
+  (mean rgb above); not investigated further.
+
+**Known limits**
+
+- Glossy surfaces are view-dependent. The cube's roughness is 0.35, and the
+  axis and corner views deposit up to 1.39x different radiance on the same
+  `+X` texels; the atlas averages over views, so every single view is darker
+  than its texels (the signed mean equals the mean absolute difference in all
+  14 views) and a purely diffuse surface would be needed for the "same from
+  any angle" claim to hold exactly.
+- The lighting is frozen at bake time: sun, sky and the ground's shadow are
+  part of the atlas; the `-Y` face is coplanar with the ground and gets no
+  sun, so its tile is black.
+- Texels no view saw are filled from neighbours: at distance 6 / fov 40 a
+  128x128 view frames a face at ~58 px, so each tile is only ~44 % covered
+  and the rest is dilated (4 passes). A higher bake resolution or a closer
+  camera would raise coverage; the brief's parameters were kept.
+- The self-check compares a tone-mapped atlas texel with a noisy tone-mapped
+  pixel: `x / (1 + x)` is concave, so the atlas is biased brighter than any
+  single view even for a perfectly diffuse surface (see `heldOutConverged` /
+  `bakedConverged` and the linear ratios, which separate the two).
+- Engine API trap found on the way: `createUbershaderMaterial(unlit: true,
+  hasBaseColorTexture: true)` with the interface default `baseColorUV: -1`
+  (also `hasEmissiveTexture: true`) aborts the engine (native abort in gltfio's
+  `MaterialProvider::createMaterialInstance`, no exception reaches Dart);
+  passing `baseColorUV: 0` works. Not fixed in thermion_dart (out of scope).
+
 ## Files
 
 - `web/main.dart` — Thermion scene + offscreen swapchain
@@ -416,6 +533,8 @@ real GPU gets (half-resolution 1 spp previews there).
   PNG download); pumps `app.render()` every animation frame (throttled while
   a viewport capture is in flight) and publishes the per-frame camera
   channel.
+- `js/mutracer_bake.js` — the bake experiment (`?bake=1`): views, pixel-to-texel
+  mapping, atlas fill / tone-map / PNG, self-check A (see above).
 - `js/mutracer_sidecar.js` — device import, scene mirror, BLAS-once commit,
   per-frame camera sync, frame snapshot (skipped-frame aware), the
   preview/final interactive policy (preview `Render` as the full render's
