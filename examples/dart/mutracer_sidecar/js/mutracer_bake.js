@@ -314,7 +314,7 @@ function concat(parts) {
  * engine inputs (camera, update(), refine) while this runs: converge rejects
  * when engine inputs change.
  */
-export async function runBake({ engine, cube, samples, setStatus = () => {}, log = () => {} }) {
+export async function runBake({ engine, cube, samples, setStatus = () => {}, log = () => {}, compareSize = null }) {
   const centre = transformPoint(cube.transform, [0, 0, 0]);
   const triangles = cubeTriangles(cube);
   const bake = new Render(engine, {
@@ -426,6 +426,38 @@ export async function runBake({ engine, cube, samples, setStatus = () => {}, log
     const bakedRef = bakedView
       ? await traceView(bakedView.index, directions[bakedView.index], false, refSamples)
       : null;
+    // Step 3b: the held-out view again, at the aspect of the Thermion canvas
+    // (compareSize = half its size) and refSamples spp, as a tone-mapped RGBA8
+    // image plus a cube mask. Thermion's raster frame of the textured cube is
+    // captured from the same camera (heldOutCamera) and compared with it.
+    let heldOutImage = null;
+    let heldOutCamera = null;
+    if (compareSize) {
+      setStatus(`Bake: held-out comparison image (${compareSize.width}x${compareSize.height}, ${refSamples} spp)\u2026`);
+      const cmp = new Render(engine, {
+        width: compareSize.width, height: compareSize.height, aovs: ['id'], aovSamples: refSamples,
+      });
+      try {
+        const worldDirection = transformDirection(cube.transform, HELD_OUT_DIRECTION);
+        const camera = makeViewCamera(centre, worldDirection);
+        await cmp.converge({ samples: refSamples, camera });
+        const hdr = await cmp.readPixels('hdr');
+        const id = await cmp.readPixels('id');
+        const { width, height } = hdr;
+        const rgba = new Uint8Array(width * height * 4);
+        const mask = new Uint8Array(width * height);
+        for (let p = 0; p < width * height; p++) {
+          for (let c = 0; c < 3; c++) rgba[4 * p + c] = toByte(hdr.data[4 * p + c]);
+          rgba[4 * p + 3] = 255;
+          mask[p] = id.data[4 * p] === cube.aovId ? 1 : 0;
+        }
+        heldOutImage = { width, height, samples: refSamples, rgba, mask };
+        heldOutCamera = { position: Array.from(camera.position), target: centre, fov: VIEW_FOV, up: [0, 1, 0] };
+      } finally {
+        cmp.dispose();
+      }
+    }
+
     const result = {
       width: ATLAS_WIDTH,
       height: ATLAS_HEIGHT,
@@ -458,6 +490,8 @@ export async function runBake({ engine, cube, samples, setStatus = () => {}, log
       heldOutView: held.record,
       png,
       atlas: { rgba: atlasRgba, linear },
+      heldOutImage,
+      heldOutCamera,
     };
     return result;
   } finally {

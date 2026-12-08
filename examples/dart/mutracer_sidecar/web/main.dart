@@ -289,6 +289,23 @@ RenderMode _initialMode() {
   return params['mode'] == 'viewport' ? RenderMode.viewport : RenderMode.raytrace;
 }
 
+/// `?bake=1` (bake experiment, step 3): the sidecar bakes the cube's atlas
+/// (js/mutracer_bake.js) and the cube shows it through an unlit textured
+/// material instead of the lit ubershader. Off by default.
+bool _bakeEnabled() {
+  final query = web.window.location.search;
+  final params = Uri.splitQueryString(query.startsWith('?') ? query.substring(1) : query);
+  return params['bake'] == '1';
+}
+
+/// Waits for the sidecar's bake (window.thermionBakeResult()); the atlas
+/// pixels are read from window.thermionBakeAtlas, not from the result.
+Future<void> _awaitBakeResult() async {
+  final promise = web.window
+      .callMethod<JSPromise<JSObject>>('thermionBakeResult'.toJS);
+  await promise.toDart;
+}
+
 Future<void> main() async {
   Logger.root.onRecord.listen(print);
 
@@ -360,11 +377,40 @@ Future<void> main() async {
   ));
   await viewer.setShadowsEnabled(true);
 
-  final cubeMaterial = await app.createUbershaderMaterial();
-  await cubeMaterial.setBaseColorFactor(
-      _cubeBaseColor[0], _cubeBaseColor[1], _cubeBaseColor[2], 1.0);
-  await cubeMaterial.setMetallicFactor(0.0);
-  await cubeMaterial.setRoughnessFactor(0.35);
+  // Bake experiment (?bake=1): an unlit ubershader material with a
+  // base-colour texture shows the atlas the sidecar bakes (uploaded by
+  // _applyBake below, once the bake finishes; until then it is black).
+  final bake = _bakeEnabled();
+  final bakeLog = Logger('mutracer_sidecar.bake');
+  Texture? atlasTexture;
+  TextureSampler? atlasSampler;
+  UbershaderMaterialInstance? cubeMaterial;
+  if (bake) {
+    bakeLog.info('createTexture 384x256 RGBA8');
+    atlasTexture = await app.createTexture(_CubeGeometry.atlasWidth.toInt(),
+        _CubeGeometry.atlasHeight.toInt(),
+        textureFormat: TextureFormat.RGBA8);
+    bakeLog.info('createTextureSampler');
+    atlasSampler = await app.createTextureSampler();
+    // baseColorUV must be given: the interface default (-1) reaches gltfio as
+    // 255 and its precondition check aborts the engine (native abort).
+    bakeLog.info('createUbershaderMaterial(unlit, baseColorTexture, baseColorUV 0)');
+    cubeMaterial = await app.createUbershaderMaterial(
+        unlit: true, hasBaseColorTexture: true, baseColorUV: 0);
+    bakeLog.info('setBaseColorTexture');
+    await cubeMaterial.setBaseColorTexture(atlasTexture, atlasSampler);
+    bakeLog.info('setBaseColorUV 0');
+    await cubeMaterial.setBaseColorUV(0);
+  }
+  cubeMaterial ??= await app.createUbershaderMaterial();
+  if (bake) {
+    await cubeMaterial.setBaseColorFactor(1.0, 1.0, 1.0, 1.0);
+  } else {
+    await cubeMaterial.setBaseColorFactor(
+        _cubeBaseColor[0], _cubeBaseColor[1], _cubeBaseColor[2], 1.0);
+    await cubeMaterial.setMetallicFactor(0.0);
+    await cubeMaterial.setRoughnessFactor(0.35);
+  }
   final cube = await viewer.createGeometry(_CubeGeometry.thermion(), // bake: same mesh as the sidecar
       materialInstances: [cubeMaterial.materialInstance]);
   await cube.setTransform(_cubeTransform);
@@ -714,6 +760,64 @@ Future<void> main() async {
   }
 
   web.window.requestAnimationFrame(pump.toJS);
+
+  // --- Bake experiment (?bake=1): show the atlas on the cube (step 3) --------
+  if (bake) {
+    // window.thermionBakeAtlas is written by the sidecar when the bake is done
+    // (null before): read it only after the result promise has resolved.
+    JSObject atlasInfo() =>
+        web.window.getProperty<JSObject>('thermionBakeAtlas'.toJS);
+    Uint8List atlasRgba() {
+      final rgba = atlasInfo().getProperty<JSUint8Array>('rgba'.toJS);
+      return Uint8List.fromList(rgba.toDart);
+    }
+
+    Future<void> upload(List<int> rgba, {bool flipV = false}) async {
+      final w = _CubeGeometry.atlasWidth.toInt(), h = _CubeGeometry.atlasHeight.toInt();
+      final rows = Uint8List(rgba.length);
+      // Texture row 0 must be v = 0 (the atlas' top row); flipV re-uploads
+      // the rows bottom-first so the harness can tell the two conventions apart.
+      for (var y = 0; y < h; y++) {
+        final src = (flipV ? h - 1 - y : y) * w * 4;
+        rows.setRange(y * w * 4, (y + 1) * w * 4, rgba, src);
+      }
+      await atlasTexture!.setImage(0, rows, w, h, PixelDataFormat.RGBA, PixelDataType.UBYTE);
+    }
+
+    unawaited(() async {
+      await _awaitBakeResult();
+      final rgba = atlasRgba();
+      await upload(rgba);
+      // 3b: place the orbit camera at the sidecar's held-out view so the
+      // raster frame can be compared with the path-traced image.
+      final heldOut = web.window.getProperty<JSObject>('thermionBakeHeldOut'.toJS);
+      final cam = heldOut.getProperty<JSObject>('camera'.toJS);
+      List<double> vec(String name) => cam
+          .getProperty<JSArray<JSNumber>>(name.toJS)
+          .toDart
+          .map((n) => n.toDartDouble)
+          .toList();
+      final position = vec('position'), target = vec('target');
+      final fov = cam.getProperty<JSNumber>('fov'.toJS).toDartDouble;
+      final view = _OrbitState.fromPosition(
+          Vector3(position[0], position[1], position[2]),
+          Vector3(target[0], target[1], target[2]));
+      orbit.focus.setFrom(view.focus);
+      orbit.distance = view.distance;
+      orbit.yaw = view.yaw;
+      orbit.pitch = view.pitch;
+      await camera.setProjectionFromVerticalFieldOfView(
+          fov, 0.1, 100.0, canvas.width / canvas.height);
+      cameraDirty = true; // applied by the next pump frame
+      // Re-upload with the rows flipped (harness: which row convention is right?).
+      web.window.setProperty('thermionBakeFlipAtlas'.toJS, ((JSBoolean flip) {
+        return upload(rgba, flipV: flip.toDart).toJS;
+      }).toJS);
+      atlasInfo().setProperty('applied'.toJS, true.toJS);
+    }().catchError((Object error) {
+      _fail('Bake (Thermion side) failed: $error');
+    }));
+  }
 
   // Notify the sidecar that the device + scene description are ready.
   web.window.callMethod('dispatchEvent'.toJS,

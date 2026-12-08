@@ -856,8 +856,13 @@ async function start() {
       samples: bakeSamples,
       setStatus,
       log,
+      compareSize: { width: Math.round(bridge.width / 2), height: Math.round(bridge.height / 2) },
     }).then((result) => {
       window.thermionBakeAtlas = result.atlas;
+      // Step 3b: the camera and path-traced image the Thermion frame of the
+      // textured cube is compared with (Dart moves the camera; the harness
+      // reads the image).
+      window.thermionBakeHeldOut = { camera: result.heldOutCamera, image: result.heldOutImage };
       const summary = {
         width: result.width, height: result.height, samples: result.samples,
         views: result.views.length, msTotal: result.msTotal, msPerView: result.msPerView,
