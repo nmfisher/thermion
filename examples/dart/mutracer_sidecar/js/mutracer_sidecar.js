@@ -104,39 +104,20 @@ const IDLE_MS = 150;
 const PREVIEW_REFINE_CAP = 6;
 
 // --- Scene mirror -----------------------------------------------------------
-// Vertex data identical to Thermion's GeometryUtils.cube() / plane(12, 12),
-// so both renderers trace/rasterize the same triangles in the same places.
+// The cube comes from the arrays Dart publishes with the scene description
+// (web/main.dart, _CubeGeometry: 24 vertices, per-face normals, atlas UVs),
+// so both renderers trace/rasterize the identical mesh. The ground plane is
+// vertex data identical to Thermion's GeometryUtils.plane(12, 12).
 
-function cubeGeometry() {
-  // 2x2x2 cube, -1..1 per axis, per-face normals (matches CubeGeometry.cube).
-  const faces = [
-    { n: [0, 0, 1], v: [[-1, -1, 1], [1, -1, 1], [1, 1, 1], [-1, 1, 1]] },
-    { n: [0, 0, -1], v: [[-1, -1, -1], [1, -1, -1], [1, 1, -1], [-1, 1, -1]] },
-    { n: [0, 1, 0], v: [[-1, 1, 1], [1, 1, 1], [1, 1, -1], [-1, 1, -1]] },
-    { n: [0, -1, 0], v: [[-1, -1, -1], [1, -1, -1], [1, -1, 1], [-1, -1, 1]] },
-    { n: [1, 0, 0], v: [[1, -1, 1], [1, -1, -1], [1, 1, -1], [1, 1, 1]] },
-    { n: [-1, 0, 0], v: [[-1, -1, -1], [-1, -1, 1], [-1, 1, 1], [-1, 1, -1]] },
-  ];
-  const position = [], normal = [], indices = [];
-  faces.forEach((face, f) => {
-    face.v.forEach((v) => { position.push(...v); normal.push(...face.n); });
-    const b = f * 4;
-    // Index order must match Thermion's cube (cube.dart): the -Z (back) face,
-    // faces[1] (b = 4), is REVERSED (5,4,7 / 5,7,6) so that it is
-    // counter-clockwise seen from outside, i.e. front-facing w.r.t. its normal
-    // [0,0,-1]. With the generic quad pattern its winding is flipped and
-    // MuTracer backface-culls it (that side of the cube goes missing). The
-    // other five faces use the generic pattern. Keep in sync with cube.dart.
-    if (f === 1) {
-      indices.push(b + 1, b, b + 3, b + 1, b + 3, b + 2);
-    } else {
-      indices.push(b, b + 1, b + 2, b, b + 2, b + 3);
-    }
-  });
+function cubeGeometry(m) {
+  for (const key of ['positions', 'normals', 'uvs', 'indices']) {
+    if (!Array.isArray(m[key]) || m[key].length === 0) fail(`Cube mesh is missing ${key}`);
+  }
   return new Geometry({
-    position: new Attribute(new Float32Array(position), 3),
-    normal: new Attribute(new Float32Array(normal), 3),
-    indices: new Attribute(new Uint16Array(indices), 1),
+    position: new Attribute(new Float32Array(m.positions), 3),
+    normal: new Attribute(new Float32Array(m.normals), 3),
+    uv: new Attribute(new Float32Array(m.uvs), 2),
+    indices: new Attribute(new Uint16Array(m.indices), 1),
   });
 }
 
@@ -170,7 +151,7 @@ function cameraToWorld(view) {
 
 function mirrorScene(description) {
   const meshes = description.meshes.map((m) => {
-    const geometry = m.geometry === 'unitCube' ? cubeGeometry()
+    const geometry = m.geometry === 'unitCube' ? cubeGeometry(m)
       : m.geometry === 'plane12' ? planeGeometry(12, 12)
       : fail(`Unknown geometry in scene description: ${m.geometry}`);
     const material = new OpenPBRMaterial({

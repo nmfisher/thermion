@@ -165,12 +165,84 @@ class _OrbitState {
 List<double> _mat4ToList(Matrix4 m) =>
     List<double>.generate(16, (i) => m.storage[i]);
 
+/// The one cube mesh both renderers use (bake experiment, step 1).
+///
+/// Same vertex data as [GeometryUtils.cube] / [CubeGeometry.cube] (24
+/// vertices, per-face normals, the -Z face indices reversed) but with UVs
+/// that map each face to its own tile of a 3x2 atlas (384x256: 128 px tiles).
+/// Face order is the sidecar's: +Z, -Z, +Y, -Y, +X, -X. Face f is column
+/// (f % 3), row (f ~/ 3); tile-local UV is (0,0) top-left, (1,1) bottom-right
+/// (row 0 = v 0). Every tile is inset by one texel so that no UV lands
+/// exactly on a tile border (floor(u * 384) would then pick the neighbour).
+class _CubeGeometry {
+  static const atlasWidth = 384.0, atlasHeight = 256.0;
+
+  // Vertex positions and per-face normals, in cube.dart order.
+  static const positions = <double>[
+    -1, -1, 1, 1, -1, 1, 1, 1, 1, -1, 1, 1, // +Z
+    -1, -1, -1, 1, -1, -1, 1, 1, -1, -1, 1, -1, // -Z
+    -1, 1, 1, 1, 1, 1, 1, 1, -1, -1, 1, -1, // +Y
+    -1, -1, -1, 1, -1, -1, 1, -1, 1, -1, -1, 1, // -Y
+    1, -1, 1, 1, -1, -1, 1, 1, -1, 1, 1, 1, // +X
+    -1, -1, -1, -1, -1, 1, -1, 1, 1, -1, 1, -1, // -X
+  ];
+  static const normals = <double>[
+    0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, // +Z
+    0, 0, -1, 0, 0, -1, 0, 0, -1, 0, 0, -1, // -Z
+    0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, // +Y
+    0, -1, 0, 0, -1, 0, 0, -1, 0, 0, -1, 0, // -Y
+    1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, // +X
+    -1, 0, 0, -1, 0, 0, -1, 0, 0, -1, 0, 0, // -X
+  ];
+  // Same index order as cube.dart: generic quad pattern, -Z (b = 4) reversed.
+  static const indices = <int>[
+    0, 1, 2, 0, 2, 3, //
+    5, 4, 7, 5, 7, 6, //
+    8, 9, 10, 8, 10, 11, //
+    12, 13, 14, 12, 14, 15, //
+    16, 17, 18, 16, 18, 19, //
+    20, 21, 22, 20, 22, 23, //
+  ];
+
+  // Tile-local UVs of the 4 corners of a face, in cube.dart vertex order:
+  // (0,0) top-left, (1,0) top-right, (1,1) bottom-right, (0,1) bottom-left.
+  static const _tileUv = <double>[0, 0, 1, 0, 1, 1, 0, 1];
+
+  static List<double> get uvs {
+    const insetU = 1 / atlasWidth, insetV = 1 / atlasHeight;
+    final out = <double>[];
+    for (var f = 0; f < 6; f++) {
+      final col = f % 3, row = f ~/ 3;
+      for (var c = 0; c < 4; c++) {
+        final tu = _tileUv[2 * c], tv = _tileUv[2 * c + 1];
+        out.add((col + tu) / 3 + (tu == 0 ? insetU : -insetU));
+        out.add((row + tv) / 2 + (tv == 0 ? insetV : -insetV));
+      }
+    }
+    return out;
+  }
+
+  static Geometry thermion() => Geometry(
+        Float32List.fromList(positions),
+        Uint16List.fromList(indices),
+        normals: Float32List.fromList(normals),
+        uvs: Float32List.fromList(uvs),
+        indexType: IndexType.UINT,
+      );
+}
+
 Future<Map<String, Object?>> _describeScene() async {
   return {
     'meshes': [
       {
         'name': 'cube',
-        'geometry': 'unitCube', // GeometryUtils.cube(): -1..1 on each axis
+        'geometry': 'unitCube', // _CubeGeometry: -1..1 on each axis
+        // Explicit arrays (flat lists) so the sidecar builds the identical
+        // mesh, atlas UVs included, instead of hard-coding the cube.
+        'positions': _CubeGeometry.positions,
+        'normals': _CubeGeometry.normals,
+        'uvs': _CubeGeometry.uvs,
+        'indices': _CubeGeometry.indices,
         'transform': _mat4ToList(_cubeTransform),
         'baseColor': _cubeBaseColor,
         'metallic': 0.0,
@@ -293,7 +365,7 @@ Future<void> main() async {
       _cubeBaseColor[0], _cubeBaseColor[1], _cubeBaseColor[2], 1.0);
   await cubeMaterial.setMetallicFactor(0.0);
   await cubeMaterial.setRoughnessFactor(0.35);
-  final cube = await viewer.createGeometry(GeometryUtils.cube(),
+  final cube = await viewer.createGeometry(_CubeGeometry.thermion(), // bake: same mesh as the sidecar
       materialInstances: [cubeMaterial.materialInstance]);
   await cube.setTransform(_cubeTransform);
 
