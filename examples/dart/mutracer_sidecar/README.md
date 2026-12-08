@@ -475,7 +475,7 @@ default: without `?bake` nothing changes.
 
 | Measure | Value |
 | --- | --- |
-| Converge time per view (14 views) | 3.5–7.5 s; first view 15.9 s (shader compile); 104 s for the 14 views, ~150 s incl. self-check references and comparison image |
+| Converge time per view (14 views) | 3.5–7.5 s; first view 15.9 s (shader compile); 104 s for the 14 views, 150–200 s incl. self-check references and comparison image |
 | Cube pixels per view | 3364 (axis views), 4332 (corner views); none skipped |
 | Coverage per face tile, before filling (`+Z, -Z, +Y, -Y, +X, -X`) | 44.5, 44.7, 44.2, 44.5, 44.5, 44.8 % |
 | Fill | 4 neighbour passes, 0 texels left empty |
