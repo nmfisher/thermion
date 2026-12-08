@@ -69,6 +69,7 @@ import {
   OpenPBRMaterial,
   DirectionalLight,
 } from '@meimu/mutracer';
+import { runBake } from './mutracer_bake.js';
 
 const progressEl = document.getElementById('progress');
 const statusEl = document.getElementById('status');
@@ -87,10 +88,18 @@ const fail = (message) => {
 //   ?blend=F     0..1 weight of the path-traced image over Thermion's (0.85)
 //   ?exposure=E  linear exposure for the path-traced image (1)
 //   ?mode=viewport  start in viewport mode (handled by Dart; see main.dart)
+//   ?bake=1          cube bake experiment (js/mutracer_bake.js, README "Bake
+//                    experiment"): after the scene is committed the sidecar
+//                    path-traces the cube from 14 directions into a texture
+//                    atlas and exposes window.thermionBakeResult(). Off by
+//                    default: without it nothing below changes.
+//   ?bakesamples=N   samples per bake view (default 16)
 const query = new URLSearchParams(window.location.search);
 const maxSamples = Math.max(1, Number(query.get('samples')) || 256);
 const blend = Math.min(1, Math.max(0, Number(query.get('blend') ?? 0.85)));
 const exposure = Number(query.get('exposure')) || 1;
+const bakeEnabled = query.get('bake') === '1';
+const bakeSamples = Math.max(1, Number(query.get('bakesamples')) || 16);
 
 // Interactive policy (MuTracer RenderLoop defaults): the preview accumulates a
 // few samples while it is on screen, a camera edit is followed by a short idle
@@ -108,6 +117,11 @@ const PREVIEW_REFINE_CAP = 6;
 // (web/main.dart, _CubeGeometry: 24 vertices, per-face normals, atlas UVs),
 // so both renderers trace/rasterize the identical mesh. The ground plane is
 // vertex data identical to Thermion's GeometryUtils.plane(12, 12).
+//
+// Object ids for the 'id' surface output (bake experiment): unique integers
+// assigned before the one commit, so a pixel's id tells cube from ground.
+const AOV_ID_CUBE = 1;
+const AOV_ID_GROUND = 2;
 
 function cubeGeometry(m) {
   for (const key of ['positions', 'normals', 'uvs', 'indices']) {
@@ -162,6 +176,7 @@ function mirrorScene(description) {
     const mesh = new Mesh(geometry, material);
     mesh.name = m.name;
     mesh.transform = m.transform; // column-major, same layout as Matrix4.storage
+    mesh.aovId = m.name === 'cube' ? AOV_ID_CUBE : AOV_ID_GROUND;
     return mesh;
   });
 
@@ -185,6 +200,7 @@ function mirrorScene(description) {
   return {
     scene: { meshes, lights: [sun], background: description.background },
     camera,
+    aovIds: { cube: AOV_ID_CUBE, ground: AOV_ID_GROUND },
   };
 }
 
@@ -583,6 +599,18 @@ let captureFrame = () => Promise.reject(new Error(
   'MuTracer sidecar capture is unavailable: the sidecar is not running (WebGPU required).'));
 window.thermionSidecarCapture = () => captureFrame();
 
+// Bake experiment (?bake=1): window.thermionBakeResult() resolves with the
+// result object (README "Bake experiment") once the sidecar started the bake,
+// so a caller may ask before the engine is up; without ?bake it rejects once
+// the sidecar is up, like an unavailable capture.
+let bakePromise = null;
+let bakeStarted;
+const bakeStartedPromise = new Promise((resolve) => { bakeStarted = resolve; });
+window.thermionBakeResult = () => bakeStartedPromise.then(() => bakePromise
+  ?? Promise.reject(new Error('No bake requested: add ?bake=1 to the URL.')));
+// Set once the bake finished: { width, height, rgba: Uint8Array, linear: Float32Array }.
+window.thermionBakeAtlas = null;
+
 async function start() {
   const bridge = JSON.parse(window.thermionSidecarScene);
   const module = window.thermion_dart;
@@ -600,7 +628,7 @@ async function start() {
     console.error(`[mutracer_sidecar] WebGPU: ${event.error?.message ?? event.error}`);
   });
 
-  const { scene, camera } = mirrorScene(bridge.scene);
+  const { scene, camera, aovIds } = mirrorScene(bridge.scene);
 
   // Caller-owned device: MuTracer renders on Thermion's GPUDevice.
   const engine = new Engine({
@@ -707,8 +735,23 @@ async function start() {
   };
   window.thermionSidecarDebug = debug;
 
+  // Bake experiment: while an offline converge runs, engine inputs must not
+  // change (converge rejects on that), so the frame loop only passes
+  // Thermion's raster frame through (see `baking` below).
+  let baking = false;
+
   const frame = () => {
     const now = performance.now();
+    // 0. Bake in progress: no camera sync, no update(), no refine; only the
+    //    viewport pass-through keeps running.
+    if (baking) {
+      compositor.captureThermion();
+      if (compositor.captured) presentViewport(compositor.captured);
+      if (compositor.captured) frameReader.readPresented();
+      stats.viewportFrames++;
+      requestAnimationFrame(frame);
+      return;
+    }
     // 1. Per-frame camera sync. A new revision means the orbit camera moved:
     // apply it to the MuTracer camera and restart accumulation.
     const channel = window.thermionSidecarCamera;
@@ -801,12 +844,72 @@ async function start() {
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);
+
+  if (bakeEnabled) {
+    // Step 2 of the bake experiment, after the scene is committed (above).
+    const cube = bridge.scene.meshes.find((m) => m.name === 'cube');
+    const log = (line) => console.log(`[mutracer_bake] ${line}`);
+    baking = true;
+    bakePromise = runBake({
+      engine,
+      cube: { ...cube, aovId: aovIds.cube },
+      samples: bakeSamples,
+      setStatus,
+      log,
+    }).then((result) => {
+      window.thermionBakeAtlas = result.atlas;
+      const summary = {
+        width: result.width, height: result.height, samples: result.samples,
+        views: result.views.length, msTotal: result.msTotal, msPerView: result.msPerView,
+        coveragePerFace: result.coveragePerFace, fillPasses: result.fillPasses,
+        texelsStillEmpty: result.texelsStillEmpty, badTrianglePixels: result.badTrianglePixels,
+        heldOut: result.heldOut, baked: result.baked, bakedViewIndex: result.bakedViewIndex,
+        bakedPerView: result.bakedPerView,
+        refSamples: result.refSamples, axisVsCorner: result.axisVsCorner,
+        heldOutConverged: result.heldOutConverged, bakedConverged: result.bakedConverged,
+        heldOutLinear: result.heldOutLinear,
+        pngBytes: result.png.length,
+      };
+      log(`RESULT ${JSON.stringify(summary)}`);
+      console.log('[bake] ' + JSON.stringify(summary)); // marker for the headless harness
+      // Download the atlas PNG (mutracer_bake_atlas.png).
+      const url = URL.createObjectURL(new Blob([result.png], { type: 'image/png' }));
+      const a = document.createElement('a');
+      a.href = url; a.download = 'mutracer_bake_atlas.png';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+      setStatus(`Bake done: ${result.views.length} views, ${result.samples} spp, ${result.msTotal} ms total. ` +
+        `Self-check A (held-out view): mean |diff| ${result.heldOut.meanAbsDiff}, ${result.heldOut.pctOver16}% over 16.`);
+      return summary;
+    }, (error) => {
+      // Reported on the page and to thermionBakeResult() callers; the
+      // interactive render simply resumes.
+      const message = `Bake failed: ${String(error?.message ?? error)}`;
+      setStatus(message);
+      console.error(`[mutracer_bake] ${message}`);
+      throw new Error(message);
+    }).finally(() => {
+      baking = false;
+    });
+    bakePromise.catch(() => {}); // already reported above
+    bakeStarted();
+  } else {
+    bakeStarted();
+  }
 }
 
+const startFailed = (error) => {
+  bakePromise = Promise.reject(error);
+  bakePromise.catch(() => {});
+  bakeStarted();
+  fail(String(error?.message ?? error));
+};
 if (window.thermionSidecarScene) {
-  start().catch((error) => fail(String(error?.message ?? error)));
+  start().catch(startFailed);
 } else {
   window.addEventListener('thermion-sidecar-ready',
-    () => start().catch((error) => fail(String(error?.message ?? error))),
+    () => start().catch(startFailed),
     { once: true });
 }
