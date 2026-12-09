@@ -69,7 +69,7 @@ import {
   OpenPBRMaterial,
   DirectionalLight,
 } from '@meimu/mutracer';
-import { runBake } from './mutracer_bake.js';
+import { runBake, faceMap } from './mutracer_bake.js';
 
 const progressEl = document.getElementById('progress');
 const statusEl = document.getElementById('status');
@@ -625,6 +625,13 @@ window.thermionBakeAtlas = null;
 // -X): [{ width, height, rgba, mips: [{ width, height, rgba }] }], each mip
 // chain built from that face's own pixels only. This is what Thermion uploads.
 window.thermionBakeFaces = null;
+// Harness probe for the rendered seam check (README, 2b): with ?bake=1 it
+// resolves with { width, height, face: Int8Array } for the CURRENT camera at
+// the canvas size (face index per pixel from MuTracer's id output, -1 = not
+// the cube); the frame loop is frozen like during the bake. Without ?bake it
+// rejects once the sidecar is up.
+window.thermionBakeFaceMap = () => bakeStartedPromise.then(() => Promise.reject(new Error(
+  'No bake requested: add ?bake=1 to the URL.')));
 
 async function start() {
   const bridge = JSON.parse(window.thermionSidecarScene);
@@ -895,6 +902,7 @@ async function start() {
         refSamples: result.refSamples, axisVsCorner: result.axisVsCorner,
         heldOutConverged: result.heldOutConverged, bakedConverged: result.bakedConverged,
         heldOutLinear: result.heldOutLinear,
+        seamCheck: result.seamCheck,
         pngBytes: result.png.length,
       };
       const { png, ...numbers } = summary;
@@ -917,6 +925,17 @@ async function start() {
       baking = false;
     });
     bakePromise.catch(() => {}); // already reported above
+    // 2b probe: id output of the current camera (see the comment at the top).
+    const cubeDesc = { ...bridge.scene.meshes.find((m) => m.name === 'cube'), aovId: aovIds.cube };
+    window.thermionBakeFaceMap = async (samples = 1, withReference = false) => {
+      baking = true; // no camera sync / refine / update while this converges
+      try {
+        return await faceMap({ engine, cube: cubeDesc, camera, width: bridge.width, height: bridge.height, samples,
+          denoiser: withReference ? bakeDenoiser : null });
+      } finally {
+        baking = false;
+      }
+    };
     bakeStarted();
   } else {
     bakeStarted();

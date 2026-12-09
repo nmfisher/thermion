@@ -6,8 +6,11 @@
 // xyz + coverage) buffers and runs MuTracer's built-in denoiser. Every cube
 // pixel is mapped to the atlas (3x2 tiles of `size` px, one per cube face) by
 // interpolating the cube's atlas UVs with the pixel's barycentric weights on
-// its triangle, and splatted bilinearly into the 4 nearest texels. Two colours
-// are accumulated per texel: the raw linear HDR (statistics) and the
+// its triangle, and splatted bilinearly into the 4 nearest texels. Pixels on a
+// silhouette or a face boundary of a view (a mix of two surfaces) are left
+// out (erodeMask: the 3x3 neighbourhood must be one triangle); the ring they
+// leave is filled from the covered interior, so no rim of the surroundings is
+// baked into a face's edge texels. Two colours are accumulated per texel: the raw linear HDR (statistics) and the
 // DENOISED display-linear colour MuTracer's display tone-maps to; the atlas
 // shown in Thermion is the latter with the display's sRGB encoding, so
 // viewport and raytrace mode show the same colours. Empty texels are filled
@@ -148,6 +151,33 @@ export function pixelToUv(pixel, id, position, cubeAovId, triangles, out) {
     w0 * tri.uv[0][1] + w1 * tri.uv[1][1] + w2 * tri.uv[2][1],
   ];
   return out;
+}
+
+/**
+ * Erodes the id buffer's per-triangle mask by one pixel: a pixel is kept
+ * only when it and its 8 in-bounds neighbours carry the same object and
+ * triangle id (both 0xFFFFFFFF at the background). Pixels on a silhouette or
+ * a face boundary of a bake view are a MIX of the two surfaces (jittered
+ * samples partially cover the neighbour; the denoiser bleeds across), and
+ * splatting them bakes a rim of the surroundings into the face's edge texels
+ * — the "patches along the edges". The ring left empty is filled from the
+ * covered interior (fillEmpty).
+ */
+export function erodeMask(id, width, height) {
+  const keep = new Uint8Array(width * height);
+  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+    const p = y * width + x, o = 4 * p;
+    const object = id[o], triangle = id[o + 3];
+    let ok = 1;
+    for (let dy = -1; dy <= 1 && ok; dy++) for (let dx = -1; dx <= 1; dx++) {
+      const nx = x + dx, ny = y + dy;
+      if (nx < 0 || ny < 0 || nx >= width || ny >= height) continue;
+      const q = 4 * (ny * width + nx);
+      if (id[q] !== object || id[q + 3] !== triangle) { ok = 0; break; }
+    }
+    keep[p] = ok;
+  }
+  return keep;
 }
 
 /** sRGB OETF: the encoding MuTracer's display applies to its tone-mapped image. */
@@ -292,6 +322,147 @@ export function splitFaces(atlasRgba, width, height, tile) {
     faces.push({ face: f, width: tile, height: tile, rgba, mips: buildMips(tile, tile, rgba) });
   }
   return faces;
+}
+
+// --- Seam check (2a): do the uploaded textures mix faces at a cube edge? ----
+
+/**
+ * Bilinear sample (RGB, 0-255) of one mip level at UV (u right, v down; texel
+ * centres at (i + 0.5) / size). `bounds` = [x0, y0, x1, y1] in texels, the
+ * rectangle the sampler clamps to: a face texture clamps to itself, the old
+ * shared atlas clamps to the whole image only (so it mixes the neighbour
+ * tile at a tile border), exactly as Thermion's sampler did.
+ */
+function sampleBilinear(level, u, v, bounds) {
+  const { width, height, rgba } = level;
+  const x = u * width - 0.5, y = v * height - 0.5;
+  const x0 = Math.floor(x), y0 = Math.floor(y);
+  const fx = x - x0, fy = y - y0;
+  const cx = (i) => Math.min(bounds[2], Math.max(bounds[0], i));
+  const cy = (j) => Math.min(bounds[3], Math.max(bounds[1], j));
+  const out = [0, 0, 0];
+  const taps = [[x0, y0, (1 - fx) * (1 - fy)], [x0 + 1, y0, fx * (1 - fy)], [x0, y0 + 1, (1 - fx) * fy], [x0 + 1, y0 + 1, fx * fy]];
+  for (const [i, j, w] of taps) {
+    const o = (cy(j) * width + cx(i)) * 4;
+    for (let c = 0; c < 3; c++) out[c] += w * rgba[o + c];
+  }
+  return out;
+}
+
+/**
+ * Trilinear sample of a mip chain at UV and LOD (level 0 first). With an
+ * integer `lod` this is the bilinear sample of that level.
+ */
+function sampleTrilinear(mips, u, v, lod, boundsOf) {
+  const top = mips.length - 1;
+  const l0 = Math.min(top, Math.max(0, Math.floor(lod)));
+  const l1 = Math.min(top, l0 + 1);
+  const f = lod - l0;
+  const a = sampleBilinear(mips[l0], u, v, boundsOf(mips[l0]));
+  if (f === 0 || l1 === l0) return a;
+  const b = sampleBilinear(mips[l1], u, v, boundsOf(mips[l1]));
+  return a.map((x, c) => x * (1 - f) + b[c] * f);
+}
+
+const meanAbs = (a, b) => (Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2])) / 3;
+
+/**
+ * Harness probe for the rendered seam check (2b): an offscreen render of the
+ * CURRENT camera at `width` x `height` (canvas size) with the `id` output:
+ * face index per pixel (object channel == the cube's aovId, triangle channel
+ * -> face = t / 2). With `denoiser` ('jnlm' | 'oidn') the same render also
+ * returns its denoised, display-encoded image (`rgba`, RGBA8), a clean
+ * reference for the frame under test. Returns { width, height, samples, face:
+ * Int8Array (-1 = not the cube), rgba? }. The caller must keep the engine
+ * inputs still while this converges.
+ */
+export async function faceMap({ engine, cube, camera, width, height, samples = 1, denoiser = null }) {
+  const triangles = cubeTriangles(cube);
+  const settings = { width, height, aovs: ['id'], aovSamples: samples };
+  if (denoiser) settings.denoiser = { type: denoiser };
+  const render = new Render(engine, settings);
+  try {
+    await render.converge({ samples, camera });
+    const id = await render.readPixels('id');
+    const face = new Int8Array(width * height).fill(-1);
+    for (let p = 0; p < width * height; p++) {
+      if (id.data[4 * p] !== cube.aovId) continue;
+      const t = id.data[4 * p + 3];
+      if (t < triangles.length) face[p] = t >> 1;
+    }
+    let rgba = null;
+    if (denoiser) {
+      const display = await render.readPixels('denoised'); // display-linear, denoised
+      rgba = new Uint8Array(width * height * 4);
+      for (let p = 0; p < width * height; p++) {
+        for (let c = 0; c < 3; c++) rgba[4 * p + c] = toByte(srgbEncode(display.data[4 * p + c]));
+        rgba[4 * p + 3] = 255;
+      }
+    }
+    return { width, height, samples, face, rgba };
+  } finally {
+    render.dispose();
+  }
+}
+
+/**
+ * SEAM CHECK (2a), on the data that gets uploaded. For every face, along its
+ * four UV edges (u = 0, u = 1, v = 0, v = 1; `samples` points each) and at
+ * mip levels `levels`, the colour a CLAMP_TO_EDGE trilinear sampler returns
+ * at the edge is compared with the colour sampled `insetTexels` texels of
+ * that level further inside the same face on the same line (capped at the
+ * face centre). The same numbers are computed for the old shared atlas with
+ * a sampler that does NOT clamp per tile (it mixes the neighbour tile; its
+ * mip chain is the box filter over the whole atlas), i.e. the before/after
+ * of "patches along the cube edges". Mean absolute RGB difference, 0-255.
+ */
+export function seamCheck(faces, atlas, { samples = 64, levels = [0, 2, 5], insetTexels = 4 } = {}) {
+  const whole = (level) => [0, 0, level.width - 1, level.height - 1];
+  const edges = [
+    { name: 'u=0', at: (t, o) => [0, t, o, t] },
+    { name: 'u=1', at: (t, o) => [1, t, 1 - o, t] },
+    { name: 'v=0', at: (t, o) => [t, 0, t, o] },
+    { name: 'v=1', at: (t, o) => [t, 1, t, 1 - o] },
+  ];
+  // `tileSizeOf(level)` = [width, height] of one face's tile at that level
+  // (the whole image for a face texture, 1/3 x 1/2 of it for the atlas).
+  const run = (mips, tileSizeOf, toImage, boundsOf, face) => {
+    const out = [];
+    for (const level of levels) {
+      if (level >= mips.length) continue;
+      const [w, h] = tileSizeOf(mips[level]);
+      // 4 texels of this level, capped at the face centre (coarse levels of a
+      // small face are only a few texels wide).
+      const o = Math.min(insetTexels / w, 0.5), ov = Math.min(insetTexels / h, 0.5);
+      let total = 0, max = 0, n = 0;
+      for (const edge of edges) {
+        for (let k = 0; k < samples; k++) {
+          const t = samples > 1 ? k / (samples - 1) : 0.5;
+          const [u, v, ui, vi] = edge.at(t, edge.name.startsWith('u') ? o : ov);
+          const a = sampleTrilinear(mips, ...toImage(u, v), level, boundsOf);
+          const b = sampleTrilinear(mips, ...toImage(ui, vi), level, boundsOf);
+          const d = meanAbs(a, b);
+          total += d; max = Math.max(max, d); n++;
+        }
+      }
+      out.push({ face, level, meanAbsDiff: +(total / n).toFixed(2), maxAbsDiff: +max.toFixed(1) });
+    }
+    return out;
+  };
+  const perFace = [], atlasPerFace = [];
+  for (let f = 0; f < 6; f++) {
+    perFace.push(...run(faces[f].mips, (l) => [l.width, l.height], (u, v) => [u, v], whole, f));
+    const col = f % 3, row = Math.floor(f / 3);
+    atlasPerFace.push(...run(atlas.mips, (l) => [l.width / 3, l.height / 2],
+      (u, v) => [(col + u) / 3, (row + v) / 2], whole, f));
+  }
+  // Per level, the mean over all faces and edges (levels the chain does not
+  // have are left out).
+  const perLevel = (entries) => levels.filter((level) => entries.some((e) => e.level === level)).map((level) => {
+    const of = entries.filter((e) => e.level === level);
+    return { level, meanAbsDiff: +(of.reduce((s, e) => s + e.meanAbsDiff, 0) / of.length).toFixed(2), maxAbsDiff: Math.max(...of.map((e) => e.maxAbsDiff)) };
+  });
+  return { samples, levels, insetTexels, perFace, atlasPerFace, perLevel: perLevel(perFace), atlasPerLevel: perLevel(atlasPerFace) };
 }
 
 /**
@@ -450,11 +621,15 @@ export async function runBake({
     const position = await bake.readPixels('position');
     const { width: vw, height: vh } = hdr;
     const texels = new Int32Array(vw * vh).fill(-1);
-    let cubePixels = 0, badTriangle = 0;
+    // Baked views splat only pixels whose 3x3 neighbourhood is one triangle
+    // (see erodeMask); the self-check views keep every cube pixel.
+    const keep = baked ? erodeMask(id.data, vw, vh) : null;
+    let cubePixels = 0, badTriangle = 0, eroded = 0;
     for (let p = 0; p < vw * vh; p++) {
       const hit = pixelToUv(p, id.data, position.data, cube.aovId, triangles, scratch);
       if (!hit) continue;
       if (hit.bad) { badTriangle++; continue; }
+      if (keep && !keep[p]) { eroded++; continue; }
       texels[p] = Math.floor(hit.uv[1] * height) * width + Math.floor(hit.uv[0] * width);
       cubePixels++;
       if (baked) {
@@ -476,7 +651,7 @@ export async function runBake({
     badTrianglePixels += badTriangle;
     const record = {
       index, direction: direction.map((d) => +d.toFixed(3)), distance: +distanceFor(index).toFixed(3),
-      ms: +ms.toFixed(0), cubePixels, badTriangle,
+      ms: +ms.toFixed(0), cubePixels, badTriangle, erodedEdgePixels: eroded,
       objectIds: [...objectIds].map((v) => (v === BACKGROUND_ID ? 'background' : v)),
     };
     return { record, hdr, display: viewDisplay, texels, camera };
@@ -518,6 +693,9 @@ export async function runBake({
     }
     const mips = buildMips(width, height, atlasRgba);
     const faces = splitFaces(atlasRgba, width, height, tile);
+    // Seam check (2a) on the uploaded data: faces (clamped per face) vs the
+    // shared atlas (no per-tile clamp), see seamCheck().
+    const seams = seamCheck(faces, { mips });
     const png = await encodePng(width, height, atlasRgba);
 
     setStatus('Bake: self-check A (held-out view)\u2026');
@@ -533,7 +711,13 @@ export async function runBake({
     let heldOutCamera = null;
     if (compareSize) {
       setStatus(`Bake: held-out comparison image (${compareSize.width}x${compareSize.height})\u2026`);
-      const cmp = new Render(engine, { width: compareSize.width, height: compareSize.height, aovs: ['id'], aovSamples: refSamples });
+      // Denoiser like the bake views: without it readPixels('denoised') falls
+      // back to the raw HDR samples and the comparison image is not what the
+      // display shows (that was the case in runs 1-2).
+      const cmp = new Render(engine, {
+        width: compareSize.width, height: compareSize.height, aovs: ['id'], aovSamples: refSamples,
+        ...(denoiser && denoiser !== 'none' ? { denoiser: { type: denoiser } } : {}),
+      });
       try {
         const worldDirection = transformDirection(cube.transform, HELD_OUT_DIRECTION);
         const camera = makeViewCamera(centre, worldDirection, CORNER_DISTANCE);
@@ -584,6 +768,7 @@ export async function runBake({
       // Six one-face textures (what Thermion uploads) and, for humans only,
       // the 3x2 composite with its shared (seam-prone) mip chain.
       faces,
+      seamCheck: seams,
       atlas: { rgba: atlasRgba, linear: atlasLinear, mips },
       heldOutImage,
       heldOutCamera,
