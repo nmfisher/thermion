@@ -4,6 +4,14 @@ name: Deploy site
 # gallery under /gallery/ in the docs output, and deploys both to a single
 # Cloudflare Pages project (thermion-docs → thermion.dev).
 #
+# A second, experimental copy of the gallery built against the WebGPU engine
+# (`backend: webgpu`, published best-effort by
+# regenerate-bindings-and-materials.yml as thermion_dart-<web.version>-web-webgpu.zip)
+# is staged at /gallery/webgpu/ when that engine exists for this commit. It is
+# entirely optional: when it is missing or its build fails, the WebGL2 gallery
+# and the docs still deploy, and neither the docs nor the gallery badge link
+# to it (both are built after the WebGPU step, which records the outcome).
+#
 # The whole site is already cross-origin-isolated via docs/public/_headers
 # (COOP same-origin + COEP require-corp on /*), so the gallery's
 # SharedArrayBuffer (multithreaded WASM) works without any path-scoped headers.
@@ -53,7 +61,7 @@ jobs:
           echo "THERMION_VERSION=$VERSION" >> "$GITHUB_ENV"
           echo "Building site for Thermion v$VERSION"
 
-      # --- documentation (Astro) ---
+      # --- docs toolchain (pnpm/node) ---
       - uses: pnpm/action-setup@v4
         with:
           package_json_file: docs/package.json
@@ -62,11 +70,6 @@ jobs:
           node-version: 24
           cache: pnpm
           cache-dependency-path: docs/pnpm-lock.yaml
-      - name: Build docs
-        working-directory: docs
-        run: |
-          pnpm install --frozen-lockfile
-          pnpm build
 
       # --- examples gallery (WASM) ---
       - uses: dart-lang/setup-dart@v1
@@ -75,6 +78,50 @@ jobs:
           (cd thermion_dart && dart pub get)
           (cd examples/dart/examples_lib && dart pub get)
           (cd examples/dart/web_gallery && dart pub get)
+      - name: Copy shared assets
+        run: cp -r examples/assets examples/dart/web_gallery/web/assets
+
+      # The experimental WebGPU copy: the same gallery sources with
+      # `--backend webgpu`, i.e. the engine from
+      # thermion_dart-<web.version>-web-webgpu.zip (fetched by
+      # download_web.dart exactly as the build hook does for `backend:
+      # webgpu`) with WGSL materials, compiled with Backend.WEBGPU and staged
+      # at /gallery/webgpu/. Built BEFORE the WebGL2 gallery and the docs so
+      # they can link to it only when it really was built. Fail soft: the
+      # step is continue-on-error and bounded, and a missing engine is a
+      # notice, so the WebGL2 gallery and the docs deploy regardless.
+      - name: Build experimental WebGPU gallery
+        id: webgpu
+        continue-on-error: true
+        timeout-minutes: 20
+        working-directory: examples/dart/web_gallery
+        run: |
+          set -euo pipefail
+          # The engine is published best-effort for exactly the commit in
+          # web.version; download_web would fail on a 404, so check first and
+          # treat "not published" as "not built" rather than as a failure.
+          engine_version="$(tr -d '[:space:]' < ../../../thermion_dart/native/web/web.version)"
+          # R2 base: webR2BaseUrl in thermion_dart/lib/src/hooks/web_artifacts.dart.
+          artifact="https://pub-c8b6266320924116aaddce03b5313c0a.r2.dev/thermion_dart-${engine_version}-web-webgpu.zip"
+          if ! curl -fsSIL --retry 2 "$artifact" > /dev/null; then
+            echo "::notice::No WebGPU engine at $artifact; deploying the WebGL2 gallery only."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          destination="$RUNNER_TEMP/webgpu-gallery"
+          mkdir -p "$destination"
+          # Static files only at this point (index.html, sources, assets,
+          # physics): the WebGL2 build has not run yet, so nothing of it can
+          # leak into the WebGPU copy.
+          cp -r web/. "$destination/"
+          dart run thermion_dart:download_web -o "$destination" --backend webgpu \
+            --materials gizmo,wireframe,edge_outline,silhouette
+          dart run tool/build.dart --backend webgpu --output-dir "$destination"
+          test -s "$destination/main.wasm"
+          test -s "$destination/thermion_dart.wasm"
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+
       - name: Download thermion web artifacts (thermion_dart.js/wasm)
         # Run from the gallery so thermion_dart's build hook picks up the
         # `skip_native_build` userDefine (declared under hooks.user_defines in
@@ -85,15 +132,34 @@ jobs:
         # buildCodeAssets branch runs before the skip and still downloads for web.)
         working-directory: examples/dart/web_gallery
         run: dart run thermion_dart:download_web -o web --materials gizmo,wireframe,edge_outline,silhouette
-      - name: Copy shared assets
-        run: cp -r examples/assets examples/dart/web_gallery/web/assets
       - name: Compile gallery to WebAssembly and JavaScript
         working-directory: examples/dart/web_gallery
+        env:
+          # tool/build.dart links the badge to /gallery/webgpu/ only when this
+          # deploy built it.
+          THERMION_WEBGPU_GALLERY: ${{ steps.webgpu.outcome == 'success' && steps.webgpu.outputs.ready == 'true' }}
         run: dart tool/build.dart
-      - name: Stage gallery under docs output
+
+      # --- documentation (Astro) ---
+      # After the galleries: the docs link to the WebGPU copy only when it was
+      # built (THERMION_WEBGPU_GALLERY, read at build time by index.mdx/web.mdx).
+      - name: Build docs
+        working-directory: docs
+        env:
+          THERMION_WEBGPU_GALLERY: ${{ steps.webgpu.outcome == 'success' && steps.webgpu.outputs.ready == 'true' }}
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm build
+      - name: Stage galleries under docs output
+        env:
+          HAVE_WEBGPU: ${{ steps.webgpu.outcome == 'success' && steps.webgpu.outputs.ready == 'true' }}
         run: |
           mkdir -p docs/dist/gallery
           cp -r examples/dart/web_gallery/web/. docs/dist/gallery/
+          if [ "$HAVE_WEBGPU" = "true" ]; then
+            mkdir -p docs/dist/gallery/webgpu
+            cp -r "$RUNNER_TEMP/webgpu-gallery/." docs/dist/gallery/webgpu/
+          fi
 
       # --- deploy a single Cloudflare Pages project ---
       - name: Deploy to Cloudflare Pages
