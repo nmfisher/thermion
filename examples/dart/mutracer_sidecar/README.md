@@ -513,6 +513,14 @@ Run 2, `?bakesize=128&bakesamples=16` (14 views + self-check):
 | Self-check A, baked `+X` view (baseline) | 1.70 / 255 (14884 px), 1.2 % > 16; vs reference 1.78 / 1.6 %; linear ratio 1.002 | 16.4 / 255 (3364 px), 32.8 % > 16; 18.6 / 33.7 %; ratio 1.53* |
 | Axis vs corner radiance on shared texels, per tile | `+Z` 1.011, `-Z` 1.057, `+Y` 1.005, `-Y` 2.85 (both near black), `+X` 1.029, `-X` 1.042 | 1.02, 1.17, 0.95, 5.07, **1.39**, 1.14 |
 | Mip levels | 9 (384x256) | 1 |
+| Atlas PNG | 85 KB | 182 KB |
+
+At the default view size (`?bakesize=256&bakesamples=16`, 768x512 atlas, 10
+mip levels): coverage 97.3–99.2 %, 4 fill passes, self-check A held-out
+**1.17** / 255 (1.0 % > 16), baked `+X` view 1.34 / 1.0 %, linear ratios
+1.000 / 1.003, axis vs corner 1.006–1.04 on the lit faces; 18–54 s per view
+(first view 54 s), 716 s for the whole bake on SwiftShader. The 64 spp default
+was not run to completion here (expect roughly 4x the per-view time).
 
 \* Run 1's linear ratio compared the raw splat sum with the pixel mean; it
 was inflated wherever a texel received more than one pixel. The corrected
@@ -539,8 +547,8 @@ the plain run's red cube, eroded by one pixel; screenshots
 **Not verified**
 
 - Real GPU: this container has SwiftShader only; the timings above are
-  software-renderer timings, and the default settings (256 px, 64 spp) were
-  not run to completion here (the 128/16 run above is the reference).
+  software-renderer timings. 256 px views were run at 16 spp, not at the
+  64 spp default (the 128/16 run above is the reference for the tables).
 - The texture row convention was verified numerically only (run 1: flipped
   rows gave a 5x larger difference and a displaced lit face).
 - OIDN (`?bakedenoiser=oidn`) is not exercised: its weights are not copied
