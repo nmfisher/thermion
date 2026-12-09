@@ -93,13 +93,20 @@ const fail = (message) => {
 //                    path-traces the cube from 14 directions into a texture
 //                    atlas and exposes window.thermionBakeResult(). Off by
 //                    default: without it nothing below changes.
-//   ?bakesamples=N   samples per bake view (default 16)
+//   ?bakesize=N     bake view size in px; the atlas is 3x2 tiles of N px
+//                    (default 256)
+//   ?bakesamples=N   samples per bake view (default 64)
+//   ?bakedenoiser=X  MuTracer denoiser on the bake views: jnlm (default),
+//                    oidn or none
 const query = new URLSearchParams(window.location.search);
 const maxSamples = Math.max(1, Number(query.get('samples')) || 256);
 const blend = Math.min(1, Math.max(0, Number(query.get('blend') ?? 0.85)));
 const exposure = Number(query.get('exposure')) || 1;
 const bakeEnabled = query.get('bake') === '1';
-const bakeSamples = Math.max(1, Number(query.get('bakesamples')) || 16);
+const bakeSamples = Math.max(1, Number(query.get('bakesamples')) || 64);
+const bakeSize = Math.max(16, Math.round(Number(query.get('bakesize')) || 256));
+const bakeDenoiser = ['jnlm', 'oidn'].includes(query.get('bakedenoiser')) ? query.get('bakedenoiser')
+  : query.get('bakedenoiser') === 'none' ? 'none' : 'jnlm';
 // ?bakecompare=1 (headless harness only): also render the held-out comparison
 // image and publish window.thermionBakeHeldOut (see README).
 const bakeCompare = query.get('bakecompare') === '1';
@@ -611,7 +618,8 @@ let bakeStarted;
 const bakeStartedPromise = new Promise((resolve) => { bakeStarted = resolve; });
 window.thermionBakeResult = () => bakeStartedPromise.then(() => bakePromise
   ?? Promise.reject(new Error('No bake requested: add ?bake=1 to the URL.')));
-// Set once the bake finished: { width, height, rgba: Uint8Array, linear: Float32Array }.
+// Set once the bake finished: { width, height, rgba: Uint8Array (sRGB-encoded
+// atlas), linear: Float32Array (raw HDR mean), mips: [{ width, height, rgba }] }.
 window.thermionBakeAtlas = null;
 
 async function start() {
@@ -856,7 +864,9 @@ async function start() {
     bakePromise = runBake({
       engine,
       cube: { ...cube, aovId: aovIds.cube },
+      size: bakeSize,
       samples: bakeSamples,
+      denoiser: bakeDenoiser,
       setStatus,
       log,
       compareSize: bakeCompare
@@ -869,7 +879,8 @@ async function start() {
       // reads the image).
       window.thermionBakeHeldOut = { camera: result.heldOutCamera, image: result.heldOutImage };
       const summary = {
-        width: result.width, height: result.height, samples: result.samples,
+        width: result.width, height: result.height, size: result.size, samples: result.samples,
+        denoiser: result.denoiser, mipLevels: result.atlas.mips.length,
         views: result.views.length, msTotal: result.msTotal, msPerView: result.msPerView,
         coveragePerFace: result.coveragePerFace, fillPasses: result.fillPasses,
         texelsStillEmpty: result.texelsStillEmpty, badTrianglePixels: result.badTrianglePixels,
@@ -886,8 +897,9 @@ async function start() {
       console.log('[bake] ' + JSON.stringify(numbers)); // marker for the headless harness
       // The PNG stays in the result of window.thermionBakeResult(); nothing is
       // downloaded automatically.
-      setStatus(`Bake done: ${result.views.length} views, ${result.samples} spp, ${result.msTotal} ms. ` +
-        `Self-check A (held-out view): mean |diff| ${result.heldOut.meanAbsDiff}, ${result.heldOut.pctOver16}% over 16.`);
+      setStatus(`Bake done: ${result.views.length} views at ${result.size} px, ${result.samples} spp, ` +
+        `${result.msTotal} ms. Self-check A (held-out view): mean |diff| ${result.heldOut.meanAbsDiff}, ` +
+        `${result.heldOut.pctOver16}% over 16.`);
       return summary;
     }, (error) => {
       // Reported on the page and to thermionBakeResult() callers; the

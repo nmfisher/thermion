@@ -1,30 +1,30 @@
-// Cube bake experiment (step 2 of the bake spike; see README "Bake experiment").
+// Cube bake experiment (see README "Bake experiment - status").
 //
 // Path-traces the cube from 14 directions around it (6 local axes + 8 local
 // corners) with an offscreen, fixed-size MuTracer Render that also outputs
 // the 'id' (object / instance / material / triangle) and 'position' (world
-// xyz + coverage) buffers. Every cube pixel is mapped to a texel of a
-// 384x256 atlas (3x2 tiles of 128 px, one per cube face) by interpolating the
-// cube's atlas UVs with the pixel's barycentric weights on its triangle; the
-// linear HDR color is summed per texel and averaged over all views. Empty
-// texels are filled from covered neighbours, the atlas is tone-mapped
-// (x / (1 + x)) to RGBA8 and encoded as a PNG.
+// xyz + coverage) buffers and runs MuTracer's built-in denoiser. Every cube
+// pixel is mapped to the atlas (3x2 tiles of `size` px, one per cube face) by
+// interpolating the cube's atlas UVs with the pixel's barycentric weights on
+// its triangle, and splatted bilinearly into the 4 nearest texels. Two colours
+// are accumulated per texel: the raw linear HDR (statistics) and the
+// DENOISED display-linear colour MuTracer's display tone-maps to; the atlas
+// shown in Thermion is the latter with the display's sRGB encoding, so
+// viewport and raytrace mode show the same colours. Empty texels are filled
+// from covered neighbours, a box-filtered mip chain is built, and the result
+// is exposed as RGBA8 levels plus a PNG (never downloaded automatically).
 //
 // SELF-CHECK A compares, for cube pixels of a 15th held-out view (and for the
-// baked views as a baseline), the tone-mapped atlas texel with the
-// tone-mapped beauty pixel: mean absolute RGB difference (0-255) and the
-// percentage of pixels whose mean absolute difference exceeds 16.
+// baked views as a baseline), the atlas texel with the display-encoded beauty
+// pixel: mean absolute RGB difference (0-255) and the percentage of pixels
+// whose mean absolute difference exceeds 16.
 //
-// Nothing here touches the default (no ?bake) code path. All exports are
-// pure JS except runBake(), which only uses the engine it is given.
+// Nothing here touches the default (no ?bake) code path.
 import { Render, Camera } from '@meimu/mutracer';
 
-export const ATLAS_WIDTH = 384;
-export const ATLAS_HEIGHT = 256;
-export const TILE = 128;
-const VIEW_SIZE = 128;
 const REF_SAMPLES_FACTOR = 4; // self-check A reference renders: samples * this
-const VIEW_DISTANCE = 6;
+const CORNER_DISTANCE = 6; // world units, cube centre to camera (corner views)
+const AXIS_FILL = 0.95; // an axis view frames its face on this fraction of the view
 const VIEW_FOV = 40;
 const BACKGROUND_ID = 0xFFFFFFFF;
 
@@ -64,13 +64,29 @@ function transformDirection(m, v) {
   ]);
 }
 
-/** Camera at centre + worldDirection * VIEW_DISTANCE, looking at the centre. */
-export function makeViewCamera(centre, worldDirection) {
+/** Uniform scale of the cube's transform (length of its first axis). */
+function transformScale(m) {
+  return Math.hypot(m[0], m[1], m[2]);
+}
+
+/**
+ * Distance (cube centre to camera, world units) at which an axis view frames
+ * its face on AXIS_FILL of the view: the face is `scale` units in front of the
+ * centre, half its edge is `scale`, and the half-view at distance D is
+ * D * tan(fov / 2).
+ */
+export function axisDistance(scale, fov = VIEW_FOV, fill = AXIS_FILL) {
+  const faceDistance = scale / (fill * Math.tan((fov * Math.PI / 180) / 2));
+  return faceDistance + scale;
+}
+
+/** Camera at centre + worldDirection * distance, looking at the centre. */
+export function makeViewCamera(centre, worldDirection, distance) {
   const camera = new Camera({ projection: 'perspective', fov: VIEW_FOV, near: 0.1, far: 100 });
   camera.position = [
-    centre[0] + worldDirection[0] * VIEW_DISTANCE,
-    centre[1] + worldDirection[1] * VIEW_DISTANCE,
-    centre[2] + worldDirection[2] * VIEW_DISTANCE,
+    centre[0] + worldDirection[0] * distance,
+    centre[1] + worldDirection[1] * distance,
+    centre[2] + worldDirection[2] * distance,
   ];
   // The default up vector [0, 1, 0] is parallel to the view direction of the
   // two vertical views; use the cube's local Z axis there instead.
@@ -89,6 +105,7 @@ export function cubeTriangles(cube) {
   for (let t = 0; t < indices.length / 3; t++) {
     const i = [indices[3 * t], indices[3 * t + 1], indices[3 * t + 2]];
     triangles.push({
+      face: t >> 1, // two triangles per face, in face order
       p: i.map((k) => transformPoint(transform, positions.slice(3 * k, 3 * k + 3))),
       uv: i.map((k) => uvs.slice(2 * k, 2 * k + 2)),
     });
@@ -97,15 +114,15 @@ export function cubeTriangles(cube) {
 }
 
 /**
- * Maps one pixel of a bake view to its atlas texel, or returns null when the
+ * Maps one pixel of a bake view to its atlas UV, or returns null when the
  * pixel is not on the cube. `id` is the Uint32 RGBA id buffer, `position` the
- * Float32 RGBA world-position buffer, both top row first.
+ * Float32 RGBA world-position buffer, both top row first. `out.uv` is set.
  */
-export function pixelToTexel(pixel, width, id, position, cubeAovId, triangles, out) {
+export function pixelToUv(pixel, id, position, cubeAovId, triangles, out) {
   const o = pixel * 4;
   if (id[o] === BACKGROUND_ID || id[o] !== cubeAovId) return null;
   const t = id[o + 3]; // channel 3: source triangle index
-  if (t >= triangles.length) { out.triangle = t; out.texel = -1; return out; } // wrong channel order?
+  if (t >= triangles.length) { out.bad = true; return out; } // wrong channel order?
   const tri = triangles[t];
   // Barycentric weights of the world position on the triangle (2x2 solve).
   const [P0, P1, P2] = tri.p;
@@ -122,54 +139,81 @@ export function pixelToTexel(pixel, width, id, position, cubeAovId, triangles, o
   const w1 = (d11 * d20 - d01 * d21) / denom;
   const w2 = (d00 * d21 - d01 * d20) / denom;
   const w0 = 1 - w1 - w2;
-  const [u0, u1, u2] = [tri.uv[0][0], tri.uv[1][0], tri.uv[2][0]];
-  const [v0, v1, v2] = [tri.uv[0][1], tri.uv[1][1], tri.uv[2][1]];
-  const u = w0 * u0 + w1 * u1 + w2 * u2;
-  const v = w0 * v0 + w1 * v1 + w2 * v2;
-  const tx = Math.min(ATLAS_WIDTH - 1, Math.max(0, Math.floor(u * ATLAS_WIDTH)));
-  const ty = Math.min(ATLAS_HEIGHT - 1, Math.max(0, Math.floor(v * ATLAS_HEIGHT)));
-  out.triangle = t;
-  out.texel = ty * ATLAS_WIDTH + tx;
+  out.face = tri.face;
+  out.uv = [
+    w0 * tri.uv[0][0] + w1 * tri.uv[1][0] + w2 * tri.uv[2][0],
+    w0 * tri.uv[0][1] + w1 * tri.uv[1][1] + w2 * tri.uv[2][1],
+  ];
   return out;
 }
 
-export const toneMap = (x) => x / (1 + x); // linear HDR -> [0, 1)
+/** sRGB OETF: the encoding MuTracer's display applies to its tone-mapped image. */
+export function srgbEncode(x) {
+  const c = Math.max(0, Math.min(1, x));
+  return c <= 0.0031308 ? 12.92 * c : 1.055 * Math.pow(c, 1 / 2.4) - 0.055;
+}
 
-function toByte(x) {
-  return Math.max(0, Math.min(255, Math.round(toneMap(x) * 255)));
+const toByte = (x) => Math.max(0, Math.min(255, Math.round(255 * x)));
+
+/**
+ * A per-texel colour accumulator: sum + count per texel, `n` channels.
+ */
+function accumulator(texels, channels) {
+  // count is fractional: the bilinear splat adds its weights.
+  return { sum: new Float32Array(texels * channels), count: new Float32Array(texels), channels };
+}
+
+/** Bilinear splat into the 4 nearest texels, kept inside the pixel's tile. */
+function splat(acc, u, v, face, width, height, tile, rgb) {
+  const col = face % 3, row = Math.floor(face / 3);
+  const x0 = col * tile, y0 = row * tile; // tile bounds in texels
+  const fx = u * width, fy = v * height;
+  const ix = Math.floor(fx), iy = Math.floor(fy);
+  const tx = fx - ix, ty = fy - iy;
+  for (const [dx, dy, w] of [[0, 0, (1 - tx) * (1 - ty)], [1, 0, tx * (1 - ty)], [0, 1, (1 - tx) * ty], [1, 1, tx * ty]]) {
+    if (w <= 0) continue;
+    const x = Math.min(x0 + tile - 1, Math.max(x0, ix + dx));
+    const y = Math.min(y0 + tile - 1, Math.max(y0, iy + dy));
+    const i = y * width + x;
+    for (let c = 0; c < acc.channels; c++) acc.sum[acc.channels * i + c] += w * rgb[c];
+    acc.count[i] += w;
+  }
 }
 
 /** Fills empty texels of each tile from covered 4-neighbours until none is empty. */
-function fillEmpty(sum, count) {
-  const level = new Int32Array(sum.length / 3).fill(-1);
+function fillEmpty(accs, width, height, tile) {
+  const count = accs[0].count;
+  const level = new Int32Array(count.length).fill(-1);
   for (let i = 0; i < level.length; i++) if (count[i] > 0) level[i] = 0;
-  const value = (i) => [sum[3 * i] / count[i], sum[3 * i + 1] / count[i], sum[3 * i + 2] / count[i]];
-  const tileOf = (i) => [Math.floor((i % ATLAS_WIDTH) / TILE), Math.floor(Math.floor(i / ATLAS_WIDTH) / TILE)];
+  const tileOf = (i) => [Math.floor((i % width) / tile), Math.floor(Math.floor(i / width) / tile)];
   let pass = 0;
   for (;;) {
     const next = [];
     for (let i = 0; i < level.length; i++) {
       if (level[i] >= 0) continue;
-      const x = i % ATLAS_WIDTH, y = Math.floor(i / ATLAS_WIDTH);
+      const x = i % width, y = Math.floor(i / width);
       const [tc, tr] = tileOf(i);
-      const acc = [0, 0, 0];
       let n = 0;
       for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
         const nx = x + dx, ny = y + dy;
-        if (nx < 0 || ny < 0 || nx >= ATLAS_WIDTH || ny >= ATLAS_HEIGHT) continue;
-        const [nc, nr] = tileOf(ny * ATLAS_WIDTH + nx);
-        if (nc !== tc || nr !== tr) continue; // never bleed across tiles
-        const j = ny * ATLAS_WIDTH + nx;
-        if (level[j] !== pass) continue; // only texels covered/filled so far
-        const v = value(j);
-        acc[0] += v[0]; acc[1] += v[1]; acc[2] += v[2]; n++;
+        if (nx < 0 || ny < 0 || nx >= width || ny >= height) continue;
+        const j = ny * width + nx;
+        const [nc, nr] = tileOf(j);
+        if (nc !== tc || nr !== tr || level[j] !== pass) continue; // same tile, covered so far
+        for (const acc of accs) {
+          for (let c = 0; c < acc.channels; c++) acc.sum[acc.channels * i + c] += acc.sum[acc.channels * j + c] / acc.count[j];
+        }
+        n++;
       }
-      if (n > 0) next.push([i, acc.map((c) => c / n)]);
+      if (n > 0) next.push([i, n]);
     }
     if (next.length === 0) break;
-    for (const [i, rgb] of next) {
-      sum[3 * i] = rgb[0]; sum[3 * i + 1] = rgb[1]; sum[3 * i + 2] = rgb[2];
-      count[i] = 1; level[i] = pass + 1;
+    for (const [i, n] of next) {
+      for (const acc of accs) {
+        for (let c = 0; c < acc.channels; c++) acc.sum[acc.channels * i + c] /= n;
+        acc.count[i] = 1;
+      }
+      level[i] = pass + 1;
     }
     pass++;
   }
@@ -177,51 +221,77 @@ function fillEmpty(sum, count) {
 }
 
 /** Coverage (%) of each face tile (count > 0), before any filling. */
-function coveragePerFace(count) {
+function coveragePerFace(count, width, tile) {
   const out = [];
   for (let f = 0; f < 6; f++) {
     const col = f % 3, row = Math.floor(f / 3);
     let covered = 0;
-    for (let y = 0; y < TILE; y++) for (let x = 0; x < TILE; x++) {
-      if (count[(row * TILE + y) * ATLAS_WIDTH + col * TILE + x] > 0) covered++;
+    for (let y = 0; y < tile; y++) for (let x = 0; x < tile; x++) {
+      if (count[(row * tile + y) * width + col * tile + x] > 0) covered++;
     }
-    out.push(+(100 * covered / (TILE * TILE)).toFixed(1));
+    out.push(+(100 * covered / (tile * tile)).toFixed(1));
   }
   return out;
 }
 
-function toneMapAtlas(sum) {
-  const rgba = new Uint8Array(sum.length / 3 * 4);
-  for (let i = 0; i < sum.length / 3; i++) {
-    rgba[4 * i] = toByte(sum[3 * i]);
-    rgba[4 * i + 1] = toByte(sum[3 * i + 1]);
-    rgba[4 * i + 2] = toByte(sum[3 * i + 2]);
+/** RGBA8 of an accumulator: mean colour per texel through `encode`. */
+function toRgba(acc, encode) {
+  const rgba = new Uint8Array(acc.count.length * 4);
+  for (let i = 0; i < acc.count.length; i++) {
+    for (let c = 0; c < 3; c++) rgba[4 * i + c] = toByte(encode(acc.sum[acc.channels * i + c] / acc.count[i]));
     rgba[4 * i + 3] = 255;
   }
   return rgba;
 }
 
+/** Box-filtered mip chain (level 0 first) down to 1x1. */
+export function buildMips(width, height, rgba) {
+  const levels = [{ width, height, rgba }];
+  let w = width, h = height, src = rgba;
+  while (w > 1 || h > 1) {
+    const nw = Math.max(1, w >> 1), nh = Math.max(1, h >> 1);
+    const dst = new Uint8Array(nw * nh * 4);
+    for (let y = 0; y < nh; y++) for (let x = 0; x < nw; x++) {
+      const acc = [0, 0, 0];
+      let n = 0;
+      for (const [dx, dy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
+        const sx = 2 * x + dx, sy = 2 * y + dy;
+        if (sx >= w || sy >= h) continue;
+        const o = (sy * w + sx) * 4;
+        for (let c = 0; c < 3; c++) acc[c] += src[o + c];
+        n++;
+      }
+      const o = (y * nw + x) * 4;
+      for (let c = 0; c < 3; c++) dst[o + c] = Math.round(acc[c] / n);
+      dst[o + 3] = 255;
+    }
+    levels.push({ width: nw, height: nh, rgba: dst });
+    src = dst; w = nw; h = nh;
+  }
+  return levels;
+}
+
 /**
- * SELF-CHECK A. For every cube pixel of the view: the tone-mapped atlas texel
- * against the tone-mapped beauty pixel. The per-pixel difference is the mean
- * absolute difference of the three channels (0-255); a pixel "differs by more
- * than 16" when that mean exceeds 16.
+ * SELF-CHECK A. For every cube pixel of the view: the atlas texel (RGBA8)
+ * against the display-encoded beauty pixel (`display`: display-linear RGBA).
+ * The per-pixel difference is the mean absolute difference of the three
+ * channels (0-255); a pixel "differs by more than 16" when that mean exceeds 16.
  */
-function compareView(hdr, texels, atlasRgba) {
+function compareView(texels, atlasRgba, display) {
   let total = 0, over16 = 0, n = 0, signed = 0;
   for (let p = 0; p < texels.length; p++) {
     const texel = texels[p];
     if (texel < 0) continue;
     let d = 0, s = 0;
     for (let c = 0; c < 3; c++) {
-      const delta = atlasRgba[4 * texel + c] - toByte(hdr[4 * p + c]);
+      const delta = atlasRgba[4 * texel + c] - toByte(srgbEncode(display[4 * p + c]));
       d += Math.abs(delta);
       s += delta;
     }
     d /= 3;
     s /= 3;
     total += d;
-    signed += s; // atlas - beauty: a view-dependent surface shows a bias
+    signed += s; // atlas - beauty
     if (d > 16) over16++;
     n++;
   }
@@ -235,10 +305,7 @@ function compareView(hdr, texels, atlasRgba) {
 
 /**
  * Mean linear radiance of the atlas texels and of the beauty pixels over the
- * same cube pixels. The tone curve x / (1 + x) is concave, so a noisy
- * reference pixel is darker after tone mapping than a smooth atlas texel of
- * the same linear radiance; the linear ratio tells the two apart (1 = no
- * systematic error).
+ * same cube pixels (ratio 1 = no systematic error).
  */
 function linearMeans(hdr, texels, atlasLinear) {
   let a = 0, b = 0, n = 0;
@@ -271,6 +338,13 @@ async function zlibDeflate(bytes) {
   return new Uint8Array(await new Response(stream).arrayBuffer());
 }
 
+function concat(parts) {
+  const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
+  let o = 0;
+  for (const p of parts) { out.set(p, o); o += p.length; }
+  return out;
+}
+
 /** Minimal PNG encoder: 8-bit RGBA, no filtering, zlib (IDAT) via CompressionStream. */
 export async function encodePng(width, height, rgba) {
   const chunk = (type, data) => {
@@ -294,16 +368,8 @@ export async function encodePng(width, height, rgba) {
   }
   const idat = await zlibDeflate(raw);
   const signature = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
-  const parts = [signature, chunk(new Uint8Array([73, 72, 68, 82]), ihdr),
-    chunk(new Uint8Array([73, 68, 65, 84]), idat), chunk(new Uint8Array([73, 69, 78, 68]), new Uint8Array(0))];
-  return concat(parts);
-}
-
-function concat(parts) {
-  const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
-  let o = 0;
-  for (const p of parts) { out.set(p, o); o += p.length; }
-  return out;
+  return concat([signature, chunk(new Uint8Array([73, 72, 68, 82]), ihdr),
+    chunk(new Uint8Array([73, 68, 65, 84]), idat), chunk(new Uint8Array([73, 69, 78, 68]), new Uint8Array(0))]);
 }
 
 // --- The experiment -------------------------------------------------------------
@@ -313,98 +379,107 @@ function concat(parts) {
  * Returns the result object (see README). The caller must not touch the
  * engine inputs (camera, update(), refine) while this runs: converge rejects
  * when engine inputs change.
+ *
+ *   size        view size in px; the atlas is 3x2 tiles of `size` px
+ *   samples     samples per view
+ *   denoiser    'jnlm' | 'oidn' | 'none' (MuTracer's built-in denoisers)
  */
-export async function runBake({ engine, cube, samples, setStatus = () => {}, log = () => {}, compareSize = null }) {
+export async function runBake({
+  engine, cube, size = 256, samples = 64, denoiser = 'jnlm',
+  setStatus = () => {}, log = () => {}, compareSize = null,
+}) {
+  const width = 3 * size, height = 2 * size, tile = size;
   const centre = transformPoint(cube.transform, [0, 0, 0]);
+  const scale = transformScale(cube.transform);
   const triangles = cubeTriangles(cube);
-  const bake = new Render(engine, {
-    width: VIEW_SIZE,
-    height: VIEW_SIZE,
-    aovs: ['id', 'position'],
-    aovSamples: samples,
-  });
-  const sum = new Float32Array(ATLAS_WIDTH * ATLAS_HEIGHT * 3);
-  const count = new Uint32Array(ATLAS_WIDTH * ATLAS_HEIGHT);
+  const settings = {
+    width: size, height: size, aovs: ['id', 'position'], aovSamples: samples,
+  };
+  if (denoiser && denoiser !== 'none') settings.denoiser = { type: denoiser };
+  const bake = new Render(engine, settings);
+  // Two colours per texel: raw linear HDR (statistics) and the denoised
+  // display-linear colour the display shows (texture).
+  const linear = accumulator(width * height, 3);
+  const display = accumulator(width * height, 3);
+  const refSamples = samples * REF_SAMPLES_FACTOR;
   const scratch = {};
   // Per texel, split by view group (axis views 0-5 / corner views 6-13): the
   // mean linear radiance each group deposits on the same texels tells how
   // view-dependent the surface is (a diffuse surface: both means agree).
-  const groupSum = [new Float32Array(sum.length), new Float32Array(sum.length)];
-  const groupCount = [new Uint32Array(count.length), new Uint32Array(count.length)];
+  const groupSum = [new Float32Array(linear.sum.length), new Float32Array(linear.sum.length)];
+  const groupCount = [new Uint32Array(width * height), new Uint32Array(width * height)];
   const views = [];
+  const bakedViews = [];
   const directions = [...bakeDirections(), HELD_OUT_DIRECTION];
-  let bakedView = null; // first view that saw the cube: baseline for self-check A
-  const refSamples = samples * REF_SAMPLES_FACTOR;
-  const bakedViews = []; // all 14, for the per-view breakdown of self-check A
+  const distanceFor = (index) => (index < 6 ? axisDistance(scale) : CORNER_DISTANCE);
   let badTrianglePixels = 0; // cube pixels whose triangle channel is out of range (must stay 0)
   const msTotal0 = performance.now();
 
   const traceView = async (index, direction, baked, sampleCount = samples) => {
     const worldDirection = transformDirection(cube.transform, direction);
-    const camera = makeViewCamera(centre, worldDirection);
+    const camera = makeViewCamera(centre, worldDirection, distanceFor(index));
     const t0 = performance.now();
     await bake.converge({ samples: sampleCount, camera });
     const ms = performance.now() - t0;
     const hdr = await bake.readPixels('hdr');
+    const viewDisplay = await bake.readPixels('denoised'); // display-linear, denoised
     const id = await bake.readPixels('id');
     const position = await bake.readPixels('position');
-    const { width, height } = hdr;
-    const texels = new Int32Array(width * height).fill(-1);
+    const { width: vw, height: vh } = hdr;
+    const texels = new Int32Array(vw * vh).fill(-1);
     let cubePixels = 0, badTriangle = 0;
-    for (let p = 0; p < width * height; p++) {
-      const hit = pixelToTexel(p, width, id.data, position.data, cube.aovId, triangles, scratch);
+    for (let p = 0; p < vw * vh; p++) {
+      const hit = pixelToUv(p, id.data, position.data, cube.aovId, triangles, scratch);
       if (!hit) continue;
-      if (hit.texel < 0) { badTriangle++; continue; }
-      texels[p] = hit.texel;
+      if (hit.bad) { badTriangle++; continue; }
+      texels[p] = Math.floor(hit.uv[1] * height) * width + Math.floor(hit.uv[0] * width);
       cubePixels++;
       if (baked) {
-        sum[3 * hit.texel] += hdr.data[4 * p];
-        sum[3 * hit.texel + 1] += hdr.data[4 * p + 1];
-        sum[3 * hit.texel + 2] += hdr.data[4 * p + 2];
-        count[hit.texel]++;
+        splat(linear, hit.uv[0], hit.uv[1], hit.face, width, height, tile, [hdr.data[4 * p], hdr.data[4 * p + 1], hdr.data[4 * p + 2]]);
+        splat(display, hit.uv[0], hit.uv[1], hit.face, width, height, tile, [viewDisplay.data[4 * p], viewDisplay.data[4 * p + 1], viewDisplay.data[4 * p + 2]]);
         const g = index < 6 ? 0 : 1;
-        groupSum[g][3 * hit.texel] += hdr.data[4 * p];
-        groupSum[g][3 * hit.texel + 1] += hdr.data[4 * p + 1];
-        groupSum[g][3 * hit.texel + 2] += hdr.data[4 * p + 2];
-        groupCount[g][hit.texel]++;
+        const i = texels[p];
+        groupSum[g][3 * i] += hdr.data[4 * p];
+        groupSum[g][3 * i + 1] += hdr.data[4 * p + 1];
+        groupSum[g][3 * i + 2] += hdr.data[4 * p + 2];
+        groupCount[g][i]++;
       }
     }
-    badTrianglePixels += badTriangle;
-    // Channel-order check (brief 2c): channel 0 must be the object id (only the
-    // cube's and the ground's aovIds, or the background) and channel 3 the
-    // triangle index (< 12 for every cube pixel; badTriangle counts the rest).
+    // Channel-order check: channel 0 must be the object id (only the cube's
+    // and the ground's aovIds, or the background) and channel 3 the triangle
+    // index (< 12 for every cube pixel; badTriangle counts the rest).
     const objectIds = new Set();
-    for (let p = 0; p < width * height; p++) objectIds.add(id.data[4 * p]);
+    for (let p = 0; p < vw * vh; p++) objectIds.add(id.data[4 * p]);
+    badTrianglePixels += badTriangle;
     const record = {
-      index, direction: direction.map((d) => +d.toFixed(3)), ms: +ms.toFixed(0), cubePixels, badTriangle,
+      index, direction: direction.map((d) => +d.toFixed(3)), distance: +distanceFor(index).toFixed(3),
+      ms: +ms.toFixed(0), cubePixels, badTriangle,
       objectIds: [...objectIds].map((v) => (v === BACKGROUND_ID ? 'background' : v)),
     };
-    return { record, hdr, texels };
-
+    return { record, hdr, display: viewDisplay, texels, camera };
   };
 
   try {
     for (let i = 0; i < 14; i++) {
-      setStatus(`Bake: view ${i + 1}/14 (local ${bakeDirections()[i].join('/')})\u2026`);
-      const { record, hdr, texels } = await traceView(i, directions[i], true);
+      setStatus(`Bake: view ${i + 1}/14 (${size}px, ${samples} spp, denoised)\u2026`);
+      const { record, hdr, display: viewDisplay, texels } = await traceView(i, directions[i], true);
       if (record.cubePixels === 0) {
         record.skipped = 'no cube pixel';
         log(`[bake] view ${i} hit no cube pixel; skipped`);
       }
       views.push(record);
-      if (record.cubePixels > 0 && !bakedView) bakedView = { hdr, texels, index: i };
-      bakedViews.push({ hdr, texels, index: i });
+      if (record.cubePixels > 0) bakedViews.push({ hdr, display: viewDisplay, texels, index: i });
       log(`[bake] view ${i} ${JSON.stringify(record)}`);
     }
-    const coverage = coveragePerFace(count);
+    const coverage = coveragePerFace(linear.count, width, tile);
     // Per face: mean linear radiance the axis views and the corner views each
-    // deposited on the texels both groups covered (luminance, RGB mean).
+    // deposited on the texels both groups covered.
     const axisVsCorner = [];
     for (let f = 0; f < 6; f++) {
       const col = f % 3, row = Math.floor(f / 3);
       let a = 0, c = 0, n = 0;
-      for (let y = 0; y < TILE; y++) for (let x = 0; x < TILE; x++) {
-        const t = (row * TILE + y) * ATLAS_WIDTH + col * TILE + x;
+      for (let y = 0; y < tile; y++) for (let x = 0; x < tile; x++) {
+        const t = (row * tile + y) * width + col * tile + x;
         if (!groupCount[0][t] || !groupCount[1][t]) continue;
         a += (groupSum[0][3 * t] + groupSum[0][3 * t + 1] + groupSum[0][3 * t + 2]) / (3 * groupCount[0][t]);
         c += (groupSum[1][3 * t] + groupSum[1][3 * t + 1] + groupSum[1][3 * t + 2]) / (3 * groupCount[1][t]);
@@ -412,46 +487,49 @@ export async function runBake({ engine, cube, samples, setStatus = () => {}, log
       }
       axisVsCorner.push({ face: f, texels: n, axis: +(a / n).toFixed(4), corner: +(c / n).toFixed(4), ratio: +(c / a).toFixed(3) });
     }
-    const fill = fillEmpty(sum, count);
-    const atlasRgba = toneMapAtlas(sum);
-    const linear = Float32Array.from(sum);
-    const png = await encodePng(ATLAS_WIDTH, ATLAS_HEIGHT, atlasRgba);
+    const fill = fillEmpty([linear, display], width, height, tile);
+    const atlasRgba = toRgba(display, srgbEncode);
+    const atlasLinear = Float32Array.from(linear.sum);
+    for (let i = 0; i < linear.count.length; i++) {
+      for (let c = 0; c < 3; c++) atlasLinear[3 * i + c] /= linear.count[i];
+    }
+    const mips = buildMips(width, height, atlasRgba);
+    const png = await encodePng(width, height, atlasRgba);
 
     setStatus('Bake: self-check A (held-out view)\u2026');
     const held = await traceView(14, HELD_OUT_DIRECTION, false);
-    // The same two views again with REF_SAMPLES x the samples: a less noisy
-    // reference separates the tone curve's noise bias from a real mismatch.
-    setStatus(`Bake: self-check A reference (${refSamples} spp)\u2026`);
     const heldRef = await traceView(14, HELD_OUT_DIRECTION, false, refSamples);
-    const bakedRef = bakedView
-      ? await traceView(bakedView.index, directions[bakedView.index], false, refSamples)
+    const bakedRef = bakedViews.length
+      ? await traceView(bakedViews[0].index, directions[bakedViews[0].index], false, refSamples)
       : null;
-    // Step 3b: the held-out view again, at the aspect of the Thermion canvas
-    // (compareSize = half its size) and refSamples spp, as a tone-mapped RGBA8
-    // image plus a cube mask. Thermion's raster frame of the textured cube is
-    // captured from the same camera (heldOutCamera) and compared with it.
+
+    // Step 3b comparison image (?bakecompare=1 only): the held-out view at
+    // the aspect of the Thermion canvas, display-encoded, plus a cube mask.
     let heldOutImage = null;
     let heldOutCamera = null;
     if (compareSize) {
-      setStatus(`Bake: held-out comparison image (${compareSize.width}x${compareSize.height}, ${refSamples} spp)\u2026`);
-      const cmp = new Render(engine, {
-        width: compareSize.width, height: compareSize.height, aovs: ['id'], aovSamples: refSamples,
-      });
+      setStatus(`Bake: held-out comparison image (${compareSize.width}x${compareSize.height})\u2026`);
+      const cmp = new Render(engine, { width: compareSize.width, height: compareSize.height, aovs: ['id'], aovSamples: refSamples });
       try {
         const worldDirection = transformDirection(cube.transform, HELD_OUT_DIRECTION);
-        const camera = makeViewCamera(centre, worldDirection);
+        const camera = makeViewCamera(centre, worldDirection, CORNER_DISTANCE);
         await cmp.converge({ samples: refSamples, camera });
         const hdr = await cmp.readPixels('hdr');
+        const cmpDisplay = await cmp.readPixels('denoised');
         const id = await cmp.readPixels('id');
-        const { width, height } = hdr;
-        const rgba = new Uint8Array(width * height * 4);
-        const mask = new Uint8Array(width * height);
-        for (let p = 0; p < width * height; p++) {
-          for (let c = 0; c < 3; c++) rgba[4 * p + c] = toByte(hdr.data[4 * p + c]);
-          rgba[4 * p + 3] = 255;
+        const { width: cw, height: ch } = hdr;
+        const rgba = new Uint8Array(cw * ch * 4);
+        const linearRgba = new Uint8Array(cw * ch * 4);
+        const mask = new Uint8Array(cw * ch);
+        for (let p = 0; p < cw * ch; p++) {
+          for (let c = 0; c < 3; c++) {
+            rgba[4 * p + c] = toByte(srgbEncode(cmpDisplay.data[4 * p + c]));
+            linearRgba[4 * p + c] = toByte(cmpDisplay.data[4 * p + c]);
+          }
+          rgba[4 * p + 3] = linearRgba[4 * p + 3] = 255;
           mask[p] = id.data[4 * p] === cube.aovId ? 1 : 0;
         }
-        heldOutImage = { width, height, samples: refSamples, rgba, mask };
+        heldOutImage = { width: cw, height: ch, samples: refSamples, rgba, mask, toneMapped: linearRgba };
         heldOutCamera = { position: Array.from(camera.position), target: centre, fov: VIEW_FOV, up: [0, 1, 0] };
       } finally {
         cmp.dispose();
@@ -459,37 +537,27 @@ export async function runBake({ engine, cube, samples, setStatus = () => {}, log
     }
 
     const result = {
-      width: ATLAS_WIDTH,
-      height: ATLAS_HEIGHT,
-      samples,
-      views,
+      width, height, size, samples, denoiser, views,
       msPerView: views.map((v) => v.ms),
       msTotal: +(performance.now() - msTotal0).toFixed(0),
       coveragePerFace: coverage,
       fillPasses: fill.passes,
       texelsStillEmpty: fill.remaining,
-      axisVsCorner,
       badTrianglePixels,
-      heldOut: compareView(held.hdr.data, held.texels, atlasRgba),
-      baked: bakedView ? compareView(bakedView.hdr.data, bakedView.texels, atlasRgba) : null,
-      bakedViewIndex: bakedView ? bakedView.index : null,
+      axisVsCorner,
+      heldOut: compareView(held.texels, atlasRgba, held.display.data),
+      baked: bakedViews.length ? compareView(bakedViews[0].texels, atlasRgba, bakedViews[0].display.data) : null,
+      bakedViewIndex: bakedViews.length ? bakedViews[0].index : null,
       // Same comparison for every baked view (no extra render): the signed
       // mean (atlas - beauty) per view shows the view dependence directly.
-      bakedPerView: bakedViews.map((v) => ({ index: v.index, ...compareView(v.hdr.data, v.texels, atlasRgba) })),
+      bakedPerView: bakedViews.map((v) => ({ index: v.index, ...compareView(v.texels, atlasRgba, v.display.data) })),
       refSamples,
       // Versus the less noisy reference renders (same views, refSamples spp).
-      heldOutConverged: {
-        ...compareView(heldRef.hdr.data, heldRef.texels, atlasRgba),
-        ...linearMeans(heldRef.hdr.data, heldRef.texels, linear),
-      },
-      bakedConverged: bakedRef ? {
-        ...compareView(bakedRef.hdr.data, bakedRef.texels, atlasRgba),
-        ...linearMeans(bakedRef.hdr.data, bakedRef.texels, linear),
-      } : null,
-      heldOutLinear: linearMeans(held.hdr.data, held.texels, linear),
-      heldOutView: held.record,
+      heldOutConverged: { ...compareView(heldRef.texels, atlasRgba, heldRef.display.data), ...linearMeans(heldRef.hdr.data, heldRef.texels, atlasLinear) },
+      bakedConverged: bakedRef ? { ...compareView(bakedRef.texels, atlasRgba, bakedRef.display.data), ...linearMeans(bakedRef.hdr.data, bakedRef.texels, atlasLinear) } : null,
+      heldOutLinear: linearMeans(held.hdr.data, held.texels, atlasLinear),
       png,
-      atlas: { rgba: atlasRgba, linear },
+      atlas: { rgba: atlasRgba, linear: atlasLinear, mips },
       heldOutImage,
       heldOutCamera,
     };
@@ -498,4 +566,3 @@ export async function runBake({ engine, cube, samples, setStatus = () => {}, log
     bake.dispose();
   }
 }
-

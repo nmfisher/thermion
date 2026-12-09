@@ -176,7 +176,19 @@ List<double> _mat4ToList(Matrix4 m) =>
 /// (row 0 = v 0). Every tile is inset by one texel so that no UV lands
 /// exactly on a tile border (floor(u * 384) would then pick the neighbour).
 class _CubeGeometry {
-  static const atlasWidth = 384.0, atlasHeight = 256.0;
+  /// Bake view size in px (`?bakesize`, bake mode only; default 256): the
+  /// atlas is 3x2 tiles of this. Without ?bake the historical 128 is kept so
+  /// the published UVs are unchanged there (they are unused by the materials).
+  static final bakeSize = _bakeEnabled()
+      ? (int.tryParse(_queryParams()['bakesize'] ?? '') ?? 256).clamp(16, 1024)
+      : 128;
+  static double get atlasWidth => (3 * bakeSize).toDouble();
+  static double get atlasHeight => (2 * bakeSize).toDouble();
+  /// 1 + floor(log2(max edge)): 768x512 -> 10 levels, 384x256 -> 9.
+  static int get mipLevels {
+    final longest = math.max(atlasWidth, atlasHeight);
+    return 1 + (math.log(longest) / math.ln2).floor();
+  }
 
   // Vertex positions and per-face normals, in cube.dart order.
   static const positions = <double>[
@@ -210,7 +222,7 @@ class _CubeGeometry {
   static const _tileUv = <double>[0, 0, 1, 0, 1, 1, 0, 1];
 
   static List<double> get uvs {
-    const insetU = 1 / atlasWidth, insetV = 1 / atlasHeight;
+    final insetU = 1 / atlasWidth, insetV = 1 / atlasHeight;
     final out = <double>[];
     for (var f = 0; f < 6; f++) {
       final col = f % 3, row = f ~/ 3;
@@ -410,12 +422,15 @@ Future<void> main() async {
   TextureSampler? atlasSampler;
   UbershaderMaterialInstance? bakeMaterial;
   if (bake) {
-    bakeLog.info('createTexture atlas RGBA8');
+    bakeLog.info('createTexture atlas RGBA8 + mips (${_CubeGeometry.mipLevels} levels)');
     atlasTexture = await app.createTexture(_CubeGeometry.atlasWidth.toInt(),
         _CubeGeometry.atlasHeight.toInt(),
+        levels: _CubeGeometry.mipLevels,
         textureFormat: TextureFormat.RGBA8);
-    bakeLog.info('createTextureSampler');
-    atlasSampler = await app.createTextureSampler();
+    bakeLog.info('createTextureSampler (trilinear)');
+    atlasSampler = await app.createTextureSampler(
+        minFilter: TextureMinFilter.LINEAR_MIPMAP_LINEAR,
+        magFilter: TextureMagFilter.LINEAR);
     // baseColorUV must be given: the interface default (-1) reaches gltfio as
     // 255 and its precondition check aborts the engine (native abort).
     bakeLog.info('createUbershaderMaterial(unlit, baseColorTexture, baseColorUV 0)');
@@ -795,27 +810,48 @@ Future<void> main() async {
     // (null before): read it only after the result promise has resolved.
     JSObject atlasInfo() =>
         web.window.getProperty<JSObject>('thermionBakeAtlas'.toJS);
-    Uint8List atlasRgba() {
-      final rgba = atlasInfo().getProperty<JSUint8Array>('rgba'.toJS);
-      return Uint8List.fromList(rgba.toDart);
+    // The atlas as a mip chain: level 0 first ({ width, height, rgba }).
+    List<({int width, int height, Uint8List rgba})> atlasMips() {
+      final mips = atlasInfo().getProperty<JSArray<JSObject>>('mips'.toJS).toDart;
+      return [
+        for (final level in mips)
+          (
+            width: level.getProperty<JSNumber>('width'.toJS).toDartInt,
+            height: level.getProperty<JSNumber>('height'.toJS).toDartInt,
+            rgba: Uint8List.fromList(level.getProperty<JSUint8Array>('rgba'.toJS).toDart),
+          ),
+      ];
     }
 
-    Future<void> upload(List<int> rgba, {bool flipV = false}) async {
-      final w = _CubeGeometry.atlasWidth.toInt(), h = _CubeGeometry.atlasHeight.toInt();
-      final rows = Uint8List(rgba.length);
+    Future<void> upload(List<({int width, int height, Uint8List rgba})> mips,
+        {bool flipV = false}) async {
       // Texture row 0 must be v = 0 (the atlas' top row); flipV re-uploads
-      // the rows bottom-first so the harness can tell the two conventions apart.
-      for (var y = 0; y < h; y++) {
-        final src = (flipV ? h - 1 - y : y) * w * 4;
-        rows.setRange(y * w * 4, (y + 1) * w * 4, rgba, src);
+      // every level's rows bottom-first so the harness can tell the two
+      // conventions apart.
+      Uint8List rows(int w, int h, Uint8List rgba) {
+        final out = Uint8List(rgba.length);
+        for (var y = 0; y < h; y++) {
+          final src = (flipV ? h - 1 - y : y) * w * 4;
+          out.setRange(y * w * 4, (y + 1) * w * 4, rgba, src);
+        }
+        return out;
       }
-      await atlasTexture!.setImage(0, rows, w, h, PixelDataFormat.RGBA, PixelDataType.UBYTE);
+
+      await atlasTexture!.setMipChain([
+        for (final level in mips)
+          TextureMipLevel(
+              data: rows(level.width, level.height, level.rgba),
+              width: level.width,
+              height: level.height,
+              format: PixelDataFormat.RGBA,
+              type: PixelDataType.UBYTE),
+      ]);
     }
 
     unawaited(() async {
       await _awaitBakeResult();
-      final rgba = atlasRgba();
-      await upload(rgba);
+      final mips = atlasMips();
+      await upload(mips);
       if (_bakeCompare()) {
         // Headless comparison only (?bakecompare=1): place the orbit camera at
         // the sidecar's held-out view so the raster frame can be compared with
@@ -841,7 +877,7 @@ Future<void> main() async {
         cameraDirty = true; // applied by the next pump frame
         // Re-upload with the rows flipped (harness: which row convention is right?).
         web.window.setProperty('thermionBakeFlipAtlas'.toJS, ((JSBoolean flip) {
-          return upload(rgba, flipV: flip.toDart).toJS;
+          return upload(mips, flipV: flip.toDart).toJS;
         }).toJS);
       }
       // Show the result: viewport mode with the textured cube; the camera
