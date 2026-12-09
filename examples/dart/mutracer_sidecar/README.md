@@ -195,7 +195,7 @@ URL parameters:
 | `?exposure=E`    | `1`        | linear exposure of the traced image            |
 | `?mode=viewport` | `raytrace` | initial mode (`raytrace` or `viewport`)         |
 | `?bake=1`          | off      | cube bake experiment (see below)                |
-| `?bakesize=N`      | `256`    | bake view size in px; tiles are N px (3x2 atlas) |
+| `?bakesize=N`      | `256`    | bake view size in px; the face textures are N px |
 | `?bakesamples=N`   | `64`     | samples per bake view                          |
 | `?bakedenoiser=X`  | `jnlm`   | MuTracer denoiser on the bake views (`oidn`, `none`) |
 | `?bakerough=R`     | `1.0`    | cube roughness in bake mode (both renderers)    |
@@ -415,13 +415,17 @@ real GPU gets (half-resolution 1 spp previews there).
 ## Bake experiment - status
 
 The smallest "bake" experiment on top of the spike: path-trace the cube from
-14 directions, write every cube pixel into the cube's texture atlas by its
-surface position, and show that atlas on the cube in Thermion's **viewport**
-mode. With `?bake=1` the page bakes once after the scene is committed, then
-switches to viewport mode by itself with the textured cube; the camera stays
-where it is. **Raytrace mode looks exactly as without `?bake`**: the cube
-keeps its original lit material there (the `R` toggle swaps the material with
-the mode). Nothing is downloaded; the PNG is only in the result object.
+14 directions, write every cube pixel into the cube's texture by its surface
+position, and show that texture on the cube in Thermion's **viewport** mode.
+Since run 3 the result is **one clamped texture per cube face** (a mip chain
+per face; the 3x2 atlas of runs 1–2 is kept for humans only), so no sampler
+or mip level can mix one face into another at a cube edge. With `?bake=1`
+the page bakes once after the scene is committed, then switches to viewport
+mode by itself with the textured cube; the camera stays where it is.
+**Raytrace mode looks exactly as without `?bake`**: the cube keeps its
+original lit material there (the `R` toggle swaps the six textured face
+meshes for the cube with the mode). Nothing is downloaded; the PNG is only
+in the result object.
 
 **How to run it**
 
@@ -429,20 +433,30 @@ the mode). Nothing is downloaded; the PNG is only in the result object.
   runs the bake (`js/mutracer_bake.js`) while the screen keeps showing the
   viewport pass-through with the original material; when it is done the page
   switches to viewport mode with the baked cube. `?bakesize` (view size in
-  px, tiles are that big; default 256), `?bakesamples` (default 64),
+  px, the face textures are that big; default 256), `?bakesamples` (default 64),
   `?bakedenoiser=jnlm|oidn|none` (default `jnlm`), `?bakerough` (default 1.0,
   the cube's roughness in both renderers in bake mode, so the surface is
   matte and "same from any angle" holds).
 - `window.thermionBakeResult()` resolves with
   `{ png, width, height, size, samples, denoiser, mipLevels, views, msTotal,
-  msPerView, coveragePerFace, heldOut, baked, ... }` (`png` is the atlas as a
-  `Uint8Array` PNG). `window.thermionBakeAtlas` holds the pixels
-  (`rgba`: sRGB-encoded atlas, `linear`: raw HDR mean, `mips`:
-  `[{ width, height, rgba }]`) and `applied: true` once Thermion shows it.
+  msPerView, coveragePerFace, fillPasses, heldOut, baked, seamCheck, ... }`
+  (`png` is the 3x2 atlas as a `Uint8Array` PNG; `seamCheck` is the sampling
+  seam check below). `window.thermionBakeFaces` holds what Thermion uploads:
+  six `[{ width, height, rgba, mips: [{ width, height, rgba }] }]` in face
+  order `+Z, -Z, +Y, -Y, +X, -X`, `rgba` sRGB-encoded. `window.thermionBakeAtlas`
+  (the composite: `rgba`, `linear` raw HDR mean, `mips`) is for humans only
+  and carries `applied: true` once Thermion shows the faces.
 - `?bake=1&bakecompare=1` (headless only) additionally moves the orbit camera
   to the sidecar's held-out view and publishes `window.thermionBakeHeldOut`
-  (camera + MuTracer's view from it) and `window.thermionBakeFlipAtlas(true)`
-  (re-upload with the rows flipped), for the harness comparisons below.
+  (camera + MuTracer's denoised view from it) and
+  `window.thermionBakeFlipAtlas(true)` (re-upload every face with the rows
+  flipped), for the harness comparisons below.
+- `window.thermionBakeFaceMap(samples, withReference)` (`?bake=1`, harness
+  only) renders the current camera offscreen at the canvas size with
+  MuTracer's `id` output and resolves with `{ width, height, face:
+  Int8Array }` (face index per pixel, -1 = not the cube), plus `rgba` (the
+  denoised, display-encoded image) when `withReference`. The frame loop is
+  frozen while it converges.
 
 **What it does**
 
@@ -465,17 +479,23 @@ the mode). Nothing is downloaded; the PNG is only in the result object.
    triangle channel < 12 — verified, 0 bad pixels) take the barycentric
    weights of their world position on their triangle, interpolate the UVs and
    are splatted **bilinearly** into the 4 nearest texels (kept inside the
-   face's tile). Two colours accumulate per texel: the raw linear HDR
+   face's tile). Pixels on a silhouette or a face boundary of a view are a
+   mix of two surfaces (jittered samples partially cover the neighbour, the
+   denoiser bleeds across), so a baked view only splats pixels whose 3x3
+   neighbourhood is one triangle (`erodeMask`, run 3); the ring they leave
+   is filled from the covered interior in step 4. Two colours accumulate per texel: the raw linear HDR
    (statistics only) and the **denoised display-linear** colour from
    `readPixels('denoised')` (MuTracer's tone mapping applied).
 4. Texel = sum / count; empty texels are filled from covered 4-neighbours in
    the same tile until none is empty. The texture colour is the denoised
    colour with the **display's sRGB encoding** applied in JS (the same curve
    MuTracer's display uses for its canvas), so the textured cube in viewport
-   mode shows the colours raytrace mode shows. A **box-filtered mip chain**
-   (down to 1x1) is built in JS and uploaded with `Texture.setMipChain`;
-   the sampler is `LINEAR_MIPMAP_LINEAR` / `LINEAR`, so the cube does not
-   shimmer when it is small.
+   mode shows the colours raytrace mode shows. The six tiles are exported as
+   **six one-face textures**, each with its own **box-filtered mip chain**
+   (down to 1x1, built from that face's pixels only), and uploaded with one
+   `Texture.setMipChain` per face; the sampler is `LINEAR_MIPMAP_LINEAR` /
+   `LINEAR` with `wrapS/T/R = CLAMP_TO_EDGE` set explicitly, so the cube does
+   not shimmer when it is small and no face edge ever samples another face.
 5. Self-check A (MuTracer only): a 15th, held-out view (direction
    `(1, 0.35, 0.6)`, distance 6) is compared texel against beauty pixel
    (both display-encoded), as is one baked view (the `+X` view) as a
@@ -485,10 +505,20 @@ the mode). Nothing is downloaded; the PNG is only in the result object.
    atlas texels vs the beauty pixels (`ratio`; 1 = no systematic error) and,
    per tile, the mean linear radiance the axis views and the corner views
    deposited on the same texels (`axisVsCorner`).
-6. Thermion shows the atlas: an unlit ubershader material with a base-colour
-   texture (`createUbershaderMaterial(unlit: true, hasBaseColorTexture: true,
-   baseColorUV: 0)`) on the cube, swapped in only in viewport mode after the
-   bake (`ThermionAsset.setMaterialInstanceAt`); texture row 0 = v 0.
+6. Thermion shows the bake as **six one-face meshes**: 4 vertices each with
+   the same positions, normals and triangles as the shared cube and UVs 0..1
+   (`_CubeGeometry.faceGeometry`), each with its own unlit ubershader material
+   with a base-colour texture (`createUbershaderMaterial(unlit: true,
+   hasBaseColorTexture: true, baseColorUV: 0)`); texture row 0 = v 0.
+   thermion_dart maps one material instance to the one primitive of a
+   geometry (`setMaterialInstanceAt`), so six meshes it is; they are created
+   after the bake, and the baked faces and the lit cube are toggled with the
+   renderable layer mask (0x1 default layer / 0x0 hidden): faces in viewport
+   mode after the bake, the original cube otherwise (raytrace mode included).
+7. Seam checks (run 3, see the numbers below): a **sampling check** in JS on
+   the uploaded data (`seamCheck`, result field `seamCheck`) and a
+   **rendered check** in the headless harness (viewport frame of the baked
+   cube vs MuTracer from the same camera, edge band vs interior).
 
 **What changed in run 2** (feedback from a real-GPU run of run 1)
 
@@ -544,13 +574,79 @@ the plain run's red cube, eroded by one pixel; screenshots
 | default blend 0.85 (85 % MuTracer display + 15 % Thermion raster) | mean abs diff 14.69 / 255; cube mean rgb 224,183,163 vs 240,198,177 — the 15 % share of Thermion's dark raster frame |
 | `?blend=1` (MuTracer's display alone) | mean abs diff **4.38** / 255; cube mean rgb 240,197,176 vs 240,198,177 |
 
+**What changed in run 3** (Nick ran `?bake=1` on a real GPU: "There are some
+patches along the edges")
+
+| Finding | Change |
+| --- | --- |
+| Measured on the run-2 atlas: clean inside each tile (~1/255 between neighbouring columns) but a jump at every tile border (+Z\|-Z 67, -Z\|+Y 45, -Y\|+X 38, +X\|-X 48, +Z above -Y 80, -Z above +X 27, +Y above -X 69). One shared texture: bilinear filtering mixed the neighbouring face in along every face edge, and the box-filtered mip chain over the whole atlas mixed more of it at coarser levels. Self-check A could not see it (nearest texels inside a face). | **One clamped texture per face**, each with its own mip chain; six one-face meshes (steps 4, 6 above). |
+| Found by the new sampling check: the face textures themselves carried a rim. Bake-view pixels on a silhouette or on a face boundary are a mix of two surfaces (jittered samples partially cover the neighbour; the denoiser bleeds across) and were splatted into the face's edge texels: edge vs 4 texels inside **33 / 255** at level 0, up to 180 on the dark faces. That alone would have shown as patches along the edges even with per-face textures. | `erodeMask`: baked views only splat pixels whose 3x3 neighbourhood is one triangle; the ring left empty is filled from the covered interior. Edge vs inside at level 0: **0.88 / 255**. |
+| The `?bakecompare=1` reference image was the raw HDR samples (that render had no denoiser, so `readPixels('denoised')` fell back) — runs 1–2 compared the raster against a non-tone-mapped image. | Denoiser on that render; the comparison is now meaningful (below). |
+
+Numbers of run 3 (headless Chromium, SwiftShader, 480x320,
+`?bakesize=128&bakesamples=8` unless noted):
+
+2a, sampling check (`seamCheck`): along the four UV edges of every face at
+mip levels 0 / 2 / 5, clamped edge colour vs the colour 4 texels further
+inside the same face, mean absolute RGB difference / 255 (128 px, 8 spp):
+
+| Textures | level 0 | level 2 | level 5 |
+| --- | --- | --- | --- |
+| Six face textures, own mips, clamped (run 3) | **0.88** (max 31.8) | 4.59 | 5.46 |
+| same textures without `erodeMask` (rim baked in) | 33.0 (max 179.5) | 21.77 | 7.13 |
+| old shared atlas, no per-tile clamp (run 2 sampler) | 36.26 (max 101) | 36.33 | 35.07 |
+| old shared atlas without `erodeMask` (= run 2) | 49.07 (max 182.6) | 43.16 | 35.4 |
+
+Per face at level 0 (`+Z, -Z, +Y, -Y, +X, -X`): 0.16, 2.33, 0.05, 0.00,
+0.55, 2.19 (without `erodeMask`: 11.4, 47.0, 10.5, 66.2, 21.2, 41.8). The
+numbers grow with the level because "4 texels inside" is a long way across a
+lit face at a coarse level: the same difference measured between 4 and 8
+texels inside (`gradient`, no edge involved) is 1.78 / 2.84 at levels 0 / 2,
+and 4.4–5.1 on the two dark faces at level 0, more than their edge number.
+At 256 px the level-0 numbers are 0.96 (run 3) vs 41.51 (without
+`erodeMask`) for the faces and 36.8 vs 55.48 for the shared atlas.
+
+2b, rendered check (`.scratch/sidecar-smoke/run-bake-seam.mjs`, `?blend=1`):
+the viewport frame of the baked cube vs MuTracer from the same camera (the
+raytrace frame at 16 spp, and the denoised probe render), mean absolute RGB
+difference / 255 on all cube pixels, on the **edge band** (cube pixels within
+2 px of another face, face per pixel from MuTracer's `id` output) and on the
+interior (cube minus band):
+
+| Cube on screen | pixels / band | vs raytrace 16 spp: all, band, interior | vs denoised probe: all, band, interior |
+| --- | --- | --- | --- |
+| large (d = 3.8) | 39967 / 849 | 1.76, **1.40**, 1.77 | 0.45, **0.47**, 0.45 |
+| medium (d = 5.0) | 22513 / 621 | 1.70, **1.43**, 1.71 | 0.46, **0.58**, 0.46 |
+| small (d = 8.0) | 8642 / 366 | 1.77, **1.48**, 1.79 | 0.67, **0.60**, 0.67 |
+
+The band is at the interior level (no seam). Before `erodeMask`, same
+method (d = 4.5 and 8): band **6.28 / 4.30** against an interior of
+2.09 / 1.96 (vs the denoised probe 6.05 / 4.11 against 0.92 / 0.93), signed
+mean in the band -6 red / +8.5 blue: the sky and ground that the mixed
+edge pixels carried into the face textures.
+
+Other numbers of the same run: coverage per face 93.7, 93.7, 88.2, 88.4,
+93.7, 93.7 % (run 2: 98.5–96.4 %; the eroded ring is filled, 13 fill passes
+instead of 3, 0 texels empty); self-check A held-out **1.76** / 255 (2.1 % >
+16), baked `+X` view 0.53 / 0 % (run 2 at 8 spp: 1.79 and 1.71); 14 views
+121–155 s. Textured cube vs MuTracer's display at the default camera
+(`?blend=1`): 4.54 / 255 (run 2: 4.41); at the held-out view
+(`?bakecompare=1`, 256 px, denoised reference) **1.70** / 255 on 6307 cube
+pixels, 7.0 with every face's rows flipped (row convention: row 0 = v 0).
+Viewport capture during the bake vs a plain run: mean 0.081, max 2 with the
+matte cube, 0 / 0 with `?bakerough=0.35` (run 2: same). Behaviour: mode
+viewport after the bake, camera revision 0 → 0, 0 downloads,
+`unexpectedCommits` 0; raytrace frame after convergence vs a run without
+`?bake`: 0 / 0 with `?bakerough=0.35`.
+
 **Not verified**
 
 - Real GPU: this container has SwiftShader only; the timings above are
-  software-renderer timings. 256 px views were run at 16 spp, not at the
-  64 spp default (the 128/16 run above is the reference for the tables).
-- The texture row convention was verified numerically only (run 1: flipped
-  rows gave a 5x larger difference and a displaced lit face).
+  software-renderer timings, and Nick's edge patches have not been re-checked
+  on his GPU. 256 px views were run at 16 spp, not at the 64 spp default (the
+  128 px runs above are the reference for the tables).
+- The texture row convention was verified numerically only (run 3: flipped
+  rows give a 4x larger difference at the held-out view).
 - OIDN (`?bakedenoiser=oidn`) is not exercised: its weights are not copied
   into `web/` by the esbuild build, so it would fetch them from a CDN.
 
@@ -570,6 +666,11 @@ the plain run's red cube, eroded by one pixel; screenshots
   over the path-traced image by default, so the textured cube there is not
   identical to MuTracer's display (14.7 / 255 above); with `?blend=1` it is
   (4.4 / 255, the 4 spp capture noise included).
+- The bake views' edge pixels are not used (eroded ring, filled from the
+  interior), so the outermost texel or two of every face is an
+  extrapolation; on a flat lit face that is the same colour, on a textured
+  surface it would not be. The eroded ring is also why faces seen only at
+  grazing angles need up to 13 fill passes.
 - Engine API trap found in run 1 (not fixed, thermion_dart out of scope):
   `createUbershaderMaterial(unlit: true, hasBaseColorTexture: true)` with the
   interface default `baseColorUV: -1` aborts the engine (native abort in
@@ -587,8 +688,9 @@ the plain run's red cube, eroded by one pixel; screenshots
   a viewport capture is in flight) and publishes the per-frame camera
   channel.
 - `js/mutracer_bake.js` — the bake experiment (`?bake=1`): views, pixel-to-texel
-  mapping with bilinear splat, denoised atlas, fill, sRGB encoding, mip chain,
-  PNG, self-check A (see above).
+  mapping with bilinear splat (eroded at silhouettes and face boundaries),
+  denoised atlas, fill, sRGB encoding, six one-face textures with their own
+  mip chains, PNG, self-check A and the sampling seam check (see above).
 - `js/mutracer_sidecar.js` — device import, scene mirror, BLAS-once commit,
   per-frame camera sync, frame snapshot (skipped-frame aware), the
   preview/final interactive policy (preview `Render` as the full render's
