@@ -156,3 +156,12 @@ the default WebGL2 build or `build-webgpu/build/out` for WebGPU and hybrid.
 
 See Thermion running in the browser in the [live examples on the overview](/#live-examples),
 or open the [full-screen gallery](/gallery/).
+
+{process.env.THERMION_WEBGPU_GALLERY === 'true' && (
+  <p>
+    The <a href="/gallery/webgpu/">WebGPU gallery</a>{' '}
+    <span class="badge-experimental">Experimental</span> renders the same scenes
+    through Filament's WebGPU backend, using the engine this site's release was
+    published with.
+  </p>
+)}

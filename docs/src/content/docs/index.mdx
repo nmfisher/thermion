@@ -17,6 +17,14 @@ across iOS, Android, desktop, and the browser through a single Dart API.
 These Dart examples run live in the browser. Use the dropdown to switch scenes,
 or [open the full gallery](/gallery/).
 
+{process.env.THERMION_WEBGPU_GALLERY === 'true' && (
+  <p>
+    The <a href="/gallery/webgpu/">WebGPU gallery</a>{' '}
+    <span class="badge-experimental">Experimental</span> runs these scenes through
+    Filament's WebGPU backend. It needs a browser with WebGPU enabled.
+  </p>
+)}
+
 <ThermionShowcase />
 
 ## Use it at the level you need

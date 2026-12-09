@@ -46,7 +46,8 @@ on:
 #
 # Naming: the derived files regenerated here are the Dart FFI/JS bindings
 # and the filament materials (plus two side effects on develop/tags: the
-# web wasm is recompiled, uploaded to R2, and web.version committed).
+# web wasm is recompiled, uploaded to R2, and web.version committed — the
+# WebGL2 variants always, the WebGPU engine best-effort).
 #
 # This single workflow covers BOTH former material-regeneration paths.
 # The triage job picks a mode per event:
@@ -440,11 +441,65 @@ jobs:
           cmake --build "$RUNNER_TEMP/thermion-web-tests" --parallel 2
           node "$RUNNER_TEMP/thermion-web-tests/web_upload_drain_test.js"
 
+      # WebGPU engine (THERMION_ENABLE_WEBGPU=ON, which is always main-thread):
+      # the recipe of the webgpu-chrome-scene job in run-dart-tests.yml,
+      # published by the step below as thermion_dart-<sha>-web-webgpu.zip for
+      # apps that set `backend: webgpu` (hook/build.dart → withWebBackend).
+      # Runs LAST of the engine builds: CMakeLists.txt reads the Filament
+      # libraries from lib/release, so the WebGPU Filament archive (Dawn port
+      # + WebGPU-enabled libraries) is extracted there only for this step, and
+      # the WebGL2 libraries that the builds above and the cache step use are
+      # restored on exit — success, failure or cancellation. Fail soft: any
+      # failure is a GitHub warning (see the EXIT trap), never a red job;
+      # continue-on-error and the step timeout keep even a hang from delaying
+      # the WebGL2 uploads and the web.version bump below.
+      - name: Compile web (WebGPU)
+        id: webgpu_build
+        if: steps.changes.outputs.native-changed == 'true'
+        continue-on-error: true
+        timeout-minutes: 60
+        run: |
+          set -euo pipefail
+          WEB_ROOT="$GITHUB_WORKSPACE/thermion_dart/native/web"
+          filament_libs="$WEB_ROOT/lib/release"
+          finish() {
+            status=$?
+            if [ -d "$filament_libs.webgl2" ]; then
+              rm -rf "$filament_libs"
+              mv "$filament_libs.webgl2" "$filament_libs"
+            fi
+            if [ "$status" -ne 0 ]; then
+              echo "::warning::The WebGPU engine build failed; publishing the WebGL2 engines without thermion_dart-web-webgpu.zip (see the log of this step)."
+              echo "built=false" >> "$GITHUB_OUTPUT"
+            fi
+            exit "$status"
+          }
+          trap finish EXIT
+          trap 'exit 130' INT
+          trap 'exit 143' TERM
+          # Pin-aware URL ("web-webgpu/release" pin entry when present, else
+          # the legacy -webgpu key). The archive carries emdawnwebgpu_pkg.
+          curl -fL --retry 3 --retry-all-errors \
+            "$(dart thermion_dart/tool/filament_artifact_url.dart web-webgpu release)" \
+            -o "$RUNNER_TEMP/filament-web-webgpu.zip"
+          mv "$filament_libs" "$filament_libs.webgl2"
+          mkdir -p "$filament_libs"
+          unzip -o "$RUNNER_TEMP/filament-web-webgpu.zip" -d "$filament_libs"
+          test -f "$filament_libs/emdawnwebgpu_pkg/emdawnwebgpu.port.py"
+          emcmake cmake -S thermion_dart/native/web -B thermion_dart/native/web/build-webgpu \
+            -DCMAKE_BUILD_TYPE=Release -DTHERMION_ENABLE_WEBGPU=ON
+          cmake --build thermion_dart/native/web/build-webgpu --parallel 3
+          test -s thermion_dart/native/web/build-webgpu/build/out/thermion_dart.js
+          test -s thermion_dart/native/web/build-webgpu/build/out/thermion_dart.wasm
+          echo "WebGPU engine built."
+          echo "built=true" >> "$GITHUB_OUTPUT"
+
       - name: Package and upload web artifacts to R2
         id: publish_web
         # web_publish is set by the triage job: develop/tag pushes (the
         # original gate) or a force_full dispatch from any branch. The
-        # version may advance only after every engine variant is uploaded.
+        # version may advance only after every WebGL2 engine variant is
+        # uploaded; the WebGPU engine is uploaded best-effort afterwards.
         if: ${{ !inputs.verify && steps.changes.outputs.native-changed == 'true' && needs.triage.outputs.web_publish == 'true' }}
         env:
           AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
@@ -475,6 +530,28 @@ jobs:
                 --endpoint-url "$R2_ENDPOINT" --region auto
             )
           done
+          # WebGPU engine, same naming scheme (thermion_dart-<sha>-web-webgpu.zip,
+          # the artifact `backend: webgpu` apps fetch). Best-effort: the build
+          # step is fail-soft, so its output may be absent, and an upload
+          # failure must not block the pointer below — apps with backend:
+          # webgpu then keep the previously published engine. Chained with &&
+          # because errexit is suspended inside an `if` condition.
+          webgpu_out="$WEB_ROOT/build-webgpu/build/out"
+          if [ -s "$webgpu_out/thermion_dart.js" ] && [ -s "$webgpu_out/thermion_dart.wasm" ]; then
+            artifact="thermion_dart-${SHORT_SHA}-web-webgpu.zip"
+            if (
+              cd "$webgpu_out" &&
+              zip "$artifact" thermion_dart.js thermion_dart.wasm &&
+              aws s3 cp "$artifact" "s3://thermion/$artifact" \
+                --endpoint-url "$R2_ENDPOINT" --region auto
+            ); then
+              echo "Uploaded $artifact"
+            else
+              echo "::warning::Could not package or upload $artifact; the WebGL2 engines are published, but apps with backend: webgpu keep the previously published engine."
+            fi
+          else
+            echo "::warning::No WebGPU engine was built, so thermion_dart-${SHORT_SHA}-web-webgpu.zip was not uploaded (the WebGL2 engines are unaffected)."
+          fi
           # Publish the pointer only after all uploads succeeded.
           echo "$SHORT_SHA" > "$WEB_ROOT/web.version"
 
