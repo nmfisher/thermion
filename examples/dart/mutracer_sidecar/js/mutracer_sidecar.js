@@ -621,6 +621,10 @@ window.thermionBakeResult = () => bakeStartedPromise.then(() => bakePromise
 // Set once the bake finished: { width, height, rgba: Uint8Array (sRGB-encoded
 // atlas), linear: Float32Array (raw HDR mean), mips: [{ width, height, rgba }] }.
 window.thermionBakeAtlas = null;
+// The same bake as six one-face textures in face order (+Z, -Z, +Y, -Y, +X,
+// -X): [{ width, height, rgba, mips: [{ width, height, rgba }] }], each mip
+// chain built from that face's own pixels only. This is what Thermion uploads.
+window.thermionBakeFaces = null;
 
 async function start() {
   const bridge = JSON.parse(window.thermionSidecarScene);
@@ -874,6 +878,7 @@ async function start() {
         : null,
     }).then((result) => {
       window.thermionBakeAtlas = result.atlas;
+      window.thermionBakeFaces = result.faces;
       // Step 3b: the camera and path-traced image the Thermion frame of the
       // textured cube is compared with (Dart moves the camera; the harness
       // reads the image).

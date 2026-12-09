@@ -175,6 +175,9 @@ List<double> _mat4ToList(Matrix4 m) =>
 /// (f % 3), row (f ~/ 3); tile-local UV is (0,0) top-left, (1,1) bottom-right
 /// (row 0 = v 0). Every tile is inset by one texel so that no UV lands
 /// exactly on a tile border (floor(u * 384) would then pick the neighbour).
+/// These atlas UVs are the sidecar's bake mapping only (the raytrace scene
+/// never textures the cube); Thermion shows the bake as one texture per face
+/// ([faceGeometry]), never the composite atlas.
 class _CubeGeometry {
   /// Bake view size in px (`?bakesize`, bake mode only; default 256): the
   /// atlas is 3x2 tiles of this. Without ?bake the historical 128 is kept so
@@ -184,11 +187,6 @@ class _CubeGeometry {
       : 128;
   static double get atlasWidth => (3 * bakeSize).toDouble();
   static double get atlasHeight => (2 * bakeSize).toDouble();
-  /// 1 + floor(log2(max edge)): 768x512 -> 10 levels, 384x256 -> 9.
-  static int get mipLevels {
-    final longest = math.max(atlasWidth, atlasHeight);
-    return 1 + (math.log(longest) / math.ln2).floor();
-  }
 
   // Vertex positions and per-face normals, in cube.dart order.
   static const positions = <double>[
@@ -242,6 +240,23 @@ class _CubeGeometry {
         uvs: Float32List.fromList(uvs),
         indexType: IndexType.UINT,
       );
+
+  /// One cube face as its own geometry: 4 vertices with the same positions,
+  /// normals and triangles as face `face` of the shared cube, and UVs 0..1
+  /// over the face ((0,0) top-left ... (0,1) bottom-left, like the tile) so
+  /// that it shows exactly that face's baked texture.
+  static Geometry faceGeometry(int face) {
+    final v0 = 4 * face, i0 = 6 * face;
+    return Geometry(
+      Float32List.fromList(positions.sublist(3 * v0, 3 * v0 + 12)),
+      Uint16List.fromList([
+        for (var k = 0; k < 6; k++) indices[i0 + k] - v0,
+      ]),
+      normals: Float32List.fromList(normals.sublist(3 * v0, 3 * v0 + 12)),
+      uvs: Float32List.fromList(_tileUv),
+      indexType: IndexType.UINT,
+    );
+  }
 }
 
 Future<Map<String, Object?>> _describeScene() async {
@@ -308,10 +323,11 @@ Map<String, String> _queryParams() {
 }
 
 /// `?bake=1` (bake experiment, see README "Bake experiment - status"): the
-/// sidecar bakes the cube's atlas (js/mutracer_bake.js); once that is done the
-/// page switches to viewport mode and the cube shows the atlas there through
-/// an unlit textured material. Raytrace mode keeps the original lit material,
-/// so it looks exactly as without `?bake`. Off by default.
+/// sidecar bakes the cube (js/mutracer_bake.js) into one texture per face;
+/// once that is done the page switches to viewport mode and six one-face
+/// meshes with unlit textured materials replace the cube there. Raytrace
+/// mode keeps the original lit cube, so it looks exactly as without `?bake`.
+/// Off by default.
 bool _bakeEnabled() => _queryParams()['bake'] == '1';
 
 /// `?bakecompare=1` (with `?bake=1`): after the bake the camera jumps to the
@@ -323,13 +339,16 @@ bool _bakeCompare() => _queryParams()['bakecompare'] == '1';
 /// renderers. Default 1.0 (matte), so the baked atlas is view-independent.
 double _bakeRoughness() => double.tryParse(_queryParams()['bakerough'] ?? '') ?? 1.0;
 
-/// Waits for the sidecar's bake (window.thermionBakeResult()); the atlas
-/// pixels are read from window.thermionBakeAtlas, not from the result.
+/// Waits for the sidecar's bake (window.thermionBakeResult()); the face
+/// pixels are read from window.thermionBakeFaces, not from the result.
 Future<void> _awaitBakeResult() async {
   final promise = web.window
       .callMethod<JSPromise<JSObject>>('thermionBakeResult'.toJS);
   await promise.toDart;
 }
+
+/// A mip chain as the sidecar publishes it: level 0 first.
+typedef _MipLevels = List<({int width, int height, Uint8List rgba})>;
 
 Future<void> main() async {
   Logger.root.onRecord.listen(print);
@@ -412,34 +431,15 @@ Future<void> main() async {
       materialInstances: [cubeMaterial.materialInstance]);
   await cube.setTransform(_cubeTransform);
 
-  // Bake experiment (?bake=1): a second, unlit textured material shows the
-  // atlas the sidecar bakes. It is swapped onto the cube (material-instance
-  // swap, see applyCubeMaterial) only in viewport mode and only once the bake
-  // has finished; until then the cube keeps its original material.
+  // Bake experiment (?bake=1): once the sidecar's bake is done, six one-face
+  // meshes (same positions, normals and triangles as the cube, each with its
+  // own unlit textured material and its own clamped texture) replace the cube
+  // on screen in viewport mode only (see applyCubeMaterial); until then, and
+  // always in raytrace mode, the cube keeps its original material.
   final bake = _bakeEnabled();
   final bakeLog = Logger('mutracer_sidecar.bake');
-  Texture? atlasTexture;
-  TextureSampler? atlasSampler;
-  UbershaderMaterialInstance? bakeMaterial;
-  if (bake) {
-    bakeLog.info('createTexture atlas RGBA8 + mips (${_CubeGeometry.mipLevels} levels)');
-    atlasTexture = await app.createTexture(_CubeGeometry.atlasWidth.toInt(),
-        _CubeGeometry.atlasHeight.toInt(),
-        levels: _CubeGeometry.mipLevels,
-        textureFormat: TextureFormat.RGBA8);
-    bakeLog.info('createTextureSampler (trilinear)');
-    atlasSampler = await app.createTextureSampler(
-        minFilter: TextureMinFilter.LINEAR_MIPMAP_LINEAR,
-        magFilter: TextureMagFilter.LINEAR);
-    // baseColorUV must be given: the interface default (-1) reaches gltfio as
-    // 255 and its precondition check aborts the engine (native abort).
-    bakeLog.info('createUbershaderMaterial(unlit, baseColorTexture, baseColorUV 0)');
-    bakeMaterial = await app.createUbershaderMaterial(
-        unlit: true, hasBaseColorTexture: true, baseColorUV: 0);
-    await bakeMaterial.setBaseColorTexture(atlasTexture, atlasSampler);
-    await bakeMaterial.setBaseColorUV(0);
-    await bakeMaterial.setBaseColorFactor(1.0, 1.0, 1.0, 1.0);
-  }
+  final bakeTextures = <Texture>[]; // one per face, after the bake
+  final bakeFaces = <ThermionAsset>[]; // one mesh per face, after the bake
 
   final planeMaterial = await app.createUbershaderMaterial();
   await planeMaterial.setBaseColorFactor(
@@ -487,20 +487,28 @@ Future<void> main() async {
   final modeButton =
       web.document.querySelector('#mode_toggle') as web.HTMLButtonElement?;
 
-  // Bake experiment: the cube shows the baked atlas only in viewport mode and
-  // only once the bake is done; raytrace mode always keeps the original
-  // material (the sidecar's composite blends 15 % of Thermion's raster frame,
-  // so a textured cube there would ghost behind the path-traced one).
+  // Bake experiment: the baked one-face meshes replace the cube only in
+  // viewport mode and only once the bake is done; raytrace mode always shows
+  // the original cube (the sidecar's composite blends 15 % of Thermion's
+  // raster frame, so a textured cube there would ghost behind the path-traced
+  // one). thermion_dart maps one material instance to the one primitive of a
+  // geometry (setMaterialInstanceAt), so the six textures need six meshes;
+  // visibility is the renderable layer mask (0x1 = default layer, 0x0 hidden).
   var bakeReady = false;
-  MaterialInstance? cubeMaterialApplied = cubeMaterial.materialInstance;
+  var bakedFacesShown = false;
+  Future<void> setShown(ThermionAsset asset, bool shown) =>
+      app.renderableManager.setLayerMask(asset.entity, 0xFF, shown ? 0x1 : 0x0);
   Future<void> applyCubeMaterial() async {
-    final wanted = bakeReady && mode == RenderMode.viewport
-        ? bakeMaterial!.materialInstance
-        : cubeMaterial.materialInstance;
-    if (wanted == cubeMaterialApplied) return;
-    cubeMaterialApplied = wanted;
-    bakeLog.info(mode == RenderMode.viewport ? 'cube: baked material' : 'cube: original material');
-    await cube.setMaterialInstanceAt(wanted);
+    final wanted = bakeReady && mode == RenderMode.viewport;
+    if (wanted == bakedFacesShown) return;
+    bakedFacesShown = wanted;
+    bakeLog.info(wanted
+        ? 'cube: ${bakeFaces.length} baked one-face meshes'
+        : 'cube: original material');
+    await setShown(cube, !wanted);
+    for (final face in bakeFaces) {
+      await setShown(face, wanted);
+    }
   }
 
   void publishMode() {
@@ -804,54 +812,88 @@ Future<void> main() async {
 
   web.window.requestAnimationFrame(pump.toJS);
 
-  // --- Bake experiment (?bake=1): show the atlas on the cube -------------------
+  // --- Bake experiment (?bake=1): one clamped texture per cube face ---------
   if (bake) {
-    // window.thermionBakeAtlas is written by the sidecar when the bake is done
-    // (null before): read it only after the result promise has resolved.
-    JSObject atlasInfo() =>
-        web.window.getProperty<JSObject>('thermionBakeAtlas'.toJS);
-    // The atlas as a mip chain: level 0 first ({ width, height, rgba }).
-    List<({int width, int height, Uint8List rgba})> atlasMips() {
-      final mips = atlasInfo().getProperty<JSArray<JSObject>>('mips'.toJS).toDart;
+    // window.thermionBakeFaces is written by the sidecar when the bake is
+    // done (null before): read it only after the result promise resolved.
+    _MipLevels mipLevelsOf(JSArray<JSObject> levels) => [
+          for (final level in levels.toDart)
+            (
+              width: level.getProperty<JSNumber>('width'.toJS).toDartInt,
+              height: level.getProperty<JSNumber>('height'.toJS).toDartInt,
+              rgba: Uint8List.fromList(level.getProperty<JSUint8Array>('rgba'.toJS).toDart),
+            ),
+        ];
+    List<_MipLevels> bakeFacesData() {
+      final faces = web.window.getProperty<JSArray<JSObject>>('thermionBakeFaces'.toJS);
       return [
-        for (final level in mips)
-          (
-            width: level.getProperty<JSNumber>('width'.toJS).toDartInt,
-            height: level.getProperty<JSNumber>('height'.toJS).toDartInt,
-            rgba: Uint8List.fromList(level.getProperty<JSUint8Array>('rgba'.toJS).toDart),
-          ),
+        for (final face in faces.toDart)
+          mipLevelsOf(face.getProperty<JSArray<JSObject>>('mips'.toJS)),
       ];
     }
 
-    Future<void> upload(List<({int width, int height, Uint8List rgba})> mips,
-        {bool flipV = false}) async {
-      // Texture row 0 must be v = 0 (the atlas' top row); flipV re-uploads
-      // every level's rows bottom-first so the harness can tell the two
-      // conventions apart.
-      Uint8List rows(int w, int h, Uint8List rgba) {
-        final out = Uint8List(rgba.length);
-        for (var y = 0; y < h; y++) {
-          final src = (flipV ? h - 1 - y : y) * w * 4;
-          out.setRange(y * w * 4, (y + 1) * w * 4, rgba, src);
-        }
-        return out;
+    // Texture row 0 must be v = 0 (the face's top row); flipV re-uploads
+    // every level's rows bottom-first so the harness can tell the two
+    // conventions apart.
+    Uint8List rows(int w, int h, Uint8List rgba, bool flipV) {
+      final out = Uint8List(rgba.length);
+      for (var y = 0; y < h; y++) {
+        final src = (flipV ? h - 1 - y : y) * w * 4;
+        out.setRange(y * w * 4, (y + 1) * w * 4, rgba, src);
       }
+      return out;
+    }
 
-      await atlasTexture!.setMipChain([
-        for (final level in mips)
-          TextureMipLevel(
-              data: rows(level.width, level.height, level.rgba),
-              width: level.width,
-              height: level.height,
-              format: PixelDataFormat.RGBA,
-              type: PixelDataType.UBYTE),
-      ]);
+    Future<void> uploadFace(int f, _MipLevels mips, {bool flipV = false}) =>
+        bakeTextures[f].setMipChain([
+          for (final level in mips)
+            TextureMipLevel(
+                data: rows(level.width, level.height, level.rgba, flipV),
+                width: level.width,
+                height: level.height,
+                format: PixelDataFormat.RGBA,
+                type: PixelDataType.UBYTE),
+        ]);
+
+    // Six textures (one per face, each with its own mip chain), one sampler
+    // that clamps to the face's own edges (trilinear; wrap modes explicit),
+    // and six one-face meshes with their own unlit textured material.
+    Future<void> createBakeFaces(List<_MipLevels> faces) async {
+      bakeLog.info('createTextureSampler (trilinear, CLAMP_TO_EDGE)');
+      final sampler = await app.createTextureSampler(
+          minFilter: TextureMinFilter.LINEAR_MIPMAP_LINEAR,
+          magFilter: TextureMagFilter.LINEAR,
+          wrapS: TextureWrapMode.CLAMP_TO_EDGE,
+          wrapT: TextureWrapMode.CLAMP_TO_EDGE,
+          wrapR: TextureWrapMode.CLAMP_TO_EDGE);
+      for (var f = 0; f < 6 && f < faces.length; f++) {
+        final mips = faces[f];
+        bakeLog.info('face $f: createTexture ${mips.first.width}x'
+            '${mips.first.height} RGBA8 + ${mips.length} mip levels');
+        final texture = await app.createTexture(mips.first.width, mips.first.height,
+            levels: mips.length, textureFormat: TextureFormat.RGBA8);
+        bakeTextures.add(texture);
+        await uploadFace(f, mips);
+        // baseColorUV must be given: the interface default (-1) reaches
+        // gltfio as 255 and its precondition check aborts the engine.
+        bakeLog.info('face $f: createUbershaderMaterial(unlit, baseColorTexture, baseColorUV 0)');
+        final material = await app.createUbershaderMaterial(
+            unlit: true, hasBaseColorTexture: true, baseColorUV: 0);
+        await material.setBaseColorTexture(texture, sampler);
+        await material.setBaseColorUV(0);
+        await material.setBaseColorFactor(1.0, 1.0, 1.0, 1.0);
+        final asset = await viewer.createGeometry(_CubeGeometry.faceGeometry(f),
+            materialInstances: [material.materialInstance]);
+        await asset.setTransform(_cubeTransform);
+        await setShown(asset, false); // shown by applyCubeMaterial (viewport mode)
+        bakeFaces.add(asset);
+      }
     }
 
     unawaited(() async {
       await _awaitBakeResult();
-      final mips = atlasMips();
-      await upload(mips);
+      final faces = bakeFacesData();
+      await createBakeFaces(faces);
       if (_bakeCompare()) {
         // Headless comparison only (?bakecompare=1): place the orbit camera at
         // the sidecar's held-out view so the raster frame can be compared with
@@ -875,17 +917,21 @@ Future<void> main() async {
         await camera.setProjectionFromVerticalFieldOfView(
             fov, 0.1, 100.0, canvas.width / canvas.height);
         cameraDirty = true; // applied by the next pump frame
-        // Re-upload with the rows flipped (harness: which row convention is right?).
+        // Re-upload every face with the rows flipped (harness: which row
+        // convention is right?). Name kept from the atlas version.
         web.window.setProperty('thermionBakeFlipAtlas'.toJS, ((JSBoolean flip) {
-          return upload(mips, flipV: flip.toDart).toJS;
+          return Future.wait([
+            for (var f = 0; f < faces.length; f++) uploadFace(f, faces[f], flipV: flip.toDart),
+          ]).toJS;
         }).toJS);
       }
-      // Show the result: viewport mode with the textured cube; the camera
+      // Show the result: viewport mode with the baked faces; the camera
       // stays exactly where it is.
       bakeReady = true;
       mode = RenderMode.viewport;
       publishMode();
-      atlasInfo().setProperty('applied'.toJS, true.toJS);
+      // Marker the harness waits for (kept on the human-facing atlas object).
+      web.window.getProperty<JSObject>('thermionBakeAtlas'.toJS).setProperty('applied'.toJS, true.toJS);
     }().catchError((Object error) {
       _fail('Bake (Thermion side) failed: $error');
     }));

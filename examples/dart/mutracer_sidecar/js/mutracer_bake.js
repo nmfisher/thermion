@@ -11,8 +11,11 @@
 // DENOISED display-linear colour MuTracer's display tone-maps to; the atlas
 // shown in Thermion is the latter with the display's sRGB encoding, so
 // viewport and raytrace mode show the same colours. Empty texels are filled
-// from covered neighbours, a box-filtered mip chain is built, and the result
-// is exposed as RGBA8 levels plus a PNG (never downloaded automatically).
+// from covered neighbours. The result is exported as SIX one-face textures
+// (window.thermionBakeFaces: face order +Z, -Z, +Y, -Y, +X, -X), each with a
+// box-filtered mip chain built from that face's own pixels only, so that no
+// sampler or mip level can mix one face's colour into another at a cube edge
+// (the 3x2 atlas is kept for humans, with a PNG that is never downloaded).
 //
 // SELF-CHECK A compares, for cube pixels of a 15th held-out view (and for the
 // baked views as a baseline), the atlas texel with the display-encoded beauty
@@ -272,6 +275,26 @@ export function buildMips(width, height, rgba) {
 }
 
 /**
+ * The atlas tiles as six one-face images in face order (+Z, -Z, +Y, -Y, +X,
+ * -X), each with its own box-filtered mip chain (level 0 first) built from
+ * that face's pixels only. This is what Thermion uploads: one texture per
+ * cube face, clamped to its own edges.
+ */
+export function splitFaces(atlasRgba, width, height, tile) {
+  const faces = [];
+  for (let f = 0; f < 6; f++) {
+    const col = f % 3, row = Math.floor(f / 3);
+    const rgba = new Uint8Array(tile * tile * 4);
+    for (let y = 0; y < tile; y++) {
+      const src = ((row * tile + y) * width + col * tile) * 4;
+      rgba.set(atlasRgba.subarray(src, src + tile * 4), y * tile * 4);
+    }
+    faces.push({ face: f, width: tile, height: tile, rgba, mips: buildMips(tile, tile, rgba) });
+  }
+  return faces;
+}
+
+/**
  * SELF-CHECK A. For every cube pixel of the view: the atlas texel (RGBA8)
  * against the display-encoded beauty pixel (`display`: display-linear RGBA).
  * The per-pixel difference is the mean absolute difference of the three
@@ -494,6 +517,7 @@ export async function runBake({
       for (let c = 0; c < 3; c++) atlasLinear[3 * i + c] /= linear.count[i];
     }
     const mips = buildMips(width, height, atlasRgba);
+    const faces = splitFaces(atlasRgba, width, height, tile);
     const png = await encodePng(width, height, atlasRgba);
 
     setStatus('Bake: self-check A (held-out view)\u2026');
@@ -557,6 +581,9 @@ export async function runBake({
       bakedConverged: bakedRef ? { ...compareView(bakedRef.texels, atlasRgba, bakedRef.display.data), ...linearMeans(bakedRef.hdr.data, bakedRef.texels, atlasLinear) } : null,
       heldOutLinear: linearMeans(held.hdr.data, held.texels, atlasLinear),
       png,
+      // Six one-face textures (what Thermion uploads) and, for humans only,
+      // the 3x2 composite with its shared (seam-prone) mip chain.
+      faces,
       atlas: { rgba: atlasRgba, linear: atlasLinear, mips },
       heldOutImage,
       heldOutCamera,
