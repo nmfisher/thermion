@@ -415,6 +415,9 @@ export async function faceMap({ engine, cube, camera, width, height, samples = 1
  * a sampler that does NOT clamp per tile (it mixes the neighbour tile; its
  * mip chain is the box filter over the whole atlas), i.e. the before/after
  * of "patches along the cube edges". Mean absolute RGB difference, 0-255.
+ * `gradient` is the same difference between 4 and 8 texels inside (no edge
+ * involved): at coarse levels 4 texels is a long way across a lit face, so
+ * the face's own colour change is reported next to the edge number.
  */
 export function seamCheck(faces, atlas, { samples = 64, levels = [0, 2, 5], insetTexels = 4 } = {}) {
   const whole = (level) => [0, 0, level.width - 1, level.height - 1];
@@ -434,7 +437,11 @@ export function seamCheck(faces, atlas, { samples = 64, levels = [0, 2, 5], inse
       // 4 texels of this level, capped at the face centre (coarse levels of a
       // small face are only a few texels wide).
       const o = Math.min(insetTexels / w, 0.5), ov = Math.min(insetTexels / h, 0.5);
-      let total = 0, max = 0, n = 0;
+      // `gradient` = the same measurement between 4 and 8 texels inside (no
+      // edge involved): what a face's own colour change over that distance
+      // costs, so the two numbers can be read side by side.
+      const o8 = Math.min(2 * insetTexels / w, 0.5), ov8 = Math.min(2 * insetTexels / h, 0.5);
+      let total = 0, max = 0, n = 0, grad = 0;
       for (const edge of edges) {
         for (let k = 0; k < samples; k++) {
           const t = samples > 1 ? k / (samples - 1) : 0.5;
@@ -443,9 +450,11 @@ export function seamCheck(faces, atlas, { samples = 64, levels = [0, 2, 5], inse
           const b = sampleTrilinear(mips, ...toImage(ui, vi), level, boundsOf);
           const d = meanAbs(a, b);
           total += d; max = Math.max(max, d); n++;
+          const [, , u8, v8] = edge.at(t, edge.name.startsWith('u') ? o8 : ov8);
+          grad += meanAbs(b, sampleTrilinear(mips, ...toImage(u8, v8), level, boundsOf));
         }
       }
-      out.push({ face, level, meanAbsDiff: +(total / n).toFixed(2), maxAbsDiff: +max.toFixed(1) });
+      out.push({ face, level, meanAbsDiff: +(total / n).toFixed(2), maxAbsDiff: +max.toFixed(1), gradient: +(grad / n).toFixed(2) });
     }
     return out;
   };
@@ -460,7 +469,12 @@ export function seamCheck(faces, atlas, { samples = 64, levels = [0, 2, 5], inse
   // have are left out).
   const perLevel = (entries) => levels.filter((level) => entries.some((e) => e.level === level)).map((level) => {
     const of = entries.filter((e) => e.level === level);
-    return { level, meanAbsDiff: +(of.reduce((s, e) => s + e.meanAbsDiff, 0) / of.length).toFixed(2), maxAbsDiff: Math.max(...of.map((e) => e.maxAbsDiff)) };
+    return {
+      level,
+      meanAbsDiff: +(of.reduce((s, e) => s + e.meanAbsDiff, 0) / of.length).toFixed(2),
+      maxAbsDiff: Math.max(...of.map((e) => e.maxAbsDiff)),
+      gradient: +(of.reduce((s, e) => s + e.gradient, 0) / of.length).toFixed(2),
+    };
   });
   return { samples, levels, insetTexels, perFace, atlasPerFace, perLevel: perLevel(perFace), atlasPerLevel: perLevel(atlasPerFace) };
 }
