@@ -100,6 +100,9 @@ const blend = Math.min(1, Math.max(0, Number(query.get('blend') ?? 0.85)));
 const exposure = Number(query.get('exposure')) || 1;
 const bakeEnabled = query.get('bake') === '1';
 const bakeSamples = Math.max(1, Number(query.get('bakesamples')) || 16);
+// ?bakecompare=1 (headless harness only): also render the held-out comparison
+// image and publish window.thermionBakeHeldOut (see README).
+const bakeCompare = query.get('bakecompare') === '1';
 
 // Interactive policy (MuTracer RenderLoop defaults): the preview accumulates a
 // few samples while it is on screen, a camera edit is followed by a short idle
@@ -856,7 +859,9 @@ async function start() {
       samples: bakeSamples,
       setStatus,
       log,
-      compareSize: { width: Math.round(bridge.width / 2), height: Math.round(bridge.height / 2) },
+      compareSize: bakeCompare
+        ? { width: Math.round(bridge.width / 2), height: Math.round(bridge.height / 2) }
+        : null,
     }).then((result) => {
       window.thermionBakeAtlas = result.atlas;
       // Step 3b: the camera and path-traced image the Thermion frame of the
@@ -868,7 +873,7 @@ async function start() {
         views: result.views.length, msTotal: result.msTotal, msPerView: result.msPerView,
         coveragePerFace: result.coveragePerFace, fillPasses: result.fillPasses,
         texelsStillEmpty: result.texelsStillEmpty, badTrianglePixels: result.badTrianglePixels,
-        png: result.png, // Uint8Array PNG of the atlas (also downloaded)
+        png: result.png, // Uint8Array PNG of the atlas (never downloaded automatically)
         heldOut: result.heldOut, baked: result.baked, bakedViewIndex: result.bakedViewIndex,
         bakedPerView: result.bakedPerView,
         refSamples: result.refSamples, axisVsCorner: result.axisVsCorner,
@@ -879,15 +884,9 @@ async function start() {
       const { png, ...numbers } = summary;
       log(`RESULT ${JSON.stringify({ ...numbers, pngBytes: png.length })}`);
       console.log('[bake] ' + JSON.stringify(numbers)); // marker for the headless harness
-      // Download the atlas PNG (mutracer_bake_atlas.png).
-      const url = URL.createObjectURL(new Blob([result.png], { type: 'image/png' }));
-      const a = document.createElement('a');
-      a.href = url; a.download = 'mutracer_bake_atlas.png';
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 10000);
-      setStatus(`Bake done: ${result.views.length} views, ${result.samples} spp, ${result.msTotal} ms total. ` +
+      // The PNG stays in the result of window.thermionBakeResult(); nothing is
+      // downloaded automatically.
+      setStatus(`Bake done: ${result.views.length} views, ${result.samples} spp, ${result.msTotal} ms. ` +
         `Self-check A (held-out view): mean |diff| ${result.heldOut.meanAbsDiff}, ${result.heldOut.pctOver16}% over 16.`);
       return summary;
     }, (error) => {

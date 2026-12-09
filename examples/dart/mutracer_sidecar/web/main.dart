@@ -83,6 +83,7 @@ final _sunDirection = Vector3(-0.6, -1.0, -0.4)..normalize();
 const _sunIntensityLux = 40000.0;
 const _skyColor = [0.35, 0.45, 0.60];
 const _cubeBaseColor = [0.85, 0.30, 0.20];
+final _cubeRoughness = _bakeEnabled() ? _bakeRoughness() : 0.35;
 const _planeBaseColor = [0.75, 0.75, 0.72];
 const _fovDegrees = 45.0;
 
@@ -246,7 +247,7 @@ Future<Map<String, Object?>> _describeScene() async {
         'transform': _mat4ToList(_cubeTransform),
         'baseColor': _cubeBaseColor,
         'metallic': 0.0,
-        'roughness': 0.35,
+        'roughness': _cubeRoughness,
       },
       {
         'name': 'ground',
@@ -289,14 +290,26 @@ RenderMode _initialMode() {
   return params['mode'] == 'viewport' ? RenderMode.viewport : RenderMode.raytrace;
 }
 
-/// `?bake=1` (bake experiment, step 3): the sidecar bakes the cube's atlas
-/// (js/mutracer_bake.js) and the cube shows it through an unlit textured
-/// material instead of the lit ubershader. Off by default.
-bool _bakeEnabled() {
+Map<String, String> _queryParams() {
   final query = web.window.location.search;
-  final params = Uri.splitQueryString(query.startsWith('?') ? query.substring(1) : query);
-  return params['bake'] == '1';
+  return Uri.splitQueryString(query.startsWith('?') ? query.substring(1) : query);
 }
+
+/// `?bake=1` (bake experiment, see README "Bake experiment - status"): the
+/// sidecar bakes the cube's atlas (js/mutracer_bake.js); once that is done the
+/// page switches to viewport mode and the cube shows the atlas there through
+/// an unlit textured material. Raytrace mode keeps the original lit material,
+/// so it looks exactly as without `?bake`. Off by default.
+bool _bakeEnabled() => _queryParams()['bake'] == '1';
+
+/// `?bakecompare=1` (with `?bake=1`): after the bake the camera jumps to the
+/// sidecar's held-out view so the harness can compare Thermion's raster frame
+/// of the textured cube with the path-traced image (headless only).
+bool _bakeCompare() => _queryParams()['bakecompare'] == '1';
+
+/// `?bakerough=R` (with `?bake=1`): the cube's roughness in bake mode, in both
+/// renderers. Default 1.0 (matte), so the baked atlas is view-independent.
+double _bakeRoughness() => double.tryParse(_queryParams()['bakerough'] ?? '') ?? 1.0;
 
 /// Waits for the sidecar's bake (window.thermionBakeResult()); the atlas
 /// pixels are read from window.thermionBakeAtlas, not from the result.
@@ -377,16 +390,27 @@ Future<void> main() async {
   ));
   await viewer.setShadowsEnabled(true);
 
-  // Bake experiment (?bake=1): an unlit ubershader material with a
-  // base-colour texture shows the atlas the sidecar bakes (uploaded by
-  // _applyBake below, once the bake finishes; until then it is black).
+  // The cube's original lit material (the only one without ?bake).
+  final cubeMaterial = await app.createUbershaderMaterial();
+  await cubeMaterial.setBaseColorFactor(
+      _cubeBaseColor[0], _cubeBaseColor[1], _cubeBaseColor[2], 1.0);
+  await cubeMaterial.setMetallicFactor(0.0);
+  await cubeMaterial.setRoughnessFactor(_cubeRoughness);
+  final cube = await viewer.createGeometry(_CubeGeometry.thermion(), // bake: same mesh as the sidecar
+      materialInstances: [cubeMaterial.materialInstance]);
+  await cube.setTransform(_cubeTransform);
+
+  // Bake experiment (?bake=1): a second, unlit textured material shows the
+  // atlas the sidecar bakes. It is swapped onto the cube (material-instance
+  // swap, see applyCubeMaterial) only in viewport mode and only once the bake
+  // has finished; until then the cube keeps its original material.
   final bake = _bakeEnabled();
   final bakeLog = Logger('mutracer_sidecar.bake');
   Texture? atlasTexture;
   TextureSampler? atlasSampler;
-  UbershaderMaterialInstance? cubeMaterial;
+  UbershaderMaterialInstance? bakeMaterial;
   if (bake) {
-    bakeLog.info('createTexture 384x256 RGBA8');
+    bakeLog.info('createTexture atlas RGBA8');
     atlasTexture = await app.createTexture(_CubeGeometry.atlasWidth.toInt(),
         _CubeGeometry.atlasHeight.toInt(),
         textureFormat: TextureFormat.RGBA8);
@@ -395,25 +419,12 @@ Future<void> main() async {
     // baseColorUV must be given: the interface default (-1) reaches gltfio as
     // 255 and its precondition check aborts the engine (native abort).
     bakeLog.info('createUbershaderMaterial(unlit, baseColorTexture, baseColorUV 0)');
-    cubeMaterial = await app.createUbershaderMaterial(
+    bakeMaterial = await app.createUbershaderMaterial(
         unlit: true, hasBaseColorTexture: true, baseColorUV: 0);
-    bakeLog.info('setBaseColorTexture');
-    await cubeMaterial.setBaseColorTexture(atlasTexture, atlasSampler);
-    bakeLog.info('setBaseColorUV 0');
-    await cubeMaterial.setBaseColorUV(0);
+    await bakeMaterial.setBaseColorTexture(atlasTexture, atlasSampler);
+    await bakeMaterial.setBaseColorUV(0);
+    await bakeMaterial.setBaseColorFactor(1.0, 1.0, 1.0, 1.0);
   }
-  cubeMaterial ??= await app.createUbershaderMaterial();
-  if (bake) {
-    await cubeMaterial.setBaseColorFactor(1.0, 1.0, 1.0, 1.0);
-  } else {
-    await cubeMaterial.setBaseColorFactor(
-        _cubeBaseColor[0], _cubeBaseColor[1], _cubeBaseColor[2], 1.0);
-    await cubeMaterial.setMetallicFactor(0.0);
-    await cubeMaterial.setRoughnessFactor(0.35);
-  }
-  final cube = await viewer.createGeometry(_CubeGeometry.thermion(), // bake: same mesh as the sidecar
-      materialInstances: [cubeMaterial.materialInstance]);
-  await cube.setTransform(_cubeTransform);
 
   final planeMaterial = await app.createUbershaderMaterial();
   await planeMaterial.setBaseColorFactor(
@@ -461,8 +472,25 @@ Future<void> main() async {
   final modeButton =
       web.document.querySelector('#mode_toggle') as web.HTMLButtonElement?;
 
+  // Bake experiment: the cube shows the baked atlas only in viewport mode and
+  // only once the bake is done; raytrace mode always keeps the original
+  // material (the sidecar's composite blends 15 % of Thermion's raster frame,
+  // so a textured cube there would ghost behind the path-traced one).
+  var bakeReady = false;
+  MaterialInstance? cubeMaterialApplied = cubeMaterial.materialInstance;
+  Future<void> applyCubeMaterial() async {
+    final wanted = bakeReady && mode == RenderMode.viewport
+        ? bakeMaterial!.materialInstance
+        : cubeMaterial.materialInstance;
+    if (wanted == cubeMaterialApplied) return;
+    cubeMaterialApplied = wanted;
+    bakeLog.info(mode == RenderMode.viewport ? 'cube: baked material' : 'cube: original material');
+    await cube.setMaterialInstanceAt(wanted);
+  }
+
   void publishMode() {
     web.window.setProperty('thermionSidecarMode'.toJS, mode.name.toJS);
+    if (bake) unawaited(applyCubeMaterial());
     if (modeLabel != null) {
       modeLabel.textContent = 'mode: ${mode.name} · $_controlsHint';
     }
@@ -761,7 +789,7 @@ Future<void> main() async {
 
   web.window.requestAnimationFrame(pump.toJS);
 
-  // --- Bake experiment (?bake=1): show the atlas on the cube (step 3) --------
+  // --- Bake experiment (?bake=1): show the atlas on the cube -------------------
   if (bake) {
     // window.thermionBakeAtlas is written by the sidecar when the bake is done
     // (null before): read it only after the result promise has resolved.
@@ -788,31 +816,39 @@ Future<void> main() async {
       await _awaitBakeResult();
       final rgba = atlasRgba();
       await upload(rgba);
-      // 3b: place the orbit camera at the sidecar's held-out view so the
-      // raster frame can be compared with the path-traced image.
-      final heldOut = web.window.getProperty<JSObject>('thermionBakeHeldOut'.toJS);
-      final cam = heldOut.getProperty<JSObject>('camera'.toJS);
-      List<double> vec(String name) => cam
-          .getProperty<JSArray<JSNumber>>(name.toJS)
-          .toDart
-          .map((n) => n.toDartDouble)
-          .toList();
-      final position = vec('position'), target = vec('target');
-      final fov = cam.getProperty<JSNumber>('fov'.toJS).toDartDouble;
-      final view = _OrbitState.fromPosition(
-          Vector3(position[0], position[1], position[2]),
-          Vector3(target[0], target[1], target[2]));
-      orbit.focus.setFrom(view.focus);
-      orbit.distance = view.distance;
-      orbit.yaw = view.yaw;
-      orbit.pitch = view.pitch;
-      await camera.setProjectionFromVerticalFieldOfView(
-          fov, 0.1, 100.0, canvas.width / canvas.height);
-      cameraDirty = true; // applied by the next pump frame
-      // Re-upload with the rows flipped (harness: which row convention is right?).
-      web.window.setProperty('thermionBakeFlipAtlas'.toJS, ((JSBoolean flip) {
-        return upload(rgba, flipV: flip.toDart).toJS;
-      }).toJS);
+      if (_bakeCompare()) {
+        // Headless comparison only (?bakecompare=1): place the orbit camera at
+        // the sidecar's held-out view so the raster frame can be compared with
+        // the path-traced image.
+        final heldOut = web.window.getProperty<JSObject>('thermionBakeHeldOut'.toJS);
+        final cam = heldOut.getProperty<JSObject>('camera'.toJS);
+        List<double> vec(String name) => cam
+            .getProperty<JSArray<JSNumber>>(name.toJS)
+            .toDart
+            .map((n) => n.toDartDouble)
+            .toList();
+        final position = vec('position'), target = vec('target');
+        final fov = cam.getProperty<JSNumber>('fov'.toJS).toDartDouble;
+        final view = _OrbitState.fromPosition(
+            Vector3(position[0], position[1], position[2]),
+            Vector3(target[0], target[1], target[2]));
+        orbit.focus.setFrom(view.focus);
+        orbit.distance = view.distance;
+        orbit.yaw = view.yaw;
+        orbit.pitch = view.pitch;
+        await camera.setProjectionFromVerticalFieldOfView(
+            fov, 0.1, 100.0, canvas.width / canvas.height);
+        cameraDirty = true; // applied by the next pump frame
+        // Re-upload with the rows flipped (harness: which row convention is right?).
+        web.window.setProperty('thermionBakeFlipAtlas'.toJS, ((JSBoolean flip) {
+          return upload(rgba, flipV: flip.toDart).toJS;
+        }).toJS);
+      }
+      // Show the result: viewport mode with the textured cube; the camera
+      // stays exactly where it is.
+      bakeReady = true;
+      mode = RenderMode.viewport;
+      publishMode();
       atlasInfo().setProperty('applied'.toJS, true.toJS);
     }().catchError((Object error) {
       _fail('Bake (Thermion side) failed: $error');
