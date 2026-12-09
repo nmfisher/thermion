@@ -450,7 +450,9 @@ jobs:
       # + WebGPU-enabled libraries) is extracted there only for this step, and
       # the WebGL2 libraries that the builds above and the cache step use are
       # restored on exit — success, failure or cancellation. Fail soft: any
-      # failure is a GitHub warning (see the EXIT trap), never a red job.
+      # failure is a GitHub warning (see the EXIT trap), never a red job;
+      # continue-on-error and the step timeout keep even a hang from delaying
+      # the WebGL2 uploads and the web.version bump below.
       - name: Compile web (WebGPU)
         id: webgpu_build
         if: steps.changes.outputs.native-changed == 'true'
