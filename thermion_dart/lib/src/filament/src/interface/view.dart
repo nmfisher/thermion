@@ -474,6 +474,12 @@ abstract class View<T> extends NativeHandle<T> {
 
   Future<Viewport> getViewport();
   Future setViewport(int width, int height);
+
+  /// Sets the rectangle in which this view renders, in pixels.
+  ///
+  /// The origin is the bottom-left corner of the canvas. Call
+  /// [setViewport] with the full canvas size to return to the full canvas.
+  Future setViewportRect(int left, int bottom, int width, int height);
   Future<RenderTarget?> getRenderTarget();
 
   /// Binds a render target directly to this Filament view.

@@ -79,6 +79,22 @@ class FFIView extends View<Pointer<TView>> {
     await _highlightOverlayManager?.setViewport(width, height);
   }
 
+  @override
+  Future setViewportRect(int left, int bottom, int width, int height) async {
+    if (left < 0 || bottom < 0 || width < 0 || height < 0) {
+      throw ArgumentError(
+        'Viewport rectangle values must be non-negative: '
+        'left=$left, bottom=$bottom, width=$width, height=$height',
+      );
+    }
+    await withVoidCallback(
+      (requestId, cb) =>
+          View_setViewportRectJobThread(_app.jobThreadHandle, view, left, bottom, width, height, requestId, cb),
+    );
+
+    await _highlightOverlayManager?.setViewportRect(left, bottom, width, height);
+  }
+
   Future<RenderTarget?> getRenderTarget() async {
     return renderTarget;
   }
