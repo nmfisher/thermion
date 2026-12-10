@@ -2423,6 +2423,142 @@ void main() async {
       }
     });
 
+    test('setViewportRect round-trips and setViewport restores the full canvas', () async {
+      final app = FilamentApp.instance!;
+      final view = await app.createView();
+      try {
+        await view.setViewportRect(10, 20, 300, 400);
+        var vp = await view.getViewport();
+        expect(vp.left, 10);
+        expect(vp.bottom, 20);
+        expect(vp.width, 300);
+        expect(vp.height, 400);
+
+        await view.setViewport(500, 500);
+        vp = await view.getViewport();
+        expect(vp.left, 0);
+        expect(vp.bottom, 0);
+        expect(vp.width, 500);
+        expect(vp.height, 500);
+
+        // Negative values are rejected before any native call.
+        await expectLater(view.setViewportRect(-1, 0, 10, 10), throwsArgumentError);
+        await expectLater(view.setViewportRect(0, 0, 10, -1), throwsArgumentError);
+        vp = await view.getViewport();
+        expect(vp.left, 0);
+        expect(vp.bottom, 0);
+        expect(vp.width, 500);
+        expect(vp.height, 500);
+      } finally {
+        await app.destroyView(view);
+      }
+    });
+
+    test('setViewportRect renders only into the left half of the render target', () async {
+      final app = FilamentApp.instance!;
+      const width = 128;
+      const height = 128;
+      final swapChain = await app.createHeadlessSwapChain(width, height);
+      final renderTarget = await app.createRenderTarget(width, height) as FFIRenderTarget;
+      final scene = await app.createScene() as FFIScene;
+      final camera = await app.createCamera() as FFICamera;
+      // 45 degree vertical FOV: from (0, 0, 10) the 2-unit cube spans roughly
+      // a quarter of the viewport height, so it sits well inside the left half.
+      await camera.setProjectionFromVerticalFieldOfView(45, 0.1, 100, 1.0);
+      await camera.lookAt(Vector3(0, 0, 10));
+
+      final view = await app.createView() as FFIView;
+      await view.setScene(scene);
+      await view.setCamera(camera);
+      await view.setViewport(width, height);
+      await view.setPostProcessing(false);
+      await view.setFrustumCullingEnabled(false);
+      await view.setRenderTarget(renderTarget);
+      await app.renderManager.attach(view, swapChain);
+
+      final materialInstance = await app.createUnlitMaterialInstance();
+      await materialInstance.setParameterFloat4("baseColorFactor", 1, 0, 0, 1);
+      final cube = await app.createGeometry(GeometryUtils.cube(flipUvs: true), materialInstances: [materialInstance]);
+      await scene.add(cube);
+
+      // Opaque blue clear colour; the cube is opaque red.
+      await app.setClearOptions(0, 0, 1, 1);
+
+      List<int> pixelAt(Uint8List buffer, int x, int y) {
+        final idx = (y * width + x) * 4;
+        return [buffer[idx], buffer[idx + 1], buffer[idx + 2], buffer[idx + 3]];
+      }
+
+      void expectRed(List<int> px, String where) {
+        expect(px[0], greaterThan(200), reason: '$where: expected red, got $px');
+        expect(px[2], lessThan(50), reason: '$where: expected red, got $px');
+      }
+
+      void expectBlue(List<int> px, String where) {
+        expect(px[0], lessThan(50), reason: '$where: expected cleared blue, got $px');
+        expect(px[2], greaterThan(200), reason: '$where: expected cleared blue, got $px');
+      }
+
+      // Reads the whole render target; with [render] false the current
+      // contents are read back without rendering again.
+      Future<Uint8List> readTarget({bool render = true}) async {
+        final captured = await app.capture(
+          swapChain,
+          view: view,
+          render: render,
+          captureRenderTarget: true,
+          pixelDataFormat: PixelDataFormat.RGBA,
+          pixelDataType: PixelDataType.UBYTE,
+        );
+        expect(captured, hasLength(1));
+        final buffer = captured.single.$2;
+        expect(buffer.lengthInBytes, width * height * 4);
+        return buffer;
+      }
+
+      try {
+        // Full viewport: the cube is at the centre of the target.
+        final full = await readTarget();
+        expectRed(pixelAt(full, width ~/ 2, height ~/ 2), 'full viewport centre');
+        expectBlue(pixelAt(full, width * 3 ~/ 4, height ~/ 2), 'full viewport right half');
+
+        // Left half only: clear and render, then read the full target.
+        await view.setViewportRect(0, 0, width ~/ 2, height);
+        await app.render();
+        await app.flush();
+        await view.setViewport(width, height);
+        final half = await readTarget(render: false);
+        // The object now renders at the centre of the left half.
+        expectRed(pixelAt(half, width ~/ 4, height ~/ 2), 'left half centre');
+        // A pixel that was red with the full viewport lies inside the
+        // rectangle and has been cleared.
+        expectBlue(pixelAt(half, width ~/ 2 - 8, height ~/ 2), 'inside rectangle, cleared');
+        // The right half shows only the cleared colour.
+        expectBlue(pixelAt(half, width * 3 ~/ 4, height ~/ 2), 'right half centre');
+
+        // Back to the full canvas.
+        await app.render();
+        await app.flush();
+        final restored = await readTarget(render: false);
+        expectRed(pixelAt(restored, width ~/ 2, height ~/ 2), 'restored centre');
+        expectBlue(pixelAt(restored, width ~/ 4, height ~/ 2), 'restored left quarter');
+      } finally {
+        await app.renderManager.detachAll(swapChain);
+        await app.flush();
+        await scene.remove(cube);
+        await app.destroyAsset(cube);
+        await materialInstance.destroy();
+        await view.setRenderTarget(null);
+        await view.setCamera(null);
+        await view.setScene(null);
+        await app.destroyView(view);
+        await camera.destroy();
+        await app.destroyScene(scene);
+        await renderTarget.destroy();
+        await app.destroySwapChain(swapChain);
+      }
+    });
+
     test('concurrent render loop and 20 capture calls with async beforeRender', () async {
       final app = FilamentApp.instance!;
       final swapChain = await app.createHeadlessSwapChain(64, 64);
