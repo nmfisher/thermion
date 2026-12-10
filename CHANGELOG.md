@@ -4,6 +4,17 @@ Earlier entries are consolidated. [Original detailed history](https://github.com
 
 ## Unreleased
 
+### Added
+
+#### Sub-rectangle viewports
+
+`View.setViewportRect(left, bottom, width, height)` renders a view into a
+sub-rectangle of its canvas (in pixels, origin at the bottom-left corner), for
+picture-in-picture tiles and side-by-side layouts; `setViewport(width, height)`
+returns the view to the full canvas. This goes through a new native job-thread
+function (`View_setViewportRectJobThread`), so web apps need a web engine built
+from this change or later: the published engine does not contain it.
+
 ### Known issues
 
 #### Linux X11 OpenGL startup on older drivers
