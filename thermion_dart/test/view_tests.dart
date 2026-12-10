@@ -2454,7 +2454,7 @@ void main() async {
       }
     });
 
-    test('setViewportRect renders only into the left half of the render target', () async {
+    test('setViewportRect renders only into its rectangle and draws nothing outside it', () async {
       final app = FilamentApp.instance!;
       const width = 128;
       const height = 128;
@@ -2516,6 +2516,20 @@ void main() async {
         return buffer;
       }
 
+      // Describes the first pixel of the half starting at [startX] that
+      // differs between [a] and [b], or null when that half is identical.
+      String? firstChangedPixel(Uint8List a, Uint8List b, int startX) {
+        final halfWidth = width ~/ 2;
+        for (var y = 0; y < height; y++) {
+          for (var x = startX; x < startX + halfWidth; x++) {
+            if (pixelAt(a, x, y).join(',') != pixelAt(b, x, y).join(',')) {
+              return '($x, $y): ${pixelAt(a, x, y)} -> ${pixelAt(b, x, y)}';
+            }
+          }
+        }
+        return null;
+      }
+
       try {
         // Full viewport: the cube is at the centre of the target.
         final full = await readTarget();
@@ -2542,7 +2556,45 @@ void main() async {
         final restored = await readTarget(render: false);
         expectRed(pixelAt(restored, width ~/ 2, height ~/ 2), 'restored centre');
         expectBlue(pixelAt(restored, width ~/ 4, height ~/ 2), 'restored left quarter');
+
+        // Nothing is drawn outside the rectangle. Filament clears the whole
+        // render target for an opaque view whatever the viewport, so the
+        // left-half render below keeps the previous frame (clear disabled)
+        // and only draws. The default post-processing path is used because,
+        // with post-processing off, the Vulkan backend clips a viewport that
+        // does not start at the origin.
+        await view.setPostProcessing(true);
+
+        // Render the right half first: the cube sits at the centre of the
+        // right half.
+        await view.setViewportRect(width ~/ 2, 0, width ~/ 2, height);
+        await app.render();
+        await app.flush();
+        await view.setViewport(width, height);
+        final rightHalf = await readTarget(render: false);
+        expectRed(pixelAt(rightHalf, width * 3 ~/ 4, height ~/ 2), 'right-half render: cube at right half centre');
+        expectBlue(pixelAt(rightHalf, width ~/ 4, height ~/ 2), 'right-half render: left half cleared');
+
+        // Then switch to the left half and render: the right-half cube must
+        // stay exactly as it was, and the left half must show the cube.
+        await app.setClearOptions(0, 0, 1, 1, clear: false);
+        await view.setViewportRect(0, 0, width ~/ 2, height);
+        await app.render();
+        await app.flush();
+        await view.setViewport(width, height);
+        final leftAfterRight = await readTarget(render: false);
+        expectRed(
+          pixelAt(leftAfterRight, width * 3 ~/ 4, height ~/ 2),
+          'right-half cube must stay red after the left-half render',
+        );
+        expectRed(pixelAt(leftAfterRight, width ~/ 4, height ~/ 2), 'left half must show the cube');
+        expect(
+          firstChangedPixel(rightHalf, leftAfterRight, width ~/ 2),
+          isNull,
+          reason: 'right half must be untouched by the left-half render',
+        );
       } finally {
+        await app.setClearOptions(0, 0, 1, 1);
         await app.renderManager.detachAll(swapChain);
         await app.flush();
         await scene.remove(cube);
