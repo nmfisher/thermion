@@ -3059,6 +3059,16 @@ extension type GeneratedBindings(NativeLibrary _) implements JSObject {
     VoidCallback onComplete,
   );
   external void _View_setViewportRect(Pointer<TView> view, int left, int bottom, int width, int height);
+  external void _View_setViewportRectJobThread(
+    Pointer<TJobThread> jobThread,
+    Pointer<TView> tView,
+    int left,
+    int bottom,
+    int width,
+    int height,
+    int requestId,
+    VoidCallback onComplete,
+  );
   external void _View_setVsmShadowOptions(Pointer<TView> tView, Pointer<TVsmShadowOptions> optionsPtr);
   external void _View_setVsmShadowOptionsJobThread(
     Pointer<TJobThread> jobThread,
@@ -10962,6 +10972,29 @@ void View_setViewportJobThread(
 
 void View_setViewportRect(Pointer<TView> view, int left, int bottom, int width, int height) {
   final result = GeneratedBindings.instance._View_setViewportRect(view.cast(), left, bottom, width, height);
+  return result;
+}
+
+void View_setViewportRectJobThread(
+  Pointer<TJobThread> jobThread,
+  Pointer<TView> tView,
+  int left,
+  int bottom,
+  int width,
+  int height,
+  int requestId,
+  DartVoidCallback onComplete,
+) {
+  final result = GeneratedBindings.instance._View_setViewportRectJobThread(
+    jobThread.cast(),
+    tView.cast(),
+    left,
+    bottom,
+    width,
+    height,
+    requestId,
+    onComplete as Pointer<NativeFunction<VoidCallbackFunction>>,
+  );
   return result;
 }
 
