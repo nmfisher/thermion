@@ -250,6 +250,96 @@ void main() {
     );
 
     test(
+      'a deferred render target is retired by submitted passes only',
+      () async {
+        _mockWindowsChannel(resizedHardwareId: 0x9999);
+        final harness = _createTestHarness(isWindows: true, isLinux: false);
+        final view = _FakeView(1);
+
+        final initial =
+            await harness.manager.createAndBind(view, 400, 300)
+                as _FakeDescriptor;
+        final previousTarget = harness.app.createdRenderTargets.single;
+        await harness.manager.resize(initial, view, 800, 600);
+
+        // The native side blits the previous target's image on the first
+        // submitted pass after the resize and retires it on the second.
+        // Unsubmitted passes must leave both the countdown and the
+        // texture notifications where they were.
+        for (var pass = 0; pass < 10; pass++) {
+          await harness.manager.onFrameRendered(false);
+        }
+        expect(previousTarget.destroyed, isFalse);
+        expect(initial.notifications, 0);
+
+        for (var pass = 0; pass < 5; pass++) {
+          await harness.manager.onFrameRendered(true);
+        }
+        expect(previousTarget.destroyed, isFalse);
+        expect(initial.notifications, 5);
+
+        await harness.manager.onFrameRendered(true);
+        expect(previousTarget.destroyed, isTrue);
+        expect(previousTarget.color.destroyed, isTrue);
+        expect(previousTarget.depth.destroyed, isTrue);
+        expect(initial.notifications, 6);
+      },
+    );
+
+    test(
+      'destroyForView reaps deferred render targets after unregistering their texture',
+      () async {
+        _mockWindowsChannel(resizedHardwareId: 0x9999);
+        final harness = _createTestHarness(isWindows: true, isLinux: false);
+        final events = <String>[];
+        final view = _FakeView(1);
+
+        final initial =
+            await harness.manager.createAndBind(view, 400, 300)
+                as _FakeDescriptor;
+        initial.onDestroy = () => events.add('texture');
+        final previousTarget = harness.app.createdRenderTargets.single;
+        previousTarget.onDestroy = () => events.add('deferred target');
+        await harness.manager.resize(initial, view, 800, 600);
+        final currentTarget = harness.app.createdRenderTargets.last;
+        currentTarget.onDestroy = () => events.add('current target');
+        await harness.manager.onFrameRendered(false);
+
+        await harness.manager.destroyForView(view);
+
+        // Native code drops the texture's pending resize swap when the
+        // texture is unregistered; its images can only be released after that.
+        expect(events, ['current target', 'texture', 'deferred target']);
+        expect(previousTarget.color.destroyed, isTrue);
+        expect(previousTarget.depth.destroyed, isTrue);
+      },
+    );
+
+    test(
+      'destroyForView keeps deferred render targets when the texture unregister fails',
+      () async {
+        _mockWindowsChannel(resizedHardwareId: 0x9999);
+        final harness = _createTestHarness(isWindows: true, isLinux: false);
+        final view = _FakeView(1);
+
+        final initial =
+            await harness.manager.createAndBind(view, 400, 300)
+                as _FakeDescriptor;
+        initial.destroyError = StateError('unregister failed');
+        final previousTarget = harness.app.createdRenderTargets.single;
+        await harness.manager.resize(initial, view, 800, 600);
+        await harness.manager.onFrameRendered(false);
+
+        await expectLater(
+          harness.manager.destroyForView(view),
+          throwsStateError,
+        );
+
+        expect(previousTarget.destroyed, isFalse);
+      },
+    );
+
+    test(
       'Vulkan standard path binds external image via setExternalImage',
       () async {
         final harness = _createTestHarness(
@@ -452,6 +542,8 @@ void _mockWindowsChannel({
 })
 _createTestHarness({
   NativeOptions options = const NativeOptions(),
+  bool? isWindows,
+  bool? isLinux,
 }) {
   final swapChain = _FakeSwapChain(1);
   final app = _FakeFilamentApp(swapChains: [swapChain]);
@@ -470,6 +562,8 @@ _createTestHarness({
   manager = NativeTextureSurfaceManager(
     lifecycle: lifecycle,
     options: () => options,
+    isWindows: () => isWindows ?? Platform.isWindows,
+    isLinux: () => isLinux ?? Platform.isLinux,
     allocator: (width, height) {
       final descriptor = _FakeDescriptor(
         flutterTextureId: nextTextureId++,
@@ -503,6 +597,8 @@ class _FakeDescriptor extends PlatformTextureDescriptor {
   bool get destroyed => _destroyed;
 
   int notifications = 0;
+  Object? destroyError;
+  void Function()? onDestroy;
 
   @override
   Future<void> markTextureFrameAvailable() async {
@@ -511,7 +607,9 @@ class _FakeDescriptor extends PlatformTextureDescriptor {
 
   @override
   Future<void> destroy() async {
+    if (destroyError != null) throw destroyError!;
     _destroyed = true;
+    onDestroy?.call();
   }
 }
 
@@ -598,6 +696,7 @@ class _FakeRenderTarget extends RenderTarget<Pointer<TRenderTarget>> {
   final _FakeTexture depth;
   final bool throwOnDestroy;
   bool destroyed = false;
+  void Function()? onDestroy;
 
   @override
   Pointer<TRenderTarget> getNativeHandle() => _handle;
@@ -614,6 +713,7 @@ class _FakeRenderTarget extends RenderTarget<Pointer<TRenderTarget>> {
       throw StateError('render target destroy failed');
     }
     destroyed = true;
+    onDestroy?.call();
   }
 }
 
