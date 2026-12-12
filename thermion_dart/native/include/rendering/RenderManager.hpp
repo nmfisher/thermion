@@ -29,6 +29,7 @@
 #include "scene/AnimationManager.hpp"
 #include "PluginAPI.hpp"
 #include "rendering/FrameRateGate.hpp"
+#include "rendering/SimulationClock.hpp"
 
 namespace thermion
 {
@@ -93,12 +94,10 @@ namespace thermion
             const std::vector<CaptureViewRequest> &views,
             std::function<void(std::unique_ptr<CaptureResult>)> onComplete);
 
-        /// Web: pause/resume rendering. When paused, tick() skips animation
-        /// updates and swapchain rendering but still drains the Filament
-        /// backend command buffer (mEngine->execute()) so any state changes
-        /// queued before pause complete cleanly and don't burst on resume.
-        /// Takes effect on a subsequent tick; does not wait for an in-flight
-        /// frame or its callbacks to finish.
+        /// Freeze animation and plugin updates without waiting for an in-flight
+        /// frame. Native render() can still draw the current scene. Web tick()
+        /// keeps draining commands while paused and resumes drawing on the
+        /// first frame timestamped at or after resume.
         void setPaused(bool paused);
 
         /// Limit web drawing independently for each engine; zero is unlimited.
@@ -183,8 +182,12 @@ namespace thermion
         // Dart can sample the count from another thread without reading any other render state.
         std::atomic<uint64_t> mSubmittedFrameCount{0};
         std::atomic<int> mTargetFps{0};
-        // Only tick() accesses the FPS gate. Pause requests set this flag.
-        std::atomic<bool> mResetFrameRateGate{false};
+        // Publish pause and the steady-clock resume timestamp in a single
+        // atomic. The platform thread must never wait for a render callback.
+        static constexpr uint64_t kPaused = UINT64_MAX;
+        std::atomic<uint64_t> mResumeTimeInNanos{0};
+        uint64_t mLastTickResumeTime = 0;
+        SimulationClock mSimulationClock;
         FrameRateGate mFrameRateGate;
         struct ViewSlot
         {
@@ -224,16 +227,6 @@ namespace thermion
         std::vector<View *> mAutoGenerateMipmapsViews;
         std::vector<SavedMaterial> mSavedMaterials;
         std::chrono::high_resolution_clock::time_point mLastRender;
-
-        // Web: when true, tick() short-circuits animations + swapchain render.
-        // mEngine->execute() still runs so the backend command buffer keeps
-        // draining (matches native "scheduler keeps ticking" pause semantics).
-        // This gates rendering only. The command queue keeps draining, so
-        // FFI state changes
-        // (setTransform, addEntity, etc.) continue to apply while paused.
-        // Main-thread controls must not take mMutex: tick() can hold it while
-        // a Filament upload callback waits for that same main thread.
-        std::atomic<bool> mRenderPaused{false};
     };
 
 }

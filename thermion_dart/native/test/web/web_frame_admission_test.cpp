@@ -3,6 +3,8 @@
 
 #include <filament/RenderTarget.h>
 #include <filament/Texture.h>
+#include <algorithm>
+#include <chrono>
 #include <cstdio>
 #include <cstdlib>
 #include <utility>
@@ -35,7 +37,11 @@ struct Renderer : filament::Renderer {
     std::vector<std::pair<uint64_t, SkipFrameHint>> skips;
 };
 struct CountingPlugin final : thermion::plugin::Plugin {
-    void update(uint64_t) override { ++updates; }
+    uint64_t lastDelta = 0;
+    void update(uint64_t delta) override {
+        lastDelta = delta;
+        ++updates;
+    }
     const char* getName() const override { return "test"; }
     unsigned updates = 0;
 };
@@ -105,7 +111,8 @@ void AnimationManager::update(uint64_t) {}
 }
 
 int main() {
-    constexpr uint64_t timestamp = 123456789;
+    const uint64_t timestamp = std::chrono::duration_cast<std::chrono::nanoseconds>(
+        std::chrono::steady_clock::now().time_since_epoch()).count();
     test::Engine other;
     test::CountingPlugin otherPlugin;
     thermion::plugin::RegisterPlugin(&other, "test", &otherPlugin);
@@ -175,10 +182,24 @@ int main() {
           "skips must drain commands without updating plugins");
     check(manager.getSubmittedFrameCount() == 2, "skip advanced the submitted frame count");
     manager.setPaused(false);
+    check(!manager.tick(0), "a pre-resume tick rendered");
+    check(plugin.updates == 2 && engine.executions == 6 && engine.pumps == 6,
+          "stale tick must drain commands without advancing simulation");
     ready.results.push_back(true);
     stale.results.push_back(true);
-    check(manager.tick(timestamp + 25000000), "resume must reset the FPS gate");
+    const uint64_t now = std::chrono::duration_cast<std::chrono::nanoseconds>(
+        std::chrono::steady_clock::now().time_since_epoch()).count();
+    const auto resumed = std::max(now, timestamp + 25000000);
+    check(manager.tick(resumed), "resume must reset the FPS gate");
+    check(plugin.updates == 3 && plugin.lastDelta == 0, "resume advanced simulation");
+    check(renderer.attempts.back().second == resumed, "resume changed the display timestamp");
     check(manager.getSubmittedFrameCount() == 3, "resume should submit one more frame");
+    // Exercise the same render() entry point that primes native textures.
+    manager.setPaused(true);
+    ready.results.push_back(true);
+    stale.results.push_back(true);
+    check(manager.render(resumed + 5000000000ULL), "paused manual render could not draw");
+    check(plugin.updates == 3, "paused manual render updated plugins");
     check(otherPlugin.updates == 0, "a tick updated another engine's plugin");
     thermion::plugin::CleanupPlugins(&engine);
     thermion::plugin::CleanupPlugins(&other);

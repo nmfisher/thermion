@@ -464,7 +464,12 @@ namespace thermion
 
     std::lock_guard lock(mMutex);
 
-    updateAnimationsAndPlugins(frameTimeInNanos);
+    // A manual render can prime a texture while paused. A queued render
+    // can also arrive after resume with a timestamp from before suspension.
+    const auto resumeTime = mResumeTimeInNanos.load();
+    if (resumeTime != kPaused && frameTimeInNanos >= resumeTime) {
+      updateAnimationsAndPlugins(mSimulationClock.sample(frameTimeInNanos, resumeTime));
+    }
 
     auto durationNs = std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::high_resolution_clock::now() - mLastRender).count() / 1e6f;
     TRACE("Updated animations in %.3f ms", durationNs);
@@ -517,9 +522,14 @@ namespace thermion
 
   void RenderManager::setPaused(bool paused)
   {
-    // tick() resets the FPS gate. Pausing must not wait for mMutex.
-    if (mRenderPaused.exchange(paused, std::memory_order_relaxed) != paused) {
-      mResetFrameRateGate.store(true, std::memory_order_release);
+    if (paused) {
+      mResumeTimeInNanos.store(kPaused);
+    } else {
+      // Repeated resume notifications must not restart the clock.
+      uint64_t expected = kPaused;
+      const auto now = std::chrono::steady_clock::now().time_since_epoch();
+      mResumeTimeInNanos.compare_exchange_strong(expected,
+          std::chrono::duration_cast<std::chrono::nanoseconds>(now).count());
     }
   }
 
@@ -552,20 +562,25 @@ namespace thermion
     // commands in an internal buffer that needs to be drained every rAF,
     // independent of whether a visible frame was produced. Skipping
     // execute() stalls the backend and causes a burst on resume.
-    const bool pauseChanged = mResetFrameRateGate.exchange(false, std::memory_order_acquire);
-    if (pauseChanged) mFrameRateGate.reset();
+    const auto resumeTime = mResumeTimeInNanos.load();
+    const bool pauseChanged = resumeTime != mLastTickResumeTime;
+    if (pauseChanged) {
+      mLastTickResumeTime = resumeTime;
+      mFrameRateGate.reset();
+    }
 
     bool anyRendered = false;
-    if (mRenderPaused.load(std::memory_order_relaxed)) {
+    if (resumeTime == kPaused) {
       // Evict once on the engine thread. setPaused itself must never block.
       if (pauseChanged && mRenderer) {
         mRenderer->skipFrame(frameTimeInNanos, Renderer::SkipFrameHint::RECLAIM_MEMORY);
       }
-    } else if (!mFrameRateGate.admit(frameTimeInNanos, mTargetFps.load(std::memory_order_relaxed))) {
+    } else if (frameTimeInNanos < resumeTime ||
+               !mFrameRateGate.admit(frameTimeInNanos, mTargetFps.load(std::memory_order_relaxed))) {
       // One paced skip per tick, regardless of how many swapchains are attached.
       if (mRenderer) mRenderer->skipFrame(frameTimeInNanos, Renderer::SkipFrameHint::SPURIOUS);
     } else {
-      updateAnimationsAndPlugins(frameTimeInNanos);
+      updateAnimationsAndPlugins(mSimulationClock.sample(frameTimeInNanos, resumeTime));
 
       for (size_t i = 0; i < mViewAttachments.size(); i++)
       {

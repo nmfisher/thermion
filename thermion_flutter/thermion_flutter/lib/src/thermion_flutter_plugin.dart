@@ -54,8 +54,13 @@ abstract class ThermionFlutterPlugin {
     _options = options;
   }
 
+  /// Pauses automatic drawing and freezes render-driven animations and native
+  /// plugins. A manual native render can still draw the current scene.
+  /// Dart request-frame hooks that track elapsed time manage their own clocks.
   void pauseFrameScheduler();
 
+  /// Clears the explicit pause. Simulation stays paused while the app is
+  /// hidden. The first fresh frame after resume excludes the paused interval.
   void resumeFrameScheduler();
 
   /// Initialize the plugin and create the default swapchain.
