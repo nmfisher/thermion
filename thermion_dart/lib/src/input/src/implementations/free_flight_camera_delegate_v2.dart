@@ -9,6 +9,7 @@ class FreeFlightInputHandlerDelegateV2 extends InputHandlerDelegate {
   final InputSensitivityOptions sensitivity;
   final bool moveOnHover;
 
+  final Stopwatch _keyTimer;
   final _heldKeys = <PhysicalKey>{};
   Vector2 _rotation = Vector2.zero();
   Vector3 _translation = Vector3.zero();
@@ -20,7 +21,8 @@ class FreeFlightInputHandlerDelegateV2 extends InputHandlerDelegate {
     this.app, {
     this.sensitivity = const InputSensitivityOptions(),
     this.moveOnHover = false,
-  }) {
+    Stopwatch? keyTimer,
+  }) : _keyTimer = keyTimer ?? Stopwatch() {
     app.registerRequestFrameHook(_handleFrame);
   }
 
@@ -33,16 +35,21 @@ class FreeFlightInputHandlerDelegateV2 extends InputHandlerDelegate {
     _translation = Vector3.zero();
     _rotation = Vector2.zero();
     _zoom = 0;
+    // keySensitivity is the distance for one 60 Hz frame. Limit catch-up
+    // after a pause and leave pointer deltas in their original units.
+    final elapsedUs = _keyTimer.elapsedMicroseconds.clamp(0, 100000);
+    _keyTimer.reset();
+    final step = sensitivity.keySensitivity * elapsedUs * 60 / Duration.microsecondsPerSecond;
     for (final key in _heldKeys) {
       switch (key) {
         case PhysicalKey.w:
-          translation.z -= sensitivity.keySensitivity;
+          translation.z -= step;
         case PhysicalKey.s:
-          translation.z += sensitivity.keySensitivity;
+          translation.z += step;
         case PhysicalKey.a:
-          translation.x -= sensitivity.keySensitivity;
+          translation.x -= step;
         case PhysicalKey.d:
-          translation.x += sensitivity.keySensitivity;
+          translation.x += step;
         default:
           break;
       }
@@ -122,9 +129,15 @@ class FreeFlightInputHandlerDelegateV2 extends InputHandlerDelegate {
         case KeyEvent(type: final type, logicalKey: _, physicalKey: var physicalKey):
           switch (type) {
             case KeyEventType.down:
+              if (_heldKeys.isEmpty) {
+                _keyTimer
+                  ..reset()
+                  ..start();
+              }
               _heldKeys.add(physicalKey);
             case KeyEventType.up:
               _heldKeys.remove(physicalKey);
+              if (_heldKeys.isEmpty) _keyTimer.stop();
           }
           break;
       }
