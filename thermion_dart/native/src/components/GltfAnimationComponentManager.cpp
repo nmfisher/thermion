@@ -10,18 +10,22 @@
 #include <variant>
 
 #include "components/GltfAnimationComponentManager.hpp"
+#include "components/BoneAnimationComponentManager.hpp"
 
 #include "Log.hpp"
 
 namespace thermion
 {
 
-    void GltfAnimationComponentManager::addAnimationComponent(FilamentInstance *target) {
+    void GltfAnimationComponentManager::addAnimationComponent(FilamentInstance *target, bool manualUpdates) {
         std::lock_guard lock(mMutex);
         if(!hasComponent(target->getRoot())) {
             EntityInstanceBase::Type componentInstance = addComponent(target->getRoot());
             this->elementAt<0>(componentInstance) = { target };
-        }            
+        }
+        if (manualUpdates) {
+            elementAt<0>(getInstance(target->getRoot())).manualUpdates = true;
+        }
     }
 
     bool GltfAnimationComponentManager::addGltfAnimation(FilamentInstance *target, int index, bool loop, bool reverse, bool replaceActive, float crossfade, float startOffset, float speed) {
@@ -130,6 +134,7 @@ namespace thermion
     void GltfAnimationComponentManager::update(uint64_t frameTimeInNanos) {
         std::lock_guard lock(mMutex);
  
+        mPendingSkins.clear();
         TRACE("Updating %d glTF animation components at %lu", getComponentCount(), frameTimeInNanos);
         for (auto it = begin(); it < end(); it++)
         {
@@ -138,6 +143,9 @@ namespace thermion
             auto componentInstance = getInstance(entity);
             auto &animationComponent = elementAt<0>(componentInstance);
 
+            if (animationComponent.animations.empty() && !animationComponent.manualUpdates) continue;
+            // Retain an entity, never a borrowed animator, across the two phases.
+            mPendingSkins.push_back(entity);
             auto target = animationComponent.target;
             auto animator = target->getAnimator();
             auto &gltfAnimations = animationComponent.animations;
@@ -169,7 +177,6 @@ namespace thermion
                         if(endTime >= 0.0f) {
                             animator->applyAnimation(animationStatus.index, endTime);
                         }
-                        animator->updateBoneMatrices();
                         gltfAnimations.erase(gltfAnimations.begin() + i);
                         animationComponent.fadeOutAnimation.index = -1;
                         continue;
@@ -205,10 +212,18 @@ namespace thermion
                     // Log("fade index is -1 (time %lu)", frameTimeInNanos);
                 }
             }
-
-            animator->updateBoneMatrices();
         }
         mLastUpdateTime = frameTimeInNanos;
+    }
+
+    void GltfAnimationComponentManager::finishFrame(BoneAnimationComponentManager& bones) {
+        std::lock_guard lock(mMutex);
+        for (auto entity : mPendingSkins) {
+            if (!hasComponent(entity) || bones.updatedSkin(entity)) continue;
+            auto& component = elementAt<0>(getInstance(entity));
+            component.target->getAnimator()->updateBoneMatrices();
+        }
+        mPendingSkins.clear();
     }
 }
 
