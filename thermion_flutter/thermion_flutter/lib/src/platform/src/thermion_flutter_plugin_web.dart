@@ -45,6 +45,7 @@ class ThermionFlutterPluginImpl extends ThermionFlutterPlugin
   static js.Pointer<js.Void>? _stackPtr;
 
   static final _logger = Logger('ThermionFlutterPluginImpl');
+  static final JSFunction _tickJS = _tick.toJS;
   static int? _frameRequestId;
   static int _pacedFps = 0;
   static double? _nextRenderDeadlineMs;
@@ -284,7 +285,7 @@ class ThermionFlutterPluginImpl extends ThermionFlutterPlugin
     if (rendered && !_renderPaused) {
       _textureDescriptorRegistry.markFrameAvailable();
     }
-    _frameRequestId = window.requestAnimationFrame(_tick.toJS);
+    _frameRequestId = window.requestAnimationFrame(_tickJS);
   }
 
   static bool _shouldRender(double timestampMs, int targetFps) {
@@ -318,7 +319,7 @@ class ThermionFlutterPluginImpl extends ThermionFlutterPlugin
   }
 
   static void _ensureFrameLoopRunning() {
-    _frameRequestId ??= window.requestAnimationFrame(_tick.toJS);
+    _frameRequestId ??= window.requestAnimationFrame(_tickJS);
   }
 
   static void _resetWebState() {
