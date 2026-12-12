@@ -3235,6 +3235,21 @@ external void RenderManager_renderViewJobThread(
   VoidCallback onComplete,
 );
 
+@ffi.Native<
+  ffi.Void Function(
+    ffi.Pointer<TJobThread>,
+    ffi.Pointer<TRenderManager>,
+    ffi.Uint64,
+    ffi.Pointer<ffi.NativeFunction<ffi.Void Function(ffi.Bool)>>,
+  )
+>(isLeaf: true)
+external void RenderManager_renderWithResultJobThread(
+  ffi.Pointer<TJobThread> jobThread,
+  ffi.Pointer<TRenderManager> manager,
+  int frameTimeInNanos,
+  ffi.Pointer<ffi.NativeFunction<ffi.Void Function(ffi.Bool)>> onComplete,
+);
+
 @ffi.Native<ffi.Void Function(ffi.Pointer<TRenderManager>, ffi.Pointer<TView>, ffi.Pointer<TMaterialInstance>)>(
   isLeaf: true,
 )

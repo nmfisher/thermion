@@ -116,12 +116,14 @@ class NativeTextureSurfaceManager {
 
   /// Notifies live descriptors and reaps render targets deferred by Windows
   /// resize operations.
-  Future<void> onFrameRendered() async {
-    final markLinuxTextures = _markLinuxTextures;
-    if (markLinuxTextures != null) {
-      markLinuxTextures();
-    } else {
-      registry.markFrameAvailable();
+  Future<void> onFrameRendered(bool submitted) async {
+    if (submitted) {
+      final markLinuxTextures = _markLinuxTextures;
+      if (markLinuxTextures != null) {
+        markLinuxTextures();
+      } else {
+        registry.markFrameAvailable();
+      }
     }
 
     if (_deferredRenderTargets.isEmpty) return;

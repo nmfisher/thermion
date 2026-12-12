@@ -83,6 +83,21 @@ void main() {
     );
   });
 
+  test(
+    'only a submitted pass publishes a new texture',
+    () async {
+      final harness = _createTestHarness();
+      await harness.manager.createAndBind(_FakeView(1), 400, 300);
+      final descriptor = harness.allocated.single;
+      final initial = descriptor.notifications;
+      await harness.manager.onFrameRendered(false);
+      expect(descriptor.notifications, initial);
+      await harness.manager.onFrameRendered(true);
+      expect(descriptor.notifications, initial + 1);
+    },
+    skip: Platform.isLinux ? 'Linux uses the native texture marker' : false,
+  );
+
   group('NativeTextureSurfaceManager renderOrder and target lifecycle', () {
     test(
       'createAndBind attaches view at order 0 and sets presentation target',
@@ -450,7 +465,7 @@ _createTestHarness({
   late final NativeTextureSurfaceManager manager;
   final lifecycle = NativeRenderingLifecycleController(
     hasUnavailableSurfaces: () => manager.hasUnavailableSurfaces,
-    onFrameRendered: () async {},
+    onFrameRendered: (_) async {},
   );
   manager = NativeTextureSurfaceManager(
     lifecycle: lifecycle,
@@ -487,8 +502,12 @@ class _FakeDescriptor extends PlatformTextureDescriptor {
   @override
   bool get destroyed => _destroyed;
 
+  int notifications = 0;
+
   @override
-  Future<void> markTextureFrameAvailable() async {}
+  Future<void> markTextureFrameAvailable() async {
+    notifications++;
+  }
 
   @override
   Future<void> destroy() async {

@@ -396,6 +396,11 @@ class FFIRenderManager extends RenderManager<Pointer<TRenderManager>> {
     // This check has been moved to JobThread (which decides whether its worker owns rendering or this call
     // drives a frame on the calling thread. Worker mode completes without queuing work).
     final timestamp = frameTimeInNanos ?? FrameScheduler_steadyClockUs().toInt() * 1000;
+    if (!FILAMENT_WASM) {
+      return withBoolCallback((cb) {
+        RenderManager_renderWithResultJobThread(app.jobThreadHandle, pointer, timestamp.toBigInt, cb);
+      });
+    }
     await withVoidCallback((requestId, cb) {
       RenderManager_renderJobThread(app.jobThreadHandle, pointer, timestamp.toBigInt, requestId, cb);
     });

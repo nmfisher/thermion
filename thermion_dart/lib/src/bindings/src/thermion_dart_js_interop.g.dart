@@ -1616,6 +1616,12 @@ extension type GeneratedBindings(NativeLibrary _) implements JSObject {
     int requestId,
     VoidCallback onComplete,
   );
+  external void _RenderManager_renderWithResultJobThread(
+    Pointer<TJobThread> jobThread,
+    Pointer<TRenderManager> manager,
+    JSBigInt frameTimeInNanos,
+    Pointer<NativeFunction<void Function(bool)>> onComplete,
+  );
   external void _RenderManager_setMaterialOverride(
     Pointer<TRenderManager> tRenderManager,
     Pointer<TView> tView,
@@ -7073,6 +7079,21 @@ void RenderManager_renderViewJobThread(
     standalone,
     requestId,
     onComplete as Pointer<NativeFunction<VoidCallbackFunction>>,
+  );
+  return result;
+}
+
+void RenderManager_renderWithResultJobThread(
+  Pointer<TJobThread> jobThread,
+  Pointer<TRenderManager> manager,
+  BigInt frameTimeInNanos,
+  Pointer<NativeFunction<void Function(bool)>> onComplete,
+) {
+  final result = GeneratedBindings.instance._RenderManager_renderWithResultJobThread(
+    jobThread.cast(),
+    manager.cast(),
+    frameTimeInNanos.toJSBigInt,
+    onComplete.cast(),
   );
   return result;
 }
