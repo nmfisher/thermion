@@ -412,7 +412,6 @@ class ThermionViewerFFI extends ThermionViewer {
         });
         _skyboxTextureUploadComplete = cleanup;
       }
-      if (FILAMENT_WASM) data.free();
     }
   }
 
@@ -466,7 +465,6 @@ class ThermionViewerFFI extends ThermionViewer {
         });
         _iblTextureUploadComplete = cleanup;
       }
-      if (FILAMENT_WASM) data.free();
     }
   }
 
