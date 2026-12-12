@@ -67,6 +67,14 @@ abstract class TransformManager<T> extends NativeHandle<T> {
   /// [transform] The local transform matrix (relative to parent)
   void setTransform(ThermionEntity entity, Matrix4 transform);
 
+  /// Submit a batch of local transforms in one render-thread job.
+  ///
+  /// [matrices] contains exactly 16 column-major doubles per entity.
+  /// Inputs are copied before return and can immediately be reused. Missing
+  /// components are skipped and duplicate entities are applied in order.
+  /// Await completion before reading the transforms or destroying the entities.
+  Future<void> setTransforms(Int32List entities, Float64List matrices);
+
   /// Sets the local transform matrix on the render thread.
   ///
   /// The values are copied before this method returns its Future, so [transform]
