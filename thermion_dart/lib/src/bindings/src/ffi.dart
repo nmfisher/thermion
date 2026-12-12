@@ -5,8 +5,7 @@ import 'dart:async';
 import 'dart:ffi' as ffi;
 import 'dart:io';
 import 'package:thermion_dart/thermion_dart.dart';
-import 'bool_callback_registry.dart';
-import 'void_callback_registry.dart';
+import 'callback_registry.dart';
 export 'package:ffi/ffi.dart';
 export 'dart:ffi' hide Size;
 
@@ -115,12 +114,12 @@ extension PCBF on DartPickCallbackFunction {
   }
 }
 
-final _voidCallbackRegistry = VoidCallbackRegistry();
+final _voidCallbackRegistry = CallbackRegistry.voidCallbacks();
 
 Future<void> withVoidCallback(Function(int, Pointer<NativeFunction<Void Function(Int32)>>) func) =>
     _voidCallbackRegistry.invoke(func);
 
-final _boolCallbackRegistry = BoolCallbackRegistry();
+final _boolCallbackRegistry = CallbackRegistry.boolCallbacks();
 
 /// Waits for one native bool result that native code routes back by
 /// [requestId] through a single long-lived listener, so a per-frame caller

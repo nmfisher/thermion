@@ -4,9 +4,9 @@ import 'dart:isolate';
 
 // A relative import lets this subprocess exercise only Dart FFI, without
 // running Thermion's native build hook or creating a rendering engine.
-import '../../lib/src/bindings/src/bool_callback_registry.dart';
+import '../../lib/src/bindings/src/callback_registry.dart';
 
-final registry = BoolCallbackRegistry();
+final registry = CallbackRegistry.boolCallbacks();
 
 Future<void> completeFromWorker(List<int> request) async {
   await Future<void>.delayed(Duration(milliseconds: request[2]));
