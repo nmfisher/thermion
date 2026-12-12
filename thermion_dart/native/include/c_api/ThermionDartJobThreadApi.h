@@ -203,6 +203,7 @@ namespace thermion
         EMSCRIPTEN_KEEPALIVE void View_getNameJobThread(TJobThread *jobThread, TView *tView, char *buffer, size_t capacity, void (*onComplete)(size_t));
         EMSCRIPTEN_KEEPALIVE void View_setNameJobThread(TJobThread *jobThread, TView *tView, const char *name, uint32_t requestId, VoidCallback onComplete);
         EMSCRIPTEN_KEEPALIVE void View_setViewportJobThread(TJobThread *jobThread, TView *tView, uint32_t width, uint32_t height, uint32_t requestId, VoidCallback onComplete);
+        EMSCRIPTEN_KEEPALIVE void View_setViewportRectJobThread(TJobThread *jobThread, TView *tView, uint32_t left, uint32_t bottom, uint32_t width, uint32_t height, uint32_t requestId, VoidCallback onComplete);
         EMSCRIPTEN_KEEPALIVE void View_setRenderTargetJobThread(TJobThread *jobThread, TView *tView, TRenderTarget *tRenderTarget, uint32_t requestId, VoidCallback onComplete);
         EMSCRIPTEN_KEEPALIVE void View_setAntiAliasingJobThread(TJobThread *jobThread, TView *tView, bool msaa, bool fxaa, bool taa, uint32_t requestId, VoidCallback onComplete);
         EMSCRIPTEN_KEEPALIVE void View_setMultiSampleAntiAliasingOptionsJobThread(TJobThread *jobThread, TView *tView, TMultiSampleAntiAliasingOptions options, uint32_t requestId, VoidCallback onComplete);
