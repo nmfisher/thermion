@@ -3,6 +3,8 @@ import 'dart:io';
 
 import 'package:flutter/widgets.dart';
 import 'package:logging/logging.dart';
+// ignore: implementation_imports
+import 'package:thermion_dart/src/frame_profile.dart';
 import 'package:thermion_dart/thermion_dart.dart';
 // ignore: implementation_imports
 import 'package:thermion_dart/src/filament/src/implementation/ffi_filament_app.dart';
@@ -41,7 +43,13 @@ class NativeRenderingLifecycleController with WidgetsBindingObserver {
 
   /// Starts the appropriate frame scheduling mode for the current platform.
   Future<void> start() async {
-    FrameScheduler.instance.setFrameHandler(_renderFrame);
+    FrameScheduler.instance.setFrameHandler(
+      _renderFrame,
+      targetFps: () {
+        final app = FilamentApp.instance;
+        return app is FFIFilamentApp ? app.targetFramerate : 0;
+      },
+    );
 
     // Android must keep render admission on the Dart callback/port path.
     // SurfaceProducer consumes ImageReader frames from Android's main looper;
@@ -125,6 +133,12 @@ class NativeRenderingLifecycleController with WidgetsBindingObserver {
     if (app == null) return;
 
     final submitted = await app.render(frameTimeInNanos: frameTimeNanos);
+    if (profileFrames && submitted != false) {
+      FrameProfile.of(app).record(
+        'vsync-to-texture-notification',
+        FrameScheduler_steadyClockUs() - frameTimeNanos ~/ 1000,
+      );
+    }
     // Other FilamentApp implementations can still complete without a result.
     await _onFrameRendered(submitted != false);
   }

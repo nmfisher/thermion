@@ -253,6 +253,9 @@ outputDirectory : ${outputDirectory.path}
       );
     }
     final defines = <String, String?>{};
+    if (input.userDefines['profile_frames'] == true) {
+      defines['THERMION_PROFILE_FRAMES'] = '1';
+    }
     if (runtimeMaterials) {
       logger.info("runtime_materials enabled; linking matp + filamat for runtime material compilation");
       defines["THERMION_ENABLE_RUNTIME_MATERIALS"] = "1";
