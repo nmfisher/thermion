@@ -264,15 +264,6 @@ class _ThermionWidgetInternalState extends State<ThermionWidgetInternal> {
           return const SizedBox.shrink();
         }
 
-        // If size hasn't changed, keep using current texture
-        if (width == _currentWidth && height == _currentHeight) {
-          if (_texture == null) {
-            // Initial case - no texture yet
-            _scheduleTextureAllocation(width, height);
-          }
-          return _buildSurface();
-        }
-
         // Only resizes need to wait for layout to settle.
         _scheduleTextureAllocation(width, height);
 
@@ -301,6 +292,13 @@ class _ThermionWidgetInternalState extends State<ThermionWidgetInternal> {
     _pendingHeight = height;
 
     _debounceTimer?.cancel();
+    // Returning to the displayed size also invalidates a queued resize.
+    if (_texture != null &&
+        width == _currentWidth &&
+        height == _currentHeight) {
+      return;
+    }
+
     // The first surface has no previous frame to display during debounce.
     // Rebuilds can arrive while the platform is still creating it.
     if (_texture == null && _initialAllocation == null) {
