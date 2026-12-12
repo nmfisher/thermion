@@ -100,6 +100,15 @@ class FFITransformManager extends TransformManager<bindings.Pointer<bindings.TTr
   }
 
   @override
+  Future<void> setTransforms(Int32List entities, Float64List matrices) {
+    if (matrices.length != entities.length * 16) {
+      throw ArgumentError.value(matrices.length, 'matrices.length', 'Expected 16 doubles per entity');
+    }
+    if (entities.isEmpty) return Future.value();
+    return matrixBuffers.submitTransforms(app.jobThreadHandle, transformManager, entities, matrices);
+  }
+
+  @override
   Future setTransformAsync(ThermionEntity entity, Matrix4 transform) async {
     await withVoidCallback((requestId, cb) {
       matrixBuffers.TransformManager_setTransformFromBufferJobThreadTypedData(

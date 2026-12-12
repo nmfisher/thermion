@@ -2708,6 +2708,15 @@ extension type GeneratedBindings(NativeLibrary _) implements JSObject {
     int requestId,
     VoidCallback onComplete,
   );
+  external void _TransformManager_setTransformsJobThread(
+    Pointer<TJobThread> jobThread,
+    Pointer<TTransformManager> manager,
+    Pointer<Int32> entities,
+    Pointer<Float64> matrices,
+    size_t count,
+    int requestId,
+    VoidCallback onComplete,
+  );
   external int _TransformManager_transformToUnitCube(
     Pointer<TTransformManager> tTransformManager,
     EntityId entityId,
@@ -9947,6 +9956,27 @@ void TransformManager_setTransformNativeJobThread(
     manager.cast(),
     entity,
     matrix.cast(),
+    requestId,
+    onComplete as Pointer<NativeFunction<VoidCallbackFunction>>,
+  );
+  return result;
+}
+
+void TransformManager_setTransformsJobThread(
+  Pointer<TJobThread> jobThread,
+  Pointer<TTransformManager> manager,
+  Pointer<Int32> entities,
+  Pointer<Float64> matrices,
+  Dartsize_t count,
+  int requestId,
+  DartVoidCallback onComplete,
+) {
+  final result = GeneratedBindings.instance._TransformManager_setTransformsJobThread(
+    jobThread.cast(),
+    manager.cast(),
+    entities,
+    matrices,
+    count,
     requestId,
     onComplete as Pointer<NativeFunction<VoidCallbackFunction>>,
   );
