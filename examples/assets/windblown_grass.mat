@@ -1,0 +1,50 @@
+material {
+    name : WindblownGrass,
+    shadingModel : unlit,
+    requires : [ position, uv0 ],
+    flipUV : false,
+    culling : none,
+    variables : [ blade ],
+    parameters : [
+        { type : float, name : time },
+        { type : float, name : wind },
+        { type : float, name : autumn }
+    ],
+    variantFilter : [ skinning, shadowReceiver, vsm ]
+}
+vertex {
+    void materialVertex(inout MaterialVertexInputs m) {
+        vec2 p = getPosition().xz;
+        float seed = m.uv0.x;
+        float h = max(m.uv0.y, 0.0);
+        float t = materialParams.time;
+        float gust = sin(dot(p, vec2(1.6, .82)) - t * 2.7 + 1.3 * sin(p.y * 1.6 + t * .8));
+        gust += .43 * sin(p.x * 3.6 - p.y * 1.9 - t * 4.7);
+        float tilt = .5 + .36 * gust + .13 * sin(18.0 * fract(seed) + t * 6.4);
+        float bend = tilt * materialParams.wind;
+        // Quadratic deflection pins the root, shortening the vertical
+        // component as the blade leans with a gust.
+        m.worldPosition.xyz += vec3(bend, -.36 * bend * bend, bend * .3) * (.24 * h * h);
+        float pigment = .5 + .32 * sin(p.x * 1.8 + sin(p.y * 3.7)) + .18 * sin(3.1 * p.y + p.x);
+        m.blade = vec4(seed, m.uv0.y, pigment, bend);
+    }
+}
+fragment {
+    void material(inout MaterialInputs m) {
+        prepareMaterial(m);
+        float seed = variable_blade.x;
+        float h = max(variable_blade.y, 0.0);
+        float pigment = variable_blade.z;
+        float warm = clamp(.76 * pigment + materialParams.autumn + .22 * seed, 0.0, 1.0);
+        vec3 root = vec3(.002, .009, .002);
+        vec3 tip = mix(vec3(.012, .10, .022), vec3(.24, .23, .014), warm * warm);
+        float transmission = max(dot(getWorldViewVector(), normalize(vec3(.24,.1,1))), 0.0);
+        vec3 c = mix(root, tip, h * (.62 + .38 * seed));
+        c *= (.48 + .78 * pigment) * (.72 + .66 * variable_blade.w);
+        c += vec3(.12,.084,.012) * h*h*h * seed * transmission * (.15 + variable_blade.w);
+        if (variable_blade.y < 0.0) c = mix(root, tip, .23);
+        if (seed > 1.0) c = mix(vec3(.18,.003,.002), vec3(.62,.035,.003), smoothstep(2.5,4.0,seed));
+        float mist = smoothstep(5.0, 18.0, length(getWorldPosition() - getWorldCameraPosition()));
+        m.baseColor = vec4(mix(c, vec3(.098,.15,.165), mist * .72), 1.0);
+    }
+}

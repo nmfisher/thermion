@@ -1,0 +1,49 @@
+material {
+    name : SonarPulse,
+    shadingModel : unlit,
+    requires : [position, tangents],
+    variables : [ normalWS ],
+    parameters : [
+        { type : float, name : time },
+        { type : float, name : speed },
+        { type : float, name : echo }
+    ],
+    variantFilter : [ skinning, shadowReceiver, vsm ]
+}
+vertex {
+    void materialVertex(inout MaterialVertexInputs m) {
+        m.normalWS.xyz = m.worldNormal;
+    }
+}
+fragment {
+    float contour(float v) {
+        float width = max(fwidth(v), .001);
+        return (1.0 - smoothstep(.014,.035+width,abs(fract(v+.5)-.5))) *
+               (1.0 - smoothstep(.22,.65,width));
+    }
+    void material(inout MaterialInputs m) {
+        prepareMaterial(m);
+        vec3 p = getUserWorldPosition();
+        vec3 n = normalize(variable_normalWS.xyz);
+        float r = length(p);
+        float t = materialParams.time;
+        float d = mod(t*materialParams.speed-r+7.0,7.0);
+        float wake = exp(-d*materialParams.echo);
+        float front = exp(-min(d,7.0-d)*23.0);
+        float ring = exp(-abs(d-.26)*42.0);
+        float grid = max(contour(p.x*2.0),contour(p.z*2.0));
+        float roof = abs(n.y);
+        float lines = mix(contour(p.y*8.0),grid,roof);
+        float angle = atan(p.z,p.x+.0001);
+        float sweep = pow(.5+.5*cos(angle-t*1.8),55.0);
+        float rim = pow(1.0 - clamp(abs(dot(n,getWorldViewVector())),0.0,1.0),3.0);
+        float shade = .45+.35*n.y+.18*n.x;
+        vec3 c = vec3(.001,.004,.015)*shade;
+        c += vec3(.002,.15,.32)*(.035+wake)*(.15+lines+.28*rim)*shade;
+        c += vec3(.02,.62,.66)*(front+.35*ring)*(.44+.56*lines);
+        c += vec3(.025,.36,.28)*sweep*(.04+.25*lines);
+        c += vec3(.85,.16,.01)*exp(-7.0*r);
+        c *= 1.0 - smoothstep(4.2,6.9,r);
+        m.baseColor = vec4(c,1);
+    }
+}

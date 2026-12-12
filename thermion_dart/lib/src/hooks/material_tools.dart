@@ -1260,9 +1260,13 @@ MaterialCompilePlan planMaterialCompilation({
 }
 
 /// The manifest key for an input: its path relative to the app root when it
-/// lives under it (stable, readable), else its absolute path.
+/// lives under it (stable, readable), else its normalised absolute path.
+/// The gallery and headless runner reach the same assets via different
+/// ../../assets paths and share one output manifest.
 String _manifestKey(File input, Directory appRoot) {
-  return p.isWithin(appRoot.path, input.path) ? p.relative(input.path, from: appRoot.path) : input.path;
+  return p.isWithin(appRoot.path, input.path)
+      ? p.relative(input.path, from: appRoot.path)
+      : p.normalize(input.absolute.path);
 }
 
 //

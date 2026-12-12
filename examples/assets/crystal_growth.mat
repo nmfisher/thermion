@@ -1,0 +1,60 @@
+material {
+    name : CrystalGrowth,
+    shadingModel : unlit,
+    requires : [ position, tangents, uv0, custom0 ],
+    flipUV : false,
+    variables : [ normalWS, growth ],
+    parameters : [
+        { type : float, name : time },
+        { type : float, name : speed },
+        { type : float, name : tint }
+    ],
+    variantFilter : [ skinning, shadowReceiver, vsm ]
+}
+vertex {
+    void materialVertex(inout MaterialVertexInputs m) {
+        // Each prism carries its own attachment point and sprouting time.
+        vec4 branch = getCustom0();
+        float phase = mod(materialParams.time*materialParams.speed, 6.0);
+        // Rewind the same sequence so tips retreat before their parents.
+        float growthTime = phase * (1.0 - smoothstep(4.6,6.0,phase));
+        float progress = smoothstep(branch.w,branch.w+1.07,growthTime);
+        m.worldPosition.xyz += (branch.xyz - getPosition().xyz) * (1.0-progress);
+        m.normalWS.xyz = m.worldNormal;
+        m.growth = vec4(m.uv0,progress,branch.w);
+    }
+}
+fragment {
+    #include "cosmic_noise.glsl"
+    void material(inout MaterialInputs m) {
+        prepareMaterial(m);
+        vec3 p = getUserWorldPosition();
+        vec3 n = normalize(variable_normalWS.xyz);
+        vec3 v = getWorldViewVector();
+        float h = variable_growth.x;
+        float progress = variable_growth.z;
+        float age = variable_growth.w;
+        float facing = clamp(abs(dot(v,n)),0.0,1.0);
+        vec3 root = mix(vec3(.026,.003,.083),vec3(.002,.063,.065),materialParams.tint);
+        vec3 tip = mix(vec3(.53,.052,.65),vec3(.072,.91,.45),materialParams.tint);
+        if (h < 0.0) {
+            vec3 face = normalize(cross(dFdx(p),dFdy(p)));
+            if (dot(face,v) < 0.0) face = -face;
+            float light = max(dot(face,normalize(vec3(-.6,.65,.3))),0.0);
+            float grain = cosmicNoise(p*24.0);
+            vec3 rock = vec3(.007,.009,.022) * (.38+light*grain*3.0);
+            rock += tip * (.15+light) * exp(-3.4*length(p.xz));
+            m.baseColor = vec4(rock,1);
+            return;
+        }
+        float sparkle = pow(max(dot(reflect(-v,n),normalize(vec3(-.42,.57,.68))),0.0),16.0);
+        float facet = .17 + .77 * abs(dot(n,normalize(vec3(.6,.65,-.55))));
+        float bands = cosmicNoise(vec3(p.xz*4.0,h*13.0 + age));
+        vec3 c = mix(root,tip,pow(h,2.1)) * facet * (.53 + bands);
+        float rim = pow(1.0-facing,3.0);
+        float edge = 1.0-smoothstep(.0,.045,min(variable_growth.y,1.0-variable_growth.y));
+        c += vec3(.066,.36,.52)*(rim*.46+edge*.24+sparkle);
+        c += vec3(.55,.92,1)*smoothstep(.81,.99,h)*(.24 + 1.9*(1.0-progress));
+        m.baseColor = vec4(c,1);
+    }
+}

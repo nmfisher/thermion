@@ -146,6 +146,16 @@ Future<void> _boot() async {
       'car_paint' => 'Multi-flake car paint',
       'underwater_caustics' => 'Underwater caustics',
       'ferrofluid' => 'Magnetic ferrofluid',
+      'volumetric_clouds' => 'Volumetric clouds',
+      'windblown_grass' => 'Windblown grass',
+      'stained_glass' => 'Stained glass',
+      'procedural_galaxy' => 'Spiral galaxy',
+      'bioluminescent_ocean' => 'Bioluminescent ocean',
+      'cel_shading' => 'Cel shading',
+      'sonar_pulse' => 'Sonar pulse',
+      'healing_circle' => 'Healing circle',
+      'crystal_growth' => 'Crystal growth',
+      'interactive_snow' => 'Interactive snow',
       'showcase' => 'Storm Observatory',
       _ => 'Material controls',
     });
@@ -211,6 +221,34 @@ Future<void> _boot() async {
 
   info.textContent =
       '$exampleName — drag to ${lookAround ? 'look around' : 'orbit'}, scroll to zoom';
+  final trail = activeSnowTrail;
+  if (trail != null) {
+    info.textContent = 'Tap for footprints · drag to orbit · Reset to replay';
+    ({int id, double x, double y})? start;
+    canvas.addEventListener(
+        'pointerdown',
+        ((PointerEvent e) {
+          start = e.isPrimary && e.button == 0
+              ? (id: e.pointerId, x: e.offsetX, y: e.offsetY)
+              : null;
+        }).toJS);
+    canvas.addEventListener(
+        'pointerup',
+        ((PointerEvent e) {
+          final down = start;
+          start = null;
+          if (down == null || e.pointerId != down.id) return;
+          final dx = e.offsetX - down.x;
+          final dy = e.offsetY - down.y;
+          if (dx * dx + dy * dy > 25) return;
+          final x = 2 * e.offsetX / canvas.clientWidth - 1;
+          final y = 1 - 2 * e.offsetY / canvas.clientHeight;
+          unawaited(trail.tap(camera, x, y));
+        }).toJS);
+    document
+        .getElementById('effects-reset')
+        ?.addEventListener('click', ((Event _) => trail.reset()).toJS);
+  }
 
   // On web FILAMENT_SINGLE_THREADED is true: render() is fire-and-forget and
   // the C++ worker drives the actual rAF loop. Its RenderManager tick advances

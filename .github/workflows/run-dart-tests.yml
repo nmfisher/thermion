@@ -387,6 +387,11 @@ jobs:
               thermion_dart:
                 mode: ${{ matrix.mode }}
                 runtime_materials: ${{ matrix.enabled }}
+                # This job replaces the test pubspec hooks. material_package_test
+                # needs a real package even with runtime compilation disabled.
+                material_compilation:
+                  inputs: [../examples/assets/solidcolor.mat]
+                  output: ../examples/assets/test_materials
           EOF
 
       - name: Clean cached Filament libraries
@@ -553,6 +558,11 @@ jobs:
               thermion_dart:
                 skip_native_build: true
                 runtime_materials: ${{ matrix.enabled }}
+                # This job replaces the test pubspec hooks. material_package_test
+                # needs a real package even with runtime compilation disabled.
+                material_compilation:
+                  inputs: [../examples/assets/solidcolor.mat]
+                  output: ../examples/assets/test_materials
                 web_variant: '${{ matrix.variant }}'
                 materials:
                   sharp_edge: true

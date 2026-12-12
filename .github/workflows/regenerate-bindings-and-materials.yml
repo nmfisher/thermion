@@ -44,27 +44,13 @@ on:
 # releases are manual via release.yml (workflow_dispatch). master is a legacy
 # reference and does not trigger this workflow.
 #
-# Naming: the derived files regenerated here are the Dart FFI/JS bindings
-# and the filament materials (plus two side effects on develop/tags: the
-# web wasm is recompiled, uploaded to R2, and web.version committed).
+# Example materials are compiled as a build check. The gallery and headless
+# runner build their own packages from source. Example packages stay out of
+# generated commits.
 #
-# This single workflow covers BOTH former material-regeneration paths.
-# The triage job picks a mode per event:
-#
-#   full      — develop pushes, PRs to develop, tags (verify gate), and
-#               manual dispatch: bindings + materials + format/analyze +
-#               web side effects (develop/tags) — everything as before.
-#   materials — every OTHER branch, when filament.version changed: run
-#               scripts/regenerate-materials.sh and commit the result to
-#               the same-repo branch, or FAIL on fork PRs (contributor must
-#               run 'make materials' locally and push). Replaces the
-#               former regenerate-materials.yml, which had a branch-level
-#               paths filter ('filament.version') doing this triage.
-#   skip      — anything else on non-develop branches (the common case:
-#               ordinary WIP pushes) does nothing.
-#
-# The old regenerate-materials.yml is deleted; its behavior lives in the
-# materials mode of this workflow.
+# Full runs cover develop pushes, PRs to develop, release verification and
+# manual runs with force_full. Other branches check material compilation
+# when filament.version changes, including PRs from forks.
 #
 # Fork PRs (pull_request where head.repo != this repository) run the full
 # regeneration + tests, but skip every pushing step: the PR branch exists
@@ -92,7 +78,6 @@ jobs:
           EVENT: ${{ github.event_name }}
           REF_NAME: ${{ github.ref_name }}
           PR_BASE: ${{ github.event.pull_request.base.ref }}
-          IS_FORK_PR: ${{ github.event.pull_request.head.repo.full_name != github.repository }}
         run: |
           # Reusable workflows retain the caller's event/ref. A tag release is
           # therefore a push outside develop, but verification must be full.
@@ -118,8 +103,6 @@ jobs:
             pull_request)
               if [ "$PR_BASE" = "develop" ]; then
                 mode=full
-              elif [ "$IS_FORK_PR" = "true" ]; then
-                mode=materials-fork
               else
                 mode=materials
               fi ;;
@@ -150,6 +133,13 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+
+      - name: Keep example materials source-only
+        run: |
+          if [ -n "$(git ls-files 'examples/*.filamat')" ]; then
+            echo "::error::Remove compiled .filamat files from examples. The build hook generates them from .mat sources."
+            exit 1
+          fi
 
       - name: Test web publication failure handling
         run: python3 -m unittest discover -s scripts -p 'test_web_publication.py' -v
@@ -195,6 +185,7 @@ jobs:
             materials-changed:
               - 'materials/**'
               - 'examples/assets/*.mat'
+              - 'examples/assets/*.glsl'
               # A Filament version bump can change the material package
               # format (MaterialDefinition panics on version mismatch), so
               # the materials must be recompiled with the new matc even when
@@ -292,7 +283,8 @@ jobs:
       - name: Check for changes
         id: git-check
         run: |
-          git diff --exit-code || echo "changed=true" >> $GITHUB_OUTPUT
+          # Example packages are generated locally by the consuming apps.
+          git diff --exit-code -- . ':(exclude)examples/assets/*.filamat' || echo "changed=true" >> "$GITHUB_OUTPUT"
 
       # Release gate (called with verify: true): the tag must already contain
       # committed bindings. A diff here means bindings are stale — abort the
@@ -300,7 +292,7 @@ jobs:
       - name: Fail if generated artifacts are stale (verify)
         if: ${{ inputs.verify && steps.git-check.outputs.changed == 'true' }}
         run: |
-          echo "::error::Generated bindings/materials differ from the committed tag. Run 'make bindings' / 'make materials', commit on develop, then re-tag."
+          echo "::error::Generated files differ from the committed tag. Regenerate on develop, commit and re-tag."
           git --no-pager diff --stat
           exit 1
 
@@ -328,7 +320,6 @@ jobs:
           # Only .h/.c are committed: the .S/.apple.S/.bin resgen outputs are
           # unused (build hook and web CMakeLists compile .c only) and stay
           # ignored, so they are never force-added back.
-          git add -f examples/assets/*.filamat || true
           # formatting fixes (same paths as the Format step)
           git add thermion_dart/lib thermion_dart/bin thermion_dart/hook thermion_dart/tool thermion_dart/test thermion_flutter/thermion_flutter/lib
           git diff --cached --quiet ||
@@ -501,11 +492,7 @@ jobs:
           name: web-wasm-${{ github.sha }}
           path: thermion_dart/native/web/build/build/out/
 
-  # Materials-only path (every branch except develop / PRs to develop):
-  # inherits the behavior of the former regenerate-materials.yml — run the
-  # regeneration script, commit the result to a same-repo branch, or fail
-  # loudly on a fork PR (the contributor runs 'make materials' and pushes).
-  # No bindings, no format, no web build: those never run on WIP branches.
+  # Material compilation is a validation step on both same-repo and fork PRs.
   regenerate-materials-only:
     name: Regenerate materials (feature branch)
     needs: [triage]
@@ -514,9 +501,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          # The branch itself, not the merge ref, so a regeneration commit
-          # lands on the branch.
-          ref: ${{ github.event_name == 'pull_request' && github.head_ref || github.ref }}
           fetch-depth: 2
 
       # Replaces the old workflow-level paths filter: only do work when
@@ -550,88 +534,6 @@ jobs:
       - name: Regenerate materials
         if: steps.version-changed.outputs.changed == 'true'
         run: scripts/regenerate-materials.sh
-
-      - name: Check for changes
-        id: git-check
-        run: |
-          if [ -n "$(git status --porcelain)" ]; then
-            echo "changed=true" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Commit and push regenerated materials
-        if: steps.git-check.outputs.changed == 'true'
-        env:
-          PUSH_BRANCH: ${{ github.head_ref || github.ref_name }}
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          # Commit BEFORE rebasing (a rebase cannot run over a dirty tree;
-          # the material regeneration leaves the outputs modified). Local
-          # commit first, then rebase onto the remote head.
-          git add -A thermion_dart/native/include/material examples/assets
-          git commit -m "chore: regenerate materials for filament.version (CI)
-
-          Regenerated by regenerate-bindings-and-materials.yml (materials
-          mode) so the committed materials always match the Filament
-          version in filament.version.
-
-          🤖 Generated with GitHub Actions"
-          git pull --rebase --autostash origin "$PUSH_BRANCH"
-          git push origin "HEAD:$PUSH_BRANCH"
-
-      # Nothing changed: normal for WIP pushes that didn't touch
-      # filament.version (matc output is deterministic).
-      - name: No changes
-        if: steps.git-check.outputs.changed != 'true'
-        run: echo "Materials already up to date; nothing to commit."
-
-  # Fork PRs cannot be pushed to with GITHUB_TOKEN — mirror the old
-  # regenerate-materials.yml behavior: fail loudly with instructions so
-  # stale materials can never silently ride into develop.
-  regenerate-materials-fork-pr:
-    name: Regenerate materials (fork PR — manual fix required)
-    needs: [triage]
-    if: needs.triage.outputs.mode == 'materials-fork'
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 2
-
-      # Same "only on filament.version change" gate as the same-repo job.
-      - name: Did filament.version change?
-        id: version-changed
-        env:
-          EVENT: ${{ github.event_name }}
-          PR_BASE: ${{ github.event.pull_request.base.ref }}
-        run: |
-          git fetch origin "$PR_BASE" --depth=1
-          if git diff --exit-code "origin/$PR_BASE" HEAD -- filament.version > /dev/null; then
-            echo "changed=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "changed=true" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Cache Filament build tools
-        if: steps.version-changed.outputs.changed == 'true'
-        uses: actions/cache@v4
-        with:
-          path: ~/.cache/thermion/filament-tools
-          key: filament-tools-${{ runner.os }}-${{ hashFiles('filament.version') }}
-
-      - name: Regenerate materials
-        if: steps.version-changed.outputs.changed == 'true'
-        run: scripts/regenerate-materials.sh
-
-      - name: Fail if regeneration produced a diff
-        if: steps.version-changed.outputs.changed == 'true'
-        run: |
-          if [ -n "$(git status --porcelain)" ]; then
-            echo "::error::filament.version changed but the committed materials are stale, and this PR comes from a fork so CI cannot push the regeneration. Run 'make materials' locally, commit, and push."
-            git --no-pager diff --stat
-            exit 1
-          fi
-          echo "Materials already up to date."
 
   # NOTE: this workflow deliberately does NOT run the test suite on PRs
   # anymore. run-dart-and-flutter-tests-on-pr.yml is the single test runner

@@ -66,6 +66,13 @@ import 'game_effects_subsurface.dart';
 import 'game_effects_car_paint.dart';
 import 'game_effects_underwater_caustics.dart';
 import 'game_effects_ferrofluid.dart';
+import 'game_effects_environment.dart';
+import 'game_effects_windblown_grass.dart';
+import 'game_effects_stained_glass.dart';
+import 'game_effects_night.dart';
+import 'game_effects_graphic.dart';
+import 'game_effects_magic.dart';
+import 'game_effects_interactive_snow.dart';
 import 'game_effects_showcase.dart';
 import 'noise_showcase.dart';
 
@@ -119,6 +126,16 @@ final Map<String, ExampleSetup> registry = {
   'game_effects_car_paint': setupCarPaint,
   'game_effects_underwater_caustics': setupUnderwaterCaustics,
   'game_effects_ferrofluid': setupFerrofluid,
+  'game_effects_volumetric_clouds': setupVolumetricClouds,
+  'game_effects_windblown_grass': setupWindblownGrass,
+  'game_effects_stained_glass': setupStainedGlass,
+  'game_effects_procedural_galaxy': setupProceduralGalaxy,
+  'game_effects_bioluminescent_ocean': setupBioluminescentOcean,
+  'game_effects_cel_shading': setupCelShading,
+  'game_effects_sonar_pulse': setupSonarPulse,
+  'game_effects_healing_circle': setupHealingCircle,
+  'game_effects_crystal_growth': setupCrystalGrowth,
+  'game_effects_interactive_snow': setupInteractiveSnow,
   'game_effects_showcase': setupShowcase,
   'noise_showcase': setupNoiseShowcase,
   'geometry_primitives': setupGeometryPrimitives,
@@ -194,5 +211,15 @@ final Map<String, ExampleSetup> galleryScenes = {
   'subsurface': setupSubsurface,
   'car_paint': setupCarPaint,
   'underwater_caustics': setupUnderwaterCaustics,
+  'volumetric_clouds': setupVolumetricClouds,
+  'windblown_grass': setupWindblownGrass,
+  'stained_glass': setupStainedGlass,
+  'procedural_galaxy': setupProceduralGalaxy,
+  'bioluminescent_ocean': setupBioluminescentOcean,
+  'cel_shading': setupCelShading,
+  'sonar_pulse': setupSonarPulse,
+  'healing_circle': setupHealingCircle,
+  'crystal_growth': setupCrystalGrowth,
+  'interactive_snow': setupInteractiveSnow,
   'ferrofluid': setupFerrofluid,
 };

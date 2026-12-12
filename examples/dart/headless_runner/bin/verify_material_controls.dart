@@ -4,16 +4,29 @@ import 'package:thermion_dart/src/filament/src/implementation/ffi_filament_app.d
 import 'package:thermion_dart/thermion_dart.dart';
 import 'package:thermion_examples_lib/examples_lib.dart';
 
-/// Native rendering checks for the fiber, cosmic and thin-film examples.
+/// Native rendering checks for the interactive game-effect examples.
 /// Run from headless_runner, e.g.:
 /// dart run bin/verify_material_controls.dart game_effects_iridescence
 /// Requires a native GPU backend; this is intentionally not a unit test.
 Future<void> main(List<String> args) async {
-  const supported = {
+  const speedChecks = {
     'game_effects_hair_fur',
     'game_effects_aurora',
     'game_effects_nebula',
     'game_effects_iridescence',
+  };
+  const supported = {
+    ...speedChecks,
+    'game_effects_volumetric_clouds',
+    'game_effects_windblown_grass',
+    'game_effects_stained_glass',
+    'game_effects_procedural_galaxy',
+    'game_effects_bioluminescent_ocean',
+    'game_effects_cel_shading',
+    'game_effects_sonar_pulse',
+    'game_effects_healing_circle',
+    'game_effects_crystal_growth',
+    'game_effects_interactive_snow',
   };
   if (args.length != 1 || !supported.contains(args.single)) {
     stderr.writeln('Choose one of: ${supported.join(', ')}');
@@ -91,15 +104,17 @@ Future<void> main(List<String> args) async {
 
   final baseline = await frame(time, 'baseline');
   changed(baseline, await frame(later, 'later'), 'Animation');
-  final speedLabel = name.endsWith('hair_fur')
-      ? 'Wind speed'
-      : name.endsWith('iridescence')
-          ? 'Flow speed'
-          : 'Animation speed';
-  await set(speedLabel, 0);
-  unchanged(await frame(time, 'frozen'), await frame(later, 'frozen_later'),
-      'Zero speed');
-  await reset();
+  if (speedChecks.contains(name)) {
+    final speedLabel = name.endsWith('hair_fur')
+        ? 'Wind speed'
+        : name.endsWith('iridescence')
+            ? 'Flow speed'
+            : 'Animation speed';
+    await set(speedLabel, 0);
+    unchanged(await frame(time, 'frozen'), await frame(later, 'frozen_later'),
+        'Zero speed');
+    await reset();
+  }
 
   if (name.endsWith('hair_fur')) {
     await set('Hair anisotropy', 0);
@@ -133,7 +148,7 @@ Future<void> main(List<String> args) async {
     final clear = await frame(time, 'clear');
     changed(baseline, clear, 'Empty nebula');
     unchanged(clear, await frame(later, 'clear_later'), 'Empty sky');
-  } else {
+  } else if (name.endsWith('iridescence')) {
     await set('Iridescence', 0);
     changed(baseline, await frame(time, 'uncoated'), 'Iridescence');
     await reset();
@@ -149,6 +164,25 @@ Future<void> main(List<String> args) async {
     await set('Film refractive index', 2.4);
     unchanged(bare, await frame(time, 'zero_thickness_high_ior'),
         'Zero-thickness film invariance');
+  } else {
+    if (effectSliders.isEmpty) throw StateError('No controls for $name');
+    for (final (i, slider) in effectSliders.indexed) {
+      await slider.setValue(slider.min);
+      final low = await frame(time, 'min_$i');
+      await slider.setValue(slider.max);
+      changed(low, await frame(time, 'max_$i'), slider.label);
+      await slider.setValue(slider.initialValue);
+    }
+    if (name.endsWith('interactive_snow')) {
+      final trail = activeSnowTrail!;
+      final walking = await frame(time, 'walking');
+      await trail.tap(await viewer.getActiveCamera(), .52, .2);
+      changed(walking, await frame(time, 'tap'), 'Off-centre footprint');
+      final filled = await frame(later, 'filled');
+      unchanged(filled, await frame(later + 1, 'still'), 'Filled footprints');
+      trail.reset();
+      unchanged(walking, await frame(time, 'reset'), 'Walking path reset');
+    }
   }
 
   // Maximum and minimum settings must stay finite, including the transparent
