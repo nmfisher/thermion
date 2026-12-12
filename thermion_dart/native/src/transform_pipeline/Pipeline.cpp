@@ -4,6 +4,8 @@
 #include "transform_pipeline/InputEventManager.hpp"
 #include "transform_pipeline/MovementIntentCalculator.hpp"
 
+#include <cmath>
+
 namespace thermion::plugin::input {
 
     // Global pipeline instance
@@ -40,7 +42,22 @@ namespace thermion::plugin::input {
         }
         TRACE("[Pipeline] Calculated delta time: %llu nanoseconds (%.6f seconds)", deltaTimeInNanos, deltaTimeInNanos / 1'000'000'000.0f);
         TRACE("[Pipeline] DELTA_TIME_DEBUG: frame_time=%llu, delta_time=%llu", frameTimeInNanos, deltaTimeInNanos);
+        processInput(deltaTimeInNanos);
+    }
 
+    void Pipeline::updateManual(float deltaTimeInSeconds) {
+        if (!mEventManager || !mCalculator || !mEngine) return;
+        const double nanos = std::round(deltaTimeInSeconds * 1'000'000'000.0);
+        // Floating-point conversion to uint64_t is only defined in this range.
+        if (!(nanos >= 0 && nanos < 0x1p64)) return;
+
+        // The next automatic frame starts a fresh clock so it cannot count
+        // time already advanced by manual steps.
+        mFirstUpdate = true;
+        processInput(static_cast<uint64_t>(nanos));
+    }
+
+    void Pipeline::processInput(uint64_t deltaTimeInNanos) {
         // Process input events
         mEventManager->update();
         TRACE("[Pipeline] Event manager update completed");
@@ -97,6 +114,7 @@ namespace thermion::plugin::input {
         mMovementIntentExecutors.clear();
         mPipelineStages.clear();
         mEngine = nullptr;
+        mFirstUpdate = true;
 
         TRACE("[Pipeline] Cleanup completed");
     }

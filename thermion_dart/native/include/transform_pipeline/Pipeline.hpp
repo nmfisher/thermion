@@ -30,6 +30,7 @@ namespace thermion::plugin::input {
 
         // Plugin interface implementation
         void update(uint64_t frameTimeInNanos) override;
+        void updateManual(float deltaTimeInSeconds);
         const char* getName() const override;
         void cleanup() override;
 
@@ -49,6 +50,8 @@ namespace thermion::plugin::input {
         void unregisterPipelineStage(PipelineStage* stage);
 
     private:
+        void processInput(uint64_t deltaTimeInNanos);
+
         // Core components
         std::unique_ptr<InputEventManager> mEventManager;
         std::unique_ptr<MovementIntentCalculator> mCalculator;

@@ -66,6 +66,13 @@ endif()
 # Optional: the render-control regression uses Filament headers and symbols
 # from an existing native Thermion build, but does not create a GPU context.
 if(THERMION_TEST_LIBRARY AND FILAMENT_TEST_INCLUDE_DIR)
+    add_executable(input_pipeline_time_test input_pipeline_time_test.cpp)
+    target_compile_features(input_pipeline_time_test PRIVATE cxx_std_17)
+    target_include_directories(input_pipeline_time_test PRIVATE
+        ../../include "${FILAMENT_TEST_INCLUDE_DIR}")
+    target_link_libraries(input_pipeline_time_test PRIVATE "${THERMION_TEST_LIBRARY}")
+    add_test(NAME input_pipeline_time COMMAND input_pipeline_time_test)
+
     add_executable(job_thread_handle_test job_thread_handle_test.cpp)
     target_compile_features(job_thread_handle_test PRIVATE cxx_std_17)
     target_include_directories(job_thread_handle_test PRIVATE
