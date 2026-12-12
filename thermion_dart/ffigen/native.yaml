@@ -21,6 +21,8 @@ functions:
       # isLeaf:true, not from the bindings.
       - 'FrameScheduler_stop'
       - 'FrameScheduler_finalize'
+      # Image decoding can take long enough to delay isolate group safepoints.
+      - 'Image_decode'
       # Frame history entry points use normal VM transitions, including the
       # queued wrapper. Direct calls can wait for the engine API lock.
       - 'Renderer_getFrameInfoHistory'
