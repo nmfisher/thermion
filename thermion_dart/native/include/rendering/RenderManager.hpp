@@ -29,6 +29,7 @@
 #include "scene/AnimationManager.hpp"
 #include "PluginAPI.hpp"
 #include "rendering/FrameRateGate.hpp"
+#include "rendering/SimulationClock.hpp"
 
 namespace thermion
 {
@@ -88,7 +89,8 @@ namespace thermion
             const std::vector<CaptureViewRequest> &views,
             std::function<void(std::unique_ptr<CaptureResult>)> onComplete);
 
-        /// Web: pause/resume rendering. When paused, tick() skips animation
+        /// Rebase simulation time on resume. Native manual render() remains
+        /// available during pauses. Web also pauses automatic rendering. When paused, tick() skips animation
         /// updates and swapchain rendering but still drains the Filament
         /// backend command buffer (mEngine->execute()) so any state changes
         /// queued before pause complete cleanly and don't burst on resume.
@@ -168,8 +170,7 @@ namespace thermion
 #endif
         std::shared_ptr<CapturePumpState> mCapturePumpState = std::make_shared<CapturePumpState>();
         std::atomic<int> mTargetFps{0};
-        // Only tick() accesses the FPS gate. Pause requests set this flag.
-        std::atomic<bool> mResetFrameRateGate{false};
+        SimulationClock mSimulationClock;
         FrameRateGate mFrameRateGate;
         struct ViewSlot
         {
@@ -205,16 +206,6 @@ namespace thermion
         std::vector<std::pair<View *, MaterialInstance *>> mMaterialOverrides;
         std::vector<SavedMaterial> mSavedMaterials;
         std::chrono::high_resolution_clock::time_point mLastRender;
-
-        // Web: when true, tick() short-circuits animations + swapchain render.
-        // mEngine->execute() still runs so the backend command buffer keeps
-        // draining (matches native "scheduler keeps ticking" pause semantics).
-        // This gates rendering only. The command queue keeps draining, so
-        // FFI state changes
-        // (setTransform, addEntity, etc.) continue to apply while paused.
-        // Main-thread controls must not take mMutex: tick() can hold it while
-        // a Filament upload callback waits for that same main thread.
-        std::atomic<bool> mRenderPaused{false};
     };
 
 }

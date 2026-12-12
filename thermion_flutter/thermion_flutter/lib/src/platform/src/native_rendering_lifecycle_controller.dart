@@ -7,6 +7,11 @@ import 'package:thermion_dart/thermion_dart.dart';
 // ignore: implementation_imports
 import 'package:thermion_dart/src/filament/src/implementation/ffi_filament_app.dart';
 
+// ignore: implementation_imports
+import 'package:thermion_dart/src/bindings/src/thermion_dart_ffi.g.dart'
+    as native
+    show RenderManager_setPaused;
+
 import 'frame_scheduler.dart';
 
 enum _RenderingPauseReason { explicit, lifecycle, textureMutation }
@@ -55,6 +60,7 @@ class NativeRenderingLifecycleController with WidgetsBindingObserver {
 
     WidgetsBinding.instance.addObserver(this);
     _syncLifecycleState();
+    _syncSimulationPause();
     if (_shouldPauseRendering) {
       FrameScheduler.instance.pause();
     }
@@ -65,13 +71,27 @@ class NativeRenderingLifecycleController with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
   }
 
+  // Texture replacement and temporary surface loss are still active time.
+  void _syncSimulationPause() {
+    final app = FilamentApp.instance;
+    if (app is FFIFilamentApp) {
+      native.RenderManager_setPaused(
+        app.renderManager.getNativeHandle(),
+        _pauseReasons.contains(_RenderingPauseReason.explicit) ||
+            _pauseReasons.contains(_RenderingPauseReason.lifecycle),
+      );
+    }
+  }
+
   void pauseExplicitly() {
     _pauseReasons.add(_RenderingPauseReason.explicit);
+    _syncSimulationPause();
     FrameScheduler.instance.pause();
   }
 
   void resumeExplicitly() {
     _pauseReasons.remove(_RenderingPauseReason.explicit);
+    _syncSimulationPause();
     resumeRenderingIfReady();
   }
 
@@ -130,6 +150,7 @@ class NativeRenderingLifecycleController with WidgetsBindingObserver {
 
   bool _suspendForLifecycle() {
     if (!_pauseReasons.add(_RenderingPauseReason.lifecycle)) return false;
+    _syncSimulationPause();
 
     if (Platform.isLinux) {
       // Linux registers one persistent Flutter frame callback. Keep it
@@ -143,6 +164,7 @@ class NativeRenderingLifecycleController with WidgetsBindingObserver {
 
   Future<void> _resumeFromLifecycle() async {
     if (!_pauseReasons.remove(_RenderingPauseReason.lifecycle)) return;
+    _syncSimulationPause();
     if (FilamentApp.instance == null) return;
 
     if (Platform.isLinux) {
