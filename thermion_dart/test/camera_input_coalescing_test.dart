@@ -1,5 +1,6 @@
 import 'package:test/test.dart';
 import 'package:thermion_dart/src/input/src/implementations/fixed_orbit_camera_delegate_v2.dart';
+import 'package:thermion_dart/src/input/src/implementations/free_flight_camera_delegate_v2.dart';
 import 'package:thermion_dart/thermion_dart.dart';
 
 class _Camera implements Camera {
@@ -64,7 +65,52 @@ ScaleUpdateEvent _pinch(double scale) => ScaleUpdateEvent(
   verticalScale: scale,
 );
 
+class _KeyTimer extends Stopwatch {
+  @override
+  int elapsedMicroseconds = 0;
+
+  @override
+  void reset() => elapsedMicroseconds = 0;
+}
+
 void main() {
+  test('held keys travel the same distance in one second at 30, 60 and 120 Hz', () async {
+    for (final fps in [30, 60, 120]) {
+      final viewer = _Viewer();
+      final timer = _KeyTimer();
+      final delegate = FreeFlightInputHandlerDelegateV2(viewer.view, viewer.app, keyTimer: timer);
+      await delegate.handle([KeyEvent(KeyEventType.down, LogicalKey.w, PhysicalKey.w)]);
+      for (var frame = 1; frame <= fps; frame++) {
+        timer.elapsedMicroseconds = frame * 1000000 ~/ fps - (frame - 1) * 1000000 ~/ fps;
+        await viewer.app.hooks.single();
+      }
+      expect(viewer.view.active.matrix.getTranslation().z, closeTo(5 - 6, 1e-8));
+      await delegate.dispose();
+    }
+  });
+
+  test('flight caps held-key catch-up, leaves scroll unscaled and restarts timing on key down', () async {
+    final viewer = _Viewer();
+    final timer = _KeyTimer();
+    final delegate = FreeFlightInputHandlerDelegateV2(
+      viewer.view,
+      viewer.app,
+      keyTimer: timer,
+      sensitivity: const InputSensitivityOptions(scrollWheelSensitivity: 1),
+    );
+    final down = KeyEvent(KeyEventType.down, LogicalKey.w, PhysicalKey.w);
+    await delegate.handle([down, _scroll()]);
+    timer.elapsedMicroseconds = 2000000;
+    await viewer.app.hooks.single();
+    expect(viewer.view.active.matrix.getTranslation().z, closeTo(5 + 1 - 0.6, 1e-8));
+    await delegate.handle([KeyEvent(KeyEventType.up, LogicalKey.w, PhysicalKey.w)]);
+    timer.elapsedMicroseconds = 3000000;
+    await delegate.handle([down]);
+    await viewer.app.hooks.single();
+    expect(viewer.view.active.writes, 1);
+    await delegate.dispose();
+  });
+
   for (final orbit in [true, false]) {
     test('${orbit ? "orbit" : "flight"} applies queued input once to the active camera', () async {
       const sensitivity = InputSensitivityOptions(scrollWheelSensitivity: 1);
