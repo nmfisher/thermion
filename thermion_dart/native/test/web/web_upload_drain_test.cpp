@@ -8,7 +8,7 @@
 // Filament command queues, using Filament's NOOP backend instead of a GPU.
 namespace thermion {
 void AnimationManager::update(uint64_t) {}
-namespace plugin { void UpdatePlugins(uint64_t) {} }
+namespace plugin { void UpdatePlugins(filament::Engine*, uint64_t) {} }
 }
 
 static void check(bool value, const char* message) {

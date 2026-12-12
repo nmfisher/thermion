@@ -285,7 +285,7 @@ namespace thermion
 #ifdef THERMION_PROFILE_FRAMES
     frame_profile::record("animation", start);
 #endif
-    thermion::plugin::UpdatePlugins(frameTimeInNanos);
+    thermion::plugin::UpdatePlugins(mEngine, frameTimeInNanos);
   }
 
   bool RenderManager::renderSwapChainAt(size_t index, uint64_t frameTimeInNanos)

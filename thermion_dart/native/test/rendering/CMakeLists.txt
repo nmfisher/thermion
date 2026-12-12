@@ -37,6 +37,13 @@ target_link_libraries(worker_queue_test PRIVATE Threads::Threads)
 add_test(NAME worker_queue COMMAND worker_queue_test)
 set_tests_properties(worker_queue PROPERTIES TIMEOUT 30)
 
+add_executable(plugin_scope_test plugin_scope_test.cpp ../../src/PluginRegistry.cpp)
+target_compile_features(plugin_scope_test PRIVATE cxx_std_17)
+target_include_directories(plugin_scope_test PRIVATE ../../include)
+target_link_libraries(plugin_scope_test PRIVATE Threads::Threads)
+add_test(NAME plugin_scope COMMAND plugin_scope_test)
+set_tests_properties(plugin_scope PROPERTIES TIMEOUT 10)
+
 # Production stays exception-free. Also exercise stack unwinding for consumers
 # that compile NativeJobThread with exceptions enabled.
 if(NOT MSVC)

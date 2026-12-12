@@ -82,7 +82,7 @@ void panic(const char*, const char*, int, const char*) noexcept { std::abort(); 
 
 namespace thermion {
 void AnimationManager::update(uint64_t) {}
-namespace plugin { void UpdatePlugins(uint64_t) { ++test::pluginUpdates; } }
+namespace plugin { void UpdatePlugins(filament::Engine*, uint64_t) { ++test::pluginUpdates; } }
 }
 
 int main() {
