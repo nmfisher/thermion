@@ -3,11 +3,14 @@ import 'dart:developer' show Timeline;
 import 'dart:ffi' as ffi;
 import 'dart:io';
 import 'dart:isolate';
+import 'dart:ui' show PlatformDispatcher;
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show kDebugMode, visibleForTesting;
 import 'package:flutter/scheduler.dart';
 import 'package:logging/logging.dart';
+// ignore: implementation_imports
+import 'package:thermion_dart/src/frame_profile.dart';
 // ignore: implementation_imports
 import 'package:thermion_dart/src/bindings/src/thermion_dart_ffi.g.dart'
     show
@@ -59,10 +62,15 @@ class FrameScheduler {
   /// [start] or [startFlutterSynced].
   /// The handler receives nanoseconds on the native steady clock, suitable for
   /// passing directly to Thermion's render call.
-  void setFrameHandler(Future<void> Function(int frameTimeNanos) handler) {
+  void setFrameHandler(
+    Future<void> Function(int frameTimeNanos) handler, {
+    int Function()? targetFps,
+  }) {
     _frameHandler = handler;
+    _targetFps = targetFps;
   }
 
+  int Function()? _targetFps;
   static final _logger = Logger("FrameScheduler");
 
   // Dart_InitializeApiDL is per-process; keep as static.
@@ -203,6 +211,7 @@ class FrameScheduler {
   void stop() {
     ++_sourceGeneration;
     _active = false;
+    if (profileFrames) FrameProfile.of(this).resetInterval();
     _flutterSynced = false;
     _flutterTargetFps = null;
     _flutterAppliedFpsLimit = 0;
@@ -226,9 +235,13 @@ class FrameScheduler {
     ++_handlerGeneration;
     _rendering = false;
     _frameHandler = null;
+    _targetFps = null;
   }
 
-  void pause() => _paused = true;
+  void pause() {
+    _paused = true;
+    if (profileFrames) FrameProfile.of(this).resetInterval();
+  }
 
   /// Clear the pause flag. In Flutter-synced mode this must also re-arm the
   /// frame callback: [pause] stops [_handleFlutterFrameTick] from scheduling
@@ -326,13 +339,26 @@ class FrameScheduler {
       ..reset()
       ..start();
     try {
+      if (profileFrames) {
+        FrameProfile.of(
+          this,
+        ).dispatch(frameTimeNanos ~/ 1000, _steadyClockUs());
+      }
       await handler(frameTimeNanos);
       if (generation != _handlerGeneration) return;
-      final frameMs = _diagStopwatch.elapsedMicroseconds / 1000.0;
+      final elapsedUs = _diagStopwatch.elapsedMicroseconds;
+      if (profileFrames) FrameProfile.of(this).record('handler', elapsedUs);
+      final frameMs = elapsedUs / 1000.0;
       _diagFrameCount++;
       _diagSumFrameMs += frameMs;
       if (frameMs > _diagMaxFrameMs) _diagMaxFrameMs = frameMs;
-      if (frameMs > 20.0) {
+      final displayHz =
+          PlatformDispatcher.instance.implicitView?.display.refreshRate ?? 60.0;
+      final budgetUs = frameBudgetUs(
+        displayHz,
+        _targetFps?.call() ?? _flutterTargetFps?.call() ?? 0,
+      );
+      if (elapsedUs > budgetUs) {
         _diagJankCount++;
         _logger.warning(
           '#$_diagFrameCount JANK renderFrame=${frameMs.toStringAsFixed(1)}ms',

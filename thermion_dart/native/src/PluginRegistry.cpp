@@ -1,4 +1,5 @@
 #include "PluginAPI.hpp"
+#include "rendering/FrameProfile.hpp"
 #include "Plugin.hpp"
 #include <vector>
 #include <memory>
@@ -55,7 +56,13 @@ namespace thermion::plugin
     {
         for (auto *manager : registeredPlugins)
         {
+#ifdef THERMION_PROFILE_FRAMES
+            const auto start = frame_profile::Clock::now();
+#endif
             manager->update(frameTimeInNanos);
+#ifdef THERMION_PROFILE_FRAMES
+            frame_profile::record(std::string("plugin.") + manager->getName(), start);
+#endif
         }
         TRACE("[PLUGIN] Updated %d plugins", registeredPlugins.size());
     }

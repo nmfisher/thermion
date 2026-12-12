@@ -19,6 +19,7 @@
 #include <filament/BufferObject.h>
 
 #include "ThermionFeatures.h"
+#include "rendering/FrameProfile.hpp"
 #include "c_api/APIBoundaryTypes.h"
 #include "c_api/TAnimationManager.h"
 #include "c_api/TGltfAnimationManager.h"
@@ -187,8 +188,15 @@ extern "C"
     onComplete(requestId, false);
 #else
     auto *rt = reinterpret_cast<JobThread*>(jobThread);
+#ifdef THERMION_PROFILE_FRAMES
+    // Taken on the profile's own clock; the trace below keeps its own timestamp.
+    const auto profileQueuedAt = thermion::frame_profile::Clock::now();
+#endif
     auto queuedAt = std::chrono::steady_clock::now();
     rt->addDetachedTask([=]() mutable {
+#ifdef THERMION_PROFILE_FRAMES
+      thermion::frame_profile::record("render.queue", profileQueuedAt);
+#endif
       auto startedAt = std::chrono::steady_clock::now();
       float queueMs = std::chrono::duration_cast<std::chrono::nanoseconds>(startedAt - queuedAt).count() / 1e6f;
       bool submitted;
