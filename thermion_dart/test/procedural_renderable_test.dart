@@ -20,7 +20,7 @@ void main() async {
 
   Future<MaterialInstance> loadProceduralQuadMaterial() async {
     final material = await FilamentApp.instance!.createMaterial(
-      await loadResourceBytes("${testHelper.assetsDir}/proceduralquad.filamat"),
+      await loadResourceBytes("${testHelper.materialAssetsDir}/proceduralquad.filamat"),
     );
     return material.createInstance();
   }

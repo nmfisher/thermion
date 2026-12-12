@@ -43,6 +43,18 @@ dev_dependencies:
 hooks:
   user_defines:
     thermion_dart:
+      # Only the fixtures used by the test suite. Keep this manifest separate
+      # from the gallery so pruning stale fixtures cannot remove other shaders.
+      material_compilation:
+        inputs:
+          - ../examples/assets/customattributes.mat
+          - ../examples/assets/interior_mapping_glass.mat
+          - ../examples/assets/parallax.mat
+          - ../examples/assets/proceduralquad.mat
+          - ../examples/assets/solidcolor.mat
+          - ../examples/assets/viewspace.mat
+        output: ../examples/assets/test_materials
+        backends: all
       materials:
         image: true
         grid: true

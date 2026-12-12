@@ -85,11 +85,9 @@ jobs:
         # buildCodeAssets branch runs before the skip and still downloads for web.)
         working-directory: examples/dart/web_gallery
         run: dart run thermion_dart:download_web -o web --materials gizmo,wireframe,edge_outline,silhouette
-      - name: Copy shared assets
-        run: cp -r examples/assets examples/dart/web_gallery/web/assets
-      - name: Compile gallery to WebAssembly and JavaScript
+      - name: Build gallery and stage generated materials and shared assets
         working-directory: examples/dart/web_gallery
-        run: dart tool/build.dart
+        run: dart run tool/build.dart
       - name: Stage gallery under docs output
         run: |
           mkdir -p docs/dist/gallery

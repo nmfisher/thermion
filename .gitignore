@@ -21,6 +21,8 @@ pubspec_overrides.yaml
 **/*/*.filamat
 **/.thermion-materials.json
 **/.thermion-materials.lock
+/examples/assets/**/.thermion-materials.pending.json
+/examples/assets/**/.staging-thermion-materials-*/
 **/*/*.g.dart
 **/*.BAK
 .wrangler

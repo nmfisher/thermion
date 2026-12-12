@@ -1,26 +1,7 @@
 #!/usr/bin/env bash
-# Regenerate every committed material artifact with the matc/resgen pair
-# matching the Filament version pinned in filament.version.
-#
-# Downloads the WebGPU-capable matc + resgen from the version-matched
-# R2 artifact (filament-<tag>-linux-release.zip,
-# staged by scripts/build_linux.sh) into a per-version cache, so
-# repeated runs only pay the download once per bump. The official Filament
-# release matc is built without FILAMENT_SUPPORTS_WEBGPU and cannot compile
-# the _webgpu/_web_combined variants (WGSL); the matc in this artifact
-# compiles every variant materials/build.sh emits. Produces exactly what
-# `make materials` produces locally:
-#   - materials/*.filamat (untracked build outputs)
-#   - thermion_dart/native/include/material/* (resgen .c/.h/.S/.apple.S/.bin)
-#   - examples/assets/*.filamat
-#
-# Intended for CI: run it whenever filament.version changes, then commit the
-# diff (see the materials jobs in
-# .github/workflows/regenerate-bindings-and-materials.yml; only the resgen
-# .c/.h outputs under thermion_dart/native/include/material/ are committed —
-# the .S/.apple.S/.bin outputs are unused and .gitignore'd). matc output for a
-# fixed version is deterministic, so an already-up-to-date tree produces no
-# diff and no commit.
+# Validate the example materials with a WebGPU-capable matc matching
+# filament.version. Like 'make materials', this writes ignored .filamat
+# packages to examples/assets. The gallery and runner use Dart build hooks.
 set -eu
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"

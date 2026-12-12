@@ -64,6 +64,7 @@ class TestHelper {
   late String outDirPath;
   late String testDir;
   late String assetsDir;
+  String get materialAssetsDir => '$assetsDir/test_materials';
   final Backend? _backend;
 
   /// ColorGradings attached by [createViewer]; caller-owned (like Filament),
@@ -97,14 +98,14 @@ class TestHelper {
 
   Future<MaterialInstance> loadViewSpaceMaterial() async {
     final material = await FilamentApp.instance!.createMaterial(
-      await loadResourceBytes("${assetsDir}/viewspace.filamat"),
+      await loadResourceBytes("$materialAssetsDir/viewspace.filamat"),
     );
     return material.createInstance();
   }
 
   Future<MaterialInstance> loadCustomAttributeMaterial() async {
     final material = await FilamentApp.instance!.createMaterial(
-      await loadResourceBytes("${assetsDir}/customattributes.filamat"),
+      await loadResourceBytes("$materialAssetsDir/customattributes.filamat"),
     );
     return material.createInstance();
   }
@@ -120,7 +121,7 @@ class TestHelper {
     double a = 1.0,
   }) async {
     final material = await FilamentApp.instance!.createMaterial(
-      await loadResourceBytes("${assetsDir}/solidcolor.filamat"),
+      await loadResourceBytes("$materialAssetsDir/solidcolor.filamat"),
     );
     final instance = await material.createInstance();
     await instance.setParameterFloat4("color", r, g, b, a);

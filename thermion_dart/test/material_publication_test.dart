@@ -113,6 +113,33 @@ void main() {
     }
   });
 
+  test('gallery and headless builds reuse shared example materials', () async {
+    final tools = FakeTools();
+    write('assets/water.mat', '#include "waves.glsl"');
+    final include = write('assets/waves.glsl', 'first');
+    write('assets/grass.mat', 'grass');
+    Future<UserMaterialsResult> build(String app) => compileUserMaterials(
+      appRoot: Directory(p.join(root.path, 'dart', app))..createSync(recursive: true),
+      config: parseMaterialCompilationConfig({
+        'inputs': ['../../assets'],
+        'output': '../../assets',
+      })!,
+      filamentVersion: 'v1.81.0',
+      packageVersion: 'test',
+      hostOS: 'macos',
+      hostArch: 'arm64',
+      toolsCacheRoot: p.join(root.path, 'tools'),
+      download: tools.downloader(),
+      runProcess: tools.run,
+    );
+
+    expect((await build('web_gallery')).compiled, 2);
+    expect((await build('headless_runner')).compiled, 0);
+    include.writeAsStringSync('second');
+    expect((await build('headless_runner')).compiled, 1);
+    expect((await build('web_gallery')).skipped, 2);
+  });
+
   test('tracks nested includes and ignores commented include directives', () async {
     write('materials/skin.mat', 'fragment {\n#include "common.glsl"\n}');
     write(
