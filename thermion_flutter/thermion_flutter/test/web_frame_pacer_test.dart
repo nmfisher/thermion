@@ -1,7 +1,34 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:thermion_flutter/src/platform/src/web_frame_pacer.dart';
 
 void main() {
+  test('a pending hook drops stale ticks only for its own viewer', () async {
+    final first = WebFramePacer();
+    final second = WebFramePacer();
+    final release = Completer<void>();
+    final calls = <int>[];
+    expect(
+      first.dispatch(0, 60, () async {
+        calls.add(0);
+        await release.future;
+      }),
+      isTrue,
+    );
+    for (final time in [17, 34, 51]) {
+      expect(
+        first.dispatch(time.toDouble(), 60, () async => calls.add(time)),
+        isFalse,
+      );
+    }
+    expect(second.dispatch(51, 60, () async => calls.add(51)), isTrue);
+    release.complete();
+    await Future<void>.delayed(Duration.zero);
+    expect(first.dispatch(68, 60, () async => calls.add(68)), isTrue);
+    expect(calls, [0, 51, 68]);
+  });
+
   for (final rates in [
     [30, 60],
     [60, 30],
