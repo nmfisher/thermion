@@ -102,10 +102,12 @@ namespace thermion::plugin::input {
     }
 
     void Pipeline::setEngine(filament::Engine* engine) {
-        bool g_pipeline_registered = thermion::plugin::RegisterPlugin(
-        "InputHandlerPipeline", this);
-        TRACE("[Pipeline] REGISTERED!");
-        mEngine = engine;
+        if (engine != mEngine) {
+            if (mEngine) cleanup();
+            mFirstUpdate = true;
+            mEngine = engine;
+        }
+        thermion::plugin::RegisterPlugin(engine, getName(), this);
         TRACE("[Pipeline] Engine set for pipeline (calculator and event manager don't need engine)");
     }
 

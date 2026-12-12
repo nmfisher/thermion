@@ -1,9 +1,11 @@
 #pragma once
 
-#include <utils/Entity.h>
+#include <cstdint>
 #include <memory>
 #include <functional>
 #include <string>
+
+namespace filament { class Engine; }
 
 namespace thermion::plugin {
     /**
@@ -34,15 +36,11 @@ namespace thermion::plugin {
         virtual void cleanup() {}
     };
 
-    /**
-     * Register a component manager instance directly.
-     * This function should be called during static initialization to register
-     * a component manager with the plugin system.
-     *
-     * @param name Unique name for the component manager
-     * @param instance Pointer to the component manager instance
-     * @return true if registration succeeded, false if name already exists or instance is null
-     */
+    // Each instance has one owner. Register on the owning engine thread
+    // and keep the instance alive through cleanup or replacement. Moving
+    // an instance requires both engines to have finished using it.
+    bool RegisterPlugin(filament::Engine* engine, const std::string& name, Plugin* instance);
+
+    // Static registrations bind to the first engine that ticks them.
     bool RegisterPlugin(const std::string& name, Plugin* instance);
 }
-

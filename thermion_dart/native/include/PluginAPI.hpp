@@ -2,13 +2,13 @@
 
 #include <cstdint>
 
-// C++ API for plugin system
+namespace filament { class Engine; }
 namespace thermion::plugin {
 
-    /**
-     * Update all registered plugin component managers.
-     * @param frameTimeInNanos Start time (in nanoseconds) of current frame
-     */
+    void UpdatePlugins(filament::Engine* engine, uint64_t frameTimeInNanos);
+    void CleanupPlugins(filament::Engine* engine);
+
+    // Compatibility for hosts driving a single engine manually.
     void UpdatePlugins(uint64_t frameTimeInNanos);
 
     /**
