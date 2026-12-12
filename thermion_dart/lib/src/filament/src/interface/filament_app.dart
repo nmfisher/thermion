@@ -457,6 +457,16 @@ abstract class FilamentApp<T> {
   /// When omitted, uses the current native steady-clock time. The returned
   /// [Future] completes when the render pipeline step has finished.
   ///
+  /// The completed value reports what the pass submitted:
+  ///
+  /// - `true`: at least one swapchain was submitted in this pass;
+  /// - `false`: the pass submitted nothing (for example frame pacing
+  ///   rejected every swapchain, or no views are attached);
+  /// - `null`: the implementation does not report it (web, test doubles).
+  ///
+  /// The value is deliberately untyped so implementations need not return
+  /// it. Callers that act on it should test `!= false`, never `== true`.
+  ///
   /// On web, rendering runs independently on the worker's animation frames.
   /// This method returns immediately without requesting or waiting for a frame;
   /// [frameTimeInNanos] is ignored.

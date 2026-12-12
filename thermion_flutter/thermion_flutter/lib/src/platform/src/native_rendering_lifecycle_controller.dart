@@ -19,14 +19,14 @@ enum _RenderingPauseReason { explicit, lifecycle, textureMutation }
 class NativeRenderingLifecycleController with WidgetsBindingObserver {
   NativeRenderingLifecycleController({
     required bool Function() hasUnavailableSurfaces,
-    required Future<void> Function() onFrameRendered,
+    required Future<void> Function(bool submitted) onFrameRendered,
   }) : _hasUnavailableSurfaces = hasUnavailableSurfaces,
        _onFrameRendered = onFrameRendered;
 
   static final _logger = Logger('NativeRenderingLifecycleController');
 
   final bool Function() _hasUnavailableSurfaces;
-  final Future<void> Function() _onFrameRendered;
+  final Future<void> Function(bool submitted) _onFrameRendered;
   final _pauseReasons = <_RenderingPauseReason>{};
 
   bool get _shouldPauseRendering =>
@@ -124,8 +124,9 @@ class NativeRenderingLifecycleController with WidgetsBindingObserver {
     final app = FilamentApp.instance;
     if (app == null) return;
 
-    await app.render(frameTimeInNanos: frameTimeNanos);
-    await _onFrameRendered();
+    final submitted = await app.render(frameTimeInNanos: frameTimeNanos);
+    // Other FilamentApp implementations can still complete without a result.
+    await _onFrameRendered(submitted != false);
   }
 
   bool _suspendForLifecycle() {
