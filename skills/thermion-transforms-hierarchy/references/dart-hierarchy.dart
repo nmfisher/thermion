@@ -2,7 +2,7 @@
 // a child parented via FilamentApp.setParent — then the parent moves and the
 // child follows.
 //
-// Run with:  dart run dart_hierarchy.dart [assets_dir]
+// Run with:  dart run dart-hierarchy.dart [assets_dir]
 // (default assets_dir=examples/assets)
 //
 // Adapted from examples/dart/examples_lib (transforms_and_hierarchy setup) in
@@ -33,7 +33,11 @@ Future<void> main(List<String> argv) async {
 
   final camera = await viewer.getActiveCamera();
   await camera.setLensProjection(
-      near: 0.1, far: 100.0, aspect: 1.0, focalLength: 28.0);
+    near: 0.1,
+    far: 100.0,
+    aspect: 1.0,
+    focalLength: 28.0,
+  );
   await camera.lookAt(Vector3(3, 3, 3), focus: Vector3(0, 0, 0));
 
   await viewer.addDirectLight(DirectLight.sun(direction: Vector3(0, -1, -1)));
@@ -60,8 +64,13 @@ Future<void> main(List<String> argv) async {
     pixelDataFormat: PixelDataFormat.RGBA,
     pixelDataType: PixelDataType.FLOAT,
   );
-  final png = await pixelBufferToPng(result.first.$2, width, height,
-      hasAlpha: true, isFloat: true);
+  final png = await pixelBufferToPng(
+    result.first.$2,
+    width,
+    height,
+    hasAlpha: true,
+    isFloat: true,
+  );
   await io.File('hierarchy.png').writeAsBytes(png);
   print('Wrote hierarchy.png');
 

@@ -2,7 +2,7 @@
 // loads the canonical hello-world scene (cube + skybox + IBL + sun), and
 // captures one frame to a PNG. No Flutter, no window.
 //
-// Run with:  dart run dart_headless_minimal.dart [assets_dir] [output.png]
+// Run with:  dart run dart-headless-minimal.dart [assets_dir] [output.png]
 // (defaults: assets_dir=examples/assets, output=cube.png)
 //
 // Adapted from examples/dart/cli_headless/bin/render_demo.dart in the thermion
@@ -59,8 +59,13 @@ Future<void> main(List<String> argv) async {
     pixelDataType: PixelDataType.FLOAT,
   );
   final pixels = result.first.$2;
-  final png = await pixelBufferToPng(pixels, width, height,
-      hasAlpha: true, isFloat: true);
+  final png = await pixelBufferToPng(
+    pixels,
+    width,
+    height,
+    hasAlpha: true,
+    isFloat: true,
+  );
   await io.File(outPath).writeAsBytes(png);
   print('Wrote $outPath');
 

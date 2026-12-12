@@ -1,7 +1,7 @@
 // Pure-Dart headless example: GPU instancing via loadGltf(initialInstances: N)
 // with a transform per instance.
 //
-// Run with:  dart run dart_instancing.dart [assets_dir]
+// Run with:  dart run dart-instancing.dart [assets_dir]
 // (default assets_dir=examples/assets)
 //
 // Adapted from examples/dart/examples_lib (instancing setup) in the thermion
@@ -32,7 +32,11 @@ Future<void> main(List<String> argv) async {
 
   final camera = await viewer.getActiveCamera();
   await camera.setLensProjection(
-      near: 0.1, far: 100.0, aspect: 1.0, focalLength: 28.0);
+    near: 0.1,
+    far: 100.0,
+    aspect: 1.0,
+    focalLength: 28.0,
+  );
   await camera.lookAt(Vector3(3, 3, 3), focus: Vector3(0, 0, 0));
 
   await viewer.addDirectLight(DirectLight.sun(direction: Vector3(0, -1, -1)));
@@ -40,7 +44,10 @@ Future<void> main(List<String> argv) async {
   await viewer.loadIbl(assetUri('default_env_ibl.ktx'));
 
   // One asset, four pre-allocated GPU instances.
-  final asset = await viewer.loadGltf(assetUri('cube.glb'), initialInstances: 4);
+  final asset = await viewer.loadGltf(
+    assetUri('cube.glb'),
+    initialInstances: 4,
+  );
   await asset.transformToUnitCube();
 
   final offsets = [-2.25, -0.75, 0.75, 2.25];
@@ -56,8 +63,13 @@ Future<void> main(List<String> argv) async {
     pixelDataFormat: PixelDataFormat.RGBA,
     pixelDataType: PixelDataType.FLOAT,
   );
-  final png = await pixelBufferToPng(result.first.$2, width, height,
-      hasAlpha: true, isFloat: true);
+  final png = await pixelBufferToPng(
+    result.first.$2,
+    width,
+    height,
+    hasAlpha: true,
+    isFloat: true,
+  );
   await io.File('instances.png').writeAsBytes(png);
   print('Wrote instances.png');
 

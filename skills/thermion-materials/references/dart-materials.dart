@@ -1,8 +1,11 @@
 // Pure-Dart headless example: PBR ubershader (metallic/roughness/base color)
 // on one cube, wireframe on another.
 //
-// Run with:  dart run dart_materials.dart [assets_dir]
+// Run with:  dart run dart-materials.dart [assets_dir]
 // (default assets_dir=examples/assets)
+//
+// Set hooks.user_defines.thermion_dart.materials.wireframe to true in the
+// app's pubspec.yaml before running.
 //
 // Adapted from examples/dart/examples_lib (materials_pbr and
 // wireframe_and_flat_shading setups) in the thermion repository.
@@ -32,7 +35,11 @@ Future<void> main(List<String> argv) async {
 
   final camera = await viewer.getActiveCamera();
   await camera.setLensProjection(
-      near: 0.1, far: 100.0, aspect: 1.0, focalLength: 28.0);
+    near: 0.1,
+    far: 100.0,
+    aspect: 1.0,
+    focalLength: 28.0,
+  );
   await camera.lookAt(Vector3(2, 2, 4), focus: Vector3(0, 0, 0));
 
   // PBR reads best with an environment to reflect.
@@ -54,10 +61,12 @@ Future<void> main(List<String> argv) async {
   // Right cube: wireframe. requiredGeometryCapabilities: {barycentrics}
   // rebuilds vertex buffers with barycentric attributes so the wireframe
   // material can be swapped in freely.
-  final wireAsset = await viewer.loadGltf(assetUri('cube.glb'),
-      requiredGeometryCapabilities: const {
-        SceneAssetGeometryCapability.barycentrics
-      });
+  final wireAsset = await viewer.loadGltf(
+    assetUri('cube.glb'),
+    requiredGeometryCapabilities: const {
+      SceneAssetGeometryCapability.barycentrics,
+    },
+  );
   await wireAsset.transformToUnitCube();
   await wireAsset.setTransform(Matrix4.translation(Vector3(1.2, 0, 0)));
 
@@ -74,8 +83,13 @@ Future<void> main(List<String> argv) async {
     pixelDataFormat: PixelDataFormat.RGBA,
     pixelDataType: PixelDataType.FLOAT,
   );
-  final png = await pixelBufferToPng(result.first.$2, width, height,
-      hasAlpha: true, isFloat: true);
+  final png = await pixelBufferToPng(
+    result.first.$2,
+    width,
+    height,
+    hasAlpha: true,
+    isFloat: true,
+  );
   await io.File('materials.png').writeAsBytes(png);
   print('Wrote materials.png');
 

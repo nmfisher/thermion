@@ -13,8 +13,8 @@ description: >
   lut, fog, haze, ambient occlusion, sao, gtao.
 ---
 
-Post-processing is **off by default**. Without it there is no tone mapping,
-no anti-aliasing, and HDR scenes look wrong. If unsure, turn it on:
+Post-processing is enabled by default on a standard view and on
+`ViewerWidget`. Use the toggle when configuring a pass explicitly:
 
 ```dart
 await viewer.setPostProcessing(true);
@@ -23,9 +23,24 @@ await viewer.setPostProcessing(true);
 ## Anti-aliasing
 
 ```dart
-await viewer.setAntiAliasing(msaa, fxaa, taa);
-// e.g. FXAA only — the common lightweight choice:
-await viewer.setAntiAliasing(false, true, false);
+await viewer.setAntiAliasing(false, true, false); // msaa, fxaa, taa
+```
+
+Set MSAA sample count or tune TAA on the view. The options are retained
+when you toggle the corresponding technique with `setAntiAliasing`.
+
+```dart
+// MSAA example:
+await viewer.view.setMultiSampleAntiAliasingOptions(
+  const MultiSampleAntiAliasingOptions(sampleCount: 4),
+);
+await viewer.setAntiAliasing(true, false, false);
+
+// TAA example:
+await viewer.view.setTemporalAntiAliasingOptions(
+  const TemporalAntiAliasingOptions(feedback: 0.12, sharpness: 0.1),
+);
+await viewer.setAntiAliasing(false, false, true);
 ```
 
 ## Bloom
@@ -96,8 +111,7 @@ await viewer.view.setAmbientOcclusionOptions(
 
 ## Gotchas
 
-- `setPostProcessing(true)` gates everything else — no point tuning bloom or
-  grading while it's off.
+- Keep post-processing enabled for bloom, grading, FXAA, and TAA.
 - Builder and tone mapper are **disposable**: dispose both after `build()`;
   the built `ColorGrading` is yours to detach (`setColorGrading(null)`) and
   dispose when replacing.
@@ -112,5 +126,4 @@ await viewer.view.setAmbientOcclusionOptions(
 
 ## Docs
 
-- https://thermion.dev/materials/ and the bundled reference; Filament's docs
-  cover the underlying model: https://google.github.io/filament/Filament.html
+- https://google.github.io/filament/Filament.html — Filament's rendering model

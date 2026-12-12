@@ -56,8 +56,7 @@ await asset.setTransform(current);
 await asset.setTransform(Matrix4.rotationY(elapsedSeconds));
 await asset.setTransform(Matrix4.rotationX(elapsedSeconds));
 
-// Translate THEN rotate (order matters — matrix multiplication is not
-// commutative; the rightmost operation applies first):
+// Rotate around the local origin, then translate:
 await asset.setTransform(Matrix4.translation(pos) * Matrix4.rotationY(angle));
 
 // Orbit a moon around a planet at radius r:
@@ -108,8 +107,8 @@ await tm.setTransformAsync(entity, Matrix4.identity()); // applied on render thr
 final Matrix4 local = tm.getLocalTransform(entity);   // relative to parent
 final Matrix4 world = tm.getWorldTransform(entity);   // world space
 
-tm.setParent(child, parent);
-final children = tm.getChildren(entity);
+await tm.setParent(child, parent);
+final children = tm.getChildren(parent);
 
 // Batch many transform edits without intermediate recomputation:
 tm.openLocalTransformTransaction();
@@ -123,9 +122,8 @@ equivalent conveniences on the app.
 
 ## Camera movement is different
 
-The camera is not moved with `setTransform` — aim it with
-`camera.lookAt(position, focus: target)` (see the `thermion-camera-input`
-skill).
+Use `camera.lookAt(position, focus: target)` to aim a camera, or pass a
+matrix to `camera.setModelMatrix` or `camera.setTransform`.
 
 ## Gotchas
 
@@ -144,5 +142,4 @@ skill).
 
 ## Docs
 
-- https://thermion.dev/entities/ — positions, movement, and hierarchy section
-  of the Entities page
+- https://thermion.dev/viewer/#move-or-resize-a-model — entity transforms

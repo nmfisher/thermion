@@ -21,7 +21,7 @@ optional focus point (defaults to the origin) and up vector (defaults to +Y):
 ```dart
 final camera = await viewer.getActiveCamera();
 await camera.lookAt(Vector3(3, 3, 3), focus: Vector3(0, 0, 0));
-final Vector3 pos = camera.getPosition();
+final Vector3 pos = await camera.getPosition();
 ```
 
 The default camera sits at `(0, 0, 0)` looking down −Z — inside any object
@@ -46,11 +46,13 @@ After `viewer.setViewport(w, h)` cameras update to the new aspect ratio.
 ## Multiple cameras
 
 ```dart
+final original = await viewer.getActiveCamera();
 final cam2 = await viewer.createCamera();
-await cam2.lookAt(Vector3(0, 10, 0), focus: Vector3(0, 0, 0));
-await viewer.setActiveCamera(cam2);       // render from cam2
-await viewer.destroyCamera(cam2);          // cleanup
-final count = viewer.getCameraCount();
+await cam2.lookAt(Vector3(0, 10, 1));
+await viewer.setActiveCamera(cam2);
+// Switch back before destroying the secondary camera.
+await viewer.setActiveCamera(original);
+await viewer.destroyCamera(cam2);
 ```
 
 ## Flutter — built-in controls (ViewerWidget)
@@ -121,4 +123,4 @@ GestureDetector(
 
 ## Docs
 
-- https://thermion.dev/camera-manipulation/ — orbit/free-flight/custom input
+- https://thermion.dev/viewer/#let-users-orbit-the-model — orbit/free-flight/custom input

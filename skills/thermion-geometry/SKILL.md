@@ -64,9 +64,9 @@ final vertices = Float32List.fromList([
    0.0,  1.0,  0.0, // 4
 ]);
 final indices = <int>[
-  0, 2, 1,  0, 3, 2, // base (two triangles)
-  0, 1, 4,  1, 2, 4,  // sides
-  2, 3, 4,  3, 0, 4,
+  0, 1, 2,  0, 2, 3, // base (two triangles)
+  0, 4, 1,  1, 4, 2, // sides
+  2, 4, 3,  3, 4, 0,
 ];
 
 final geo = Geometry(vertices, indices);
@@ -81,7 +81,7 @@ Geometry(
   vertices, indices,
   normals: normalList,   // Float32List of x,y,z per vertex
   uvs: uvList,           // Float32List of u,v per vertex
-  colors: colorList,     // Float32List of r,g,b[,a] per vertex
+  colors: colorList,     // Float32List of r,g,b,a per vertex
   primitiveType: PrimitiveType.TRIANGLES,
   // createDummyColors/createDummyUvs/createDummyUvs1 pad missing attributes
 );
@@ -123,6 +123,6 @@ final asset = await viewer.createGeometry(
 
 ## Docs
 
-- https://thermion.dev/materials/ includes procedural geometry; the bundled
+- https://thermion.dev/viewer/#draw-something-without-a-model-file covers procedural geometry; the bundled
   reference and `examples/dart/examples_lib/lib/src/geometry_primitives.dart`
   / `custom_geometry.dart` in the thermion repository are canonical.
