@@ -19,21 +19,8 @@ vertex {
 }
 
 fragment {
-    float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-    float noise2(vec2 p) {
-        vec2 i = floor(p), f = fract(p);
-        f = f * f * (3.0 - 2.0 * f);
-        return mix(mix(hash(i), hash(i + vec2(1,0)), f.x),
-                   mix(hash(i + vec2(0,1)), hash(i + vec2(1,1)), f.x), f.y);
-    }
-    float fbm(vec2 p) {
-        float v = 0.0;
-        v += noise2(p) * .52; p = p * 2.03 + 7.1;
-        v += noise2(p) * .27; p = p * 2.01 + 3.7;
-        v += noise2(p) * .14; p *= 2.0;
-        v += noise2(p) * .07;
-        return v;
-    }
+    #include "surface_noise.glsl"
+
     vec2 dropSlope(vec2 p, float t, float seed) {
         vec2 cell = floor(p), slope = vec2(0.0);
         // Neighbor cells let expanding waves cross cell boundaries intact.
@@ -41,42 +28,63 @@ fragment {
         float footprint = max(length(fwidth(p)), .001);
         for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
             vec2 id = cell + vec2(float(x), float(y));
-            vec2 center = id + .2 + .6 * vec2(hash(id + seed), hash(id + seed + 17.3));
-            float age = fract(t * (.42 + hash(id + 9.2) * .22) + hash(id + seed * 2.0));
+            vec2 center = id + .2 + .6 * vec2(surfaceHash(id + seed), surfaceHash(id + seed + 17.3));
+            float age = fract(t * (.42 + surfaceHash(id + 9.2) * .22) + surfaceHash(id + seed * 2.0));
             vec2 delta = p - center;
             float d = length(delta), front = d - age * .55;
             float envelope = exp(-front * front * 180.0) *
                              smoothstep(.0, .08, age) * (1.0 - smoothstep(.35, 1.0, age));
             float wave = cos(front * 65.0) * envelope;
-            slope += delta / max(d, .001) * wave * step(.62, hash(id + 41.0)) *
+            slope += delta / max(d, .001) * wave * step(.62, surfaceHash(id + 41.0)) *
                      (1.0 - smoothstep(.025, .12, footprint));
         }
         return slope;
     }
+
+    // A small procedural light field in reflection space. The brightest
+    // strips stay narrow so a ripple can break them into individual glints.
+    vec3 nightLights(vec3 ray, float roughness) {
+        float azimuth = atan(ray.x, -ray.z);
+        float y = max(ray.y, 0.0);
+        vec3 sky = mix(vec3(.007, .014, .045), vec3(.11, .18, .29), y);
+        vec3 x = azimuth - vec3(-.38, -.16, .004);
+        vec3 width = vec3(.024, .012, .043) + roughness;
+        vec3 band = x / width;
+        vec3 lamps = exp(-band * band) * vec3(.024, .012, .043) / width;
+        lamps += .18 * exp(-abs(x) * 14.0);
+        float window = smoothstep(.14, .28, y) * (1.0 - smoothstep(.51, .63, y));
+        float strips = .55 + .45 * smoothstep(-.3, .15, cos(y * 54.0));
+        return sky + vec3(1.65, .29, .045) * lamps.x * (.16 + .84 * strips) +
+                     vec3(.9, .09, .12) * lamps.y * window +
+                     vec3(.07, .63, 1.15) * lamps.z * (.25 + .75 * window);
+    }
+
     void material(inout MaterialInputs material) {
         prepareMaterial(material);
         vec2 p = variable_worldPos.xz;
-        float macro = fbm(p * .34 + 8.0);
-        float puddle = smoothstep(.48, .61, macro + .08 * noise2(p * 2.7));
-        vec2 rain = dropSlope(p * 1.9, materialParams.time, 1.0)
-                  + dropSlope(p * 2.8 + 4.2, materialParams.time * 1.17, 5.0) * .55;
-        float grit = noise2(p * 22.0) * noise2(p * 8.0 + 3.0);
-        vec3 dry = mix(vec3(.008, .010, .013), vec3(.022, .018, .013), grit);
-        float gritSlope = noise2(p*22.0+vec2(.12,.08))-noise2(p*22.0-vec2(.12,.08));
-        dry *= .8 + clamp(gritSlope*2.0,-.3,.3);
-        vec3 wet = mix(vec3(.0025, .004, .006), vec3(.008, .018, .024), macro);
-        vec3 v = getWorldViewVector();
-        float pooled = puddle * clamp(materialParams.rainAmount, 0.0, 1.0);
-        vec3 n = normalize(vec3(rain.x * .13 * pooled, 1.0, rain.y * .13 * pooled));
-        float grazing = .02 + .98 * pow(1.0 - max(dot(n, v), 0.0), 5.0);
-        vec3 reflected = reflect(-v, n);
-        float streak = pow(max(dot(reflected, normalize(vec3(-.55, .35, -.76))), 0.0), 85.0);
-        vec3 color = mix(dry, wet, pooled);
-        vec3 sky = mix(vec3(.025,.055,.095), vec3(.10,.18,.25), smoothstep(-.1,.8,reflected.y));
-        color = mix(color, sky, pooled * grazing);
-        color += vec3(.42,.55,.68) * streak * pooled * (.08 + grazing);
-        float micro = pow(noise2(p * 31.0), 16.0);
-        color += vec3(.34, .5, .62) * micro * pooled * grazing * .045;
+        float rain = clamp(materialParams.rainAmount, 0.0, 1.0);
+        float basin = surfaceFbm(p * .65 + vec2(8.0, 6.71));
+        vec3 grit = surfaceNoise(p * 72.0);
+        vec3 stones = surfaceNoise(p * 23.0 + 3.0);
+        float level = basin + .12 * stones.x + .048 * grit.x;
+        float puddle = smoothstep(.39, .53, level) * rain;
+        float damp = smoothstep(.23, .47, level) * rain;
+
+        // Wet aggregate remains rough outside the puddles. As water fills
+        // the low spots, the reflected strips sharpen and the rings spread.
+        float t = materialParams.time;
+        vec2 drops = dropSlope(p * 1.6, t, 1.0)
+                   + dropSlope(p * 2.8 + 4.2, t * 1.17, 5.0) * .55;
+        float fine = 1.0 - smoothstep(.012, .045, length(fwidth(p)));
+        vec2 grain = grit.yz * .62 * fine + stones.yz * .38;
+        vec2 slope = grain * mix(.29, .008, puddle) + drops * .22 * puddle;
+        vec3 n = normalize(vec3(slope.x, 1.0, slope.y));
+        vec3 view = getWorldViewVector();
+        float fresnel = .025 + .975 * pow(1.0 - clamp(dot(n, view), 0.0, 1.0), 5.0);
+        vec3 light = nightLights(reflect(-view, n), mix(.105, .004, puddle));
+        vec3 gravel = mix(vec3(.004, .005, .009), vec3(.023, .020, .017), grit.x * stones.x);
+        gravel *= (1.0 - .73 * damp) * (.74 + .45 * n.z);
+        vec3 color = gravel + light * fresnel * (.08 * damp + .92 * puddle);
         material.baseColor = vec4(color, 1.0);
     }
 }

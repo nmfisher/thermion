@@ -1,0 +1,37 @@
+material {
+    name : OceanSky,
+    shadingModel : unlit,
+    culling : front,
+    parameters : [
+        { type : float4, name : skyColor },
+        { type : float3, name : sunDirection },
+        { type : float, name : time }
+    ],
+    variantFilter : [ skinning, shadowReceiver, vsm ]
+}
+fragment {
+    #include "surface_noise.glsl"
+    #include "ocean_light.glsl"
+    void material(inout MaterialInputs material) {
+        prepareMaterial(material);
+        vec3 ray = -getWorldViewVector();
+        vec3 sun = normalize(-materialParams.sunDirection);
+        vec3 color = oceanSky(ray, sun, materialParams.skyColor.rgb);
+
+        // Wind-sheared clouds at a fixed altitude, thinning at the horizon.
+        vec2 uv = ray.xz / max(.05, ray.y + .08);
+        uv.x += materialParams.time * .012;
+        float clouds = surfaceFbm(uv * vec2(1.1, 1.95));
+        float detail = surfaceFbm(uv * 6.0 + clouds * 1.4);
+        float density = smoothstep(.40, .72, clouds * .68 + detail * .32);
+        float distanceToSun = length(ray - sun);
+        vec3 lining = vec3(.58, .245, .075) * exp(-distanceToSun * 4.0);
+        vec3 cloudColor = vec3(.021, .031, .065) + lining * (1.25 - density);
+        color = mix(color, cloudColor, density * smoothstep(.0, .07, ray.y) * .84);
+
+        float aa = max(fwidth(distanceToSun), .0001);
+        float disc = 1.0 - smoothstep(.016 - aa, .016 + aa, distanceToSun);
+        color += vec3(4.0, 2.9, 1.45) * disc * (1.0 - .8 * density);
+        material.baseColor = vec4(color, 1.0);
+    }
+}

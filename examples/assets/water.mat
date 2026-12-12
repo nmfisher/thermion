@@ -29,187 +29,92 @@ material {
 }
 
 vertex {
-    // Sum of four Gerstner waves displaced from a flat XZ grid. Frequencies
-    // are ~1x/2x/4x/7x with rotated directions so no two crests align.
-    vec3 gerstner(vec2 p, vec2 dir, float freq, float speed, float amp,
-                  float steep) {
-        float phase = dot(dir, p) * freq - materialParams.time * speed;
-        float s = sin(phase);
-        float c = cos(phase);
-        return vec3(steep * amp * dir.x * c, amp * s, steep * amp * dir.y * c);
-    }
-
-    vec3 waveSum(vec2 p) {
-        float h = materialParams.waveHeight;
-        float f = materialParams.waveFrequency;
-        float sp = materialParams.waveSpeed;
-        vec3 w = gerstner(p, normalize(vec2( 1.00,  0.25)), f * 1.0, sp * 1.0, h * 1.00, 0.85);
-        w     += gerstner(p, normalize(vec2(-0.62,  0.78)), f * 2.0, sp * 1.35, h * 0.48, 0.60);
-        w     += gerstner(p, normalize(vec2( 0.34, -0.94)), f * 3.9, sp * 1.90, h * 0.22, 0.42);
-        w     += gerstner(p, normalize(vec2(-0.85, -0.53)), f * 6.9, sp * 2.60, h * 0.12, 0.30);
-        w     += gerstner(p, normalize(vec2( 0.90, -0.44)), f * 10.8, sp * 3.30, h * 0.07, 0.22);
-        return w;
+    // Accumulate the displacement and both tangents in one pass. The
+    // horizontal Jacobian also tells us when a crest is starting to break.
+    vec3 wave(vec2 p, vec2 dir, float freq, float speed, float amp,
+              float steep, inout vec3 sx, inout vec3 sz) {
+        float k = materialParams.waveFrequency * freq;
+        float phase = dot(dir, p) * k - materialParams.time * materialParams.waveSpeed * speed;
+        float s = sin(phase) * amp, c = cos(phase) * amp;
+        vec3 tangent = vec3(-steep * s * dir.x, c, -steep * s * dir.y) * k;
+        sx += tangent * dir.x;
+        sz += tangent * dir.y;
+        return vec3(steep * c * dir.x, s, steep * c * dir.y);
     }
 
     void materialVertex(inout MaterialVertexInputs material) {
-        // The demo grid is at identity; anchor waves and the horizon fade
-        // to it instead of the renderer's camera-relative coordinates.
-        vec3 world = getPosition().xyz;
-        vec3 disp = waveSum(world.xz);
-        // Read-modify-write: replacing worldPosition outright
-        // (worldPosition.xyz = <computed>) is lost through this
-        // Filament/Metal pipeline - only displacement forms survive.
-        material.worldPosition.xyz += disp;
-
-        // Finite-difference tangents of the full displaced surface.
-        // Surface(x,z) = (x,0,z) + waveSum(x,z); cross(Sz, Sx) points up.
-        float eps = 0.06;
-        vec3 sx = vec3(eps, 0.0, 0.0) + waveSum(world.xz + vec2(eps, 0.0)) - disp;
-        vec3 sz = vec3(0.0, 0.0, eps) + waveSum(world.xz + vec2(0.0, eps)) - disp;
-        material.surfaceNormal.xyz = normalize(cross(sz, sx));
-
-        // Foam inputs, packed into the unused .w channels:
-        //  - surfacePos.w: crest height, normalized by the sum of amplitudes
-        //    (1.82 * waveHeight with the ratios above).
-        //  - surfaceNormal.w: horizontal compression (Gerstner pinch). Where
-        //    the wave converges, the tangent vectors shrink below eps - that
-        //    is exactly where whitecaps live.
-        material.surfacePos.xyz = world + disp;
-        material.surfacePos.w =
-            clamp(disp.y / (1.89 * materialParams.waveHeight + 0.001), -1.0, 1.0);
-        material.surfaceNormal.w =
-            clamp(1.0 - min(length(sx), length(sz)) / eps, 0.0, 1.0);
+        // Stretch the outer rows of the 24 m grid towards the horizon.
+        // Roll off the swell where the projected grid becomes too coarse.
+        vec2 grid = getPosition().xz;
+        vec2 edge = max(abs(grid) - 7.0, 0.0);
+        vec2 p = grid + sign(grid) * edge * edge * 1.45;
+        float h = materialParams.waveHeight * (1.0 - smoothstep(7.0, 17.0, length(p)));
+        vec3 sx = vec3(1, 0, 0), sz = vec3(0, 0, 1);
+        vec3 w = wave(p, normalize(vec2( 1.00,  .25)), 1.0, 1.00, h,       .85, sx, sz);
+        w += wave(p, normalize(vec2(-.62,  .78)),  2.0, 1.35, h * .48, .60, sx, sz);
+        w += wave(p, normalize(vec2( .34, -.94)),  3.9, 1.90, h * .22, .42, sx, sz);
+        w += wave(p, normalize(vec2(-.85, -.53)),  6.9, 2.60, h * .12, .30, sx, sz);
+        w += wave(p, normalize(vec2( .90, -.44)), 10.8, 3.30, h * .07, .22, sx, sz);
+        material.worldPosition.xyz += w + vec3(p.x - grid.x, 0.0, p.y - grid.y);
+        vec3 normal = cross(sz, sx);
+        material.surfaceNormal = vec4(normalize(normal), max(1.0 - normal.y, 0.0));
+        material.surfacePos = vec4(vec3(p.x, 0.0, p.y) + w,
+                                   w.y / (1.89 * materialParams.waveHeight + .001));
     }
 }
 
 fragment {
-    float hash(vec2 p) {
-        return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
-    }
-
-    float noise2(vec2 p) {
-        vec2 i = floor(p);
-        vec2 f = fract(p);
-        f = f * f * (3.0 - 2.0 * f);
-        return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x),
-                   mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
-    }
-
-    float fbm(vec2 p) {
-        float v = 0.0;
-        v += 0.5 * noise2(p);  p *= 2.03;
-        v += 0.25 * noise2(p); p *= 2.01;
-        v += 0.125 * noise2(p);
-        return v / 0.875;
-    }
-
-    // Slope of the fbm field, used to perturb the normal for high-frequency
-    // sparkle that the grid itself cannot carry.
-    vec2 fbmGrad(vec2 p, float eps) {
-        float n0 = fbm(p);
-        return vec2(fbm(p + vec2(eps, 0.0)) - n0,
-                    fbm(p + vec2(0.0, eps)) - n0) / eps;
-    }
+    #include "surface_noise.glsl"
+    #include "water_surface.glsl"
+    #include "ocean_light.glsl"
 
     void material(inout MaterialInputs material) {
         prepareMaterial(material);
-
-        vec3 pos = variable_surfacePos.xyz;
-        vec3 n = normalize(variable_surfaceNormal.xyz);
-        vec3 viewDir = getWorldViewVector();
-        vec3 sun = normalize(-materialParams.sunDirection);
+        vec2 p = variable_surfacePos.xz;
         float t = materialParams.time;
+        vec3 view = getWorldViewVector();
+        vec3 sun = normalize(-materialParams.sunDirection);
+        float crest = variable_surfacePos.w;
+        float pinch = variable_surfaceNormal.w;
+        float distanceFade = smoothstep(7.0, 34.0, length(p));
+        vec3 n = rippleNormal(normalize(variable_surfaceNormal.xyz), p, t,
+                              materialParams.detailStrength * (1.0 - distanceFade));
 
-        // --- detail normals: three scrolled fbm layers ------------------
-        // Frequencies span swell-ripple (0.9) down to near-pixel (11) - the
-        // fine layers are what make the sun glitter actually sparkle.
-        float dist = length(getWorldCameraPosition() - getWorldPosition());
-        float detailAttenuation = exp(-dist * 0.08) *
-                                  materialParams.detailStrength;
-        vec2 g1 = fbmGrad(pos.xz * 0.90 + vec2(t * 0.11, t * 0.05), 0.35);
-        vec2 g2 = fbmGrad(pos.xz * 5.50 - vec2(t * 0.23, t * 0.31), 0.15);
-        vec2 g3 = fbmGrad(pos.xz * 11.0 + vec2(-t * 0.41, t * 0.17), 0.08);
-        vec3 nDetailed = normalize(
-            n + vec3(g1.x, 0.0, g1.y) * 0.40 * detailAttenuation
-              + vec3(g2.x, 0.0, g2.y) * 0.28 * detailAttenuation
-              + vec3(g3.x, 0.0, g3.y) * 0.16 * detailAttenuation *
-                (1.0-smoothstep(.12,.5,length(fwidth(pos.xz*11.0)))));
+        // Scattered light passes through thin, backlit crests. Darker
+        // troughs and the reflected sky give the waves distinct faces.
+        float facing = clamp(dot(n, view), 0.0, 1.0);
+        float fresnel = .02 + .98 * pow(1.0 - facing, 5.0);
+        vec3 reflected = reflect(-view, n);
+        float current = surfaceFbm(p * .52 - vec2(.09, .03) * t);
+        vec3 body = materialParams.deepColor.rgb * (.50 + .67 * current + .48 * crest);
+        float backlight = max(dot(-view, sun), 0.0);
+        float transmission = smoothstep(-.05, .85, crest + .7 * pinch) *
+                             (.3 + .7 * backlight) * (1.0 - facing);
+        body += vec3(.001, .098, .078) * transmission * materialParams.sssStrength;
 
-        // --- foam ------------------------------------------------------
-        float crest = clamp(variable_surfacePos.w, 0.0, 1.0);
-        float chop = clamp(variable_surfaceNormal.w, 0.0, 1.0);
-        float foamNoise = fbm(pos.xz * 2.6 + vec2(t * 0.14, -t * 0.09));
-        float foamFine = noise2(pos.xz * 9.0 + vec2(-t * 0.5, t * 0.3));
-        float foamMask = clamp(crest * 1.15 + chop * 2.35 - 0.24, 0.0, 1.0);
-        float foam = smoothstep(0.48, 0.84,
-                                foamMask * (0.22 + 1.02 * foamNoise * foamNoise));
-        foam = clamp(foam * materialParams.foamAmount *
-                     (0.55 + 0.6 * foamFine), 0.0, 1.0);
-        // Foam is diffuse: flatten the normal where it covers.
-        vec3 nShaded = normalize(mix(nDetailed, vec3(0.0, 1.0, 0.0), foam * 0.8));
+        vec3 sky = oceanSky(reflected, sun, materialParams.skyColor.rgb);
+        sky *= .25 + .75 * smoothstep(-.08, .16, reflected.y);
+        vec3 color = mix(body, sky, fresnel);
 
-        // --- water body color -------------------------------------------
-        // Schlick fresnel: looking down sees deep water, grazing angles
-        // reflect the sky.
-        float ndv = max(dot(nShaded, viewDir), 0.0);
-        float fresnel = 0.02 + 0.98 * pow(1.0 - ndv, 5.0);
+        // Reflected sunlight with a narrow glitter path and a softer sheen.
+        float alignment = clamp(dot(reflected, sun), 0.0, 1.0);
+        float glitter = pow(alignment, materialParams.specularPower);
+        float sheen = pow(alignment, 72.0);
+        color += vec3(1.0, .56, .22) * (glitter + .045 * sheen) *
+                 (.22 + .78 * fresnel) * materialParams.specularIntensity;
 
-        // Large-scale current variation breaks up the single-tone body.
-        float cur = fbm(pos.xz * 0.35 + vec2(t * 0.015, -t * 0.01));
-        vec3 deep = materialParams.deepColor.rgb * (0.72 + 0.56 * cur);
-        vec3 color = mix(deep,
-                         materialParams.skyColor.rgb, fresnel);
+        float breaker = smoothstep(.49, 1.40, crest + 1.65 * pinch);
+        vec2 flow = p - vec2(.54, .14) * t;
+        flow.y += current * .32;
+        float foam = clamp(seaFoam(flow * vec2(1.7, 1.5), breaker * .86) *
+                           breaker * materialParams.foamAmount, 0.0, 1.0);
+        vec3 whitecap = materialParams.foamColor.rgb * (.36 + .48 * max(dot(n, sun), 0.0));
+        color = mix(color, whitecap, foam);
 
-        // Sun-side shading: wave flanks facing the sun read brighter, troughs
-        // darker - this is what gives the surface visible relief.
-        color *= 0.72 + 0.38 * clamp(dot(nShaded, sun), 0.0, 1.0);
-        color *= 0.90 + 0.16 * clamp(crest + 0.35, 0.0, 1.0);
-        color += materialParams.skyColor.rgb * 0.10 * clamp(crest, 0.0, 1.0);
-
-        // Subsurface glow: light punching through backlit crests. Strongest
-        // looking toward the sun through the top of a wave.
-        float towardSun = pow(max(dot(viewDir, -sun), 0.0) * 0.5 + 0.5, 3.0);
-        float sss = towardSun * clamp(crest, 0.0, 1.0) *
-                    clamp(1.0 - ndv, 0.0, 1.0) * materialParams.sssStrength;
-        color += vec3(0.06, 0.45, 0.42) * sss;
-
-        // --- sun glitter: broad sheen + tight sparkle off detail normals -
-        vec3 halfDir = normalize(viewDir + sun);
-        float ndh = max(dot(nShaded, halfDir), 0.0);
-        float sheen = pow(ndh, 90.0) * 0.22;
-        // Sparkle concentrates near grazing angles, like real water glints.
-        // Advected detail stays coherent between frames; a time-quantized
-        // random field made the entire glitter path pop six times a second.
-        float glint = noise2(pos.xz * 16.0 + vec2(t * 0.37, -t * 0.21));
-        // Concentrate the glints into a wedge pointing at the sun so they
-        // read as a glitter path rather than uniform speckle.
-        vec2 toPoint = -viewDir.xz;
-        float sunSide = max(dot(normalize(toPoint), normalize(sun.xz)), 0.0);
-        float pathGate = 0.25 + 0.75 * pow(sunSide, 3.0);
-        float sparkle = pow(ndh, materialParams.specularPower) *
-                        (0.3 + 0.7 * clamp(2.0 * fresnel, 0.0, 1.0)) *
-                        (0.45 + 0.9 * glint) * pathGate;
-        color += vec3(1.0, 0.87, 0.65) *
-                 (sheen + sparkle) * materialParams.specularIntensity;
-
-        // --- foam on top ------------------------------------------------
-        vec3 foamCol = materialParams.foamColor.rgb *
-                       (0.8 + 0.25 * foamFine);
-        color = mix(color, foamCol, foam * 0.95);
-
-        // --- distance haze: melt the plane edge into the horizon ---------
-        float horizon = smoothstep(5.5, 11.0, length(pos.xz));
-        vec3 hazeColor = mix(materialParams.skyColor.rgb,
-                             materialParams.deepColor.rgb * 2.0, 0.35) * 0.4;
-        color = mix(color, hazeColor, horizon);
-
-        float alpha = clamp(0.78 + 0.22 * fresnel, 0.0, 1.0) *
-                      materialParams.deepColor.a;
-        alpha = max(alpha, foam);
-        // Fade alpha out at the rim so the plane's edge never reads as a
-        // hard disc against the skybox.
-        alpha *= 1.0 - horizon;
-
+        vec3 haze = oceanSky(-view, sun, materialParams.skyColor.rgb);
+        color = mix(color, haze, distanceFade);
+        float alpha = mix(materialParams.deepColor.a, 1.0, fresnel);
+        alpha = max(alpha, foam) * (1.0 - smoothstep(30.0, 48.0, length(p)));
         material.baseColor = vec4(color * alpha, alpha);
     }
 }
