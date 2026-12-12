@@ -1,5 +1,26 @@
+import 'dart:async';
+
 /// Paces one viewer on the shared browser animation-frame timeline.
 class WebFramePacer {
+  bool _inFlight = false;
+
+  /// Drop ticks while this viewer's previous hooks or submission are pending.
+  /// The next browser tick supplies a fresh timestamp, with no catch-up queue.
+  bool dispatch(double timestampMs, int fps, Future<void> Function() render) {
+    if (_inFlight || !shouldRender(timestampMs, fps)) return false;
+    _inFlight = true;
+    unawaited(_run(render));
+    return true;
+  }
+
+  Future<void> _run(Future<void> Function() render) async {
+    try {
+      await render();
+    } finally {
+      _inFlight = false;
+    }
+  }
+
   int _pacedFps = 0;
   double? _nextRenderDeadlineMs;
 

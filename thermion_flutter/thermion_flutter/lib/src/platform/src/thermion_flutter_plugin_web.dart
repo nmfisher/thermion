@@ -273,8 +273,11 @@ class ThermionFlutterPluginImpl extends ThermionFlutterPlugin
     var rendered = false;
     // A hook may dispose a viewer during dispatch. Snapshot the current set.
     for (final bundle in _appsBySwapChain.values.toList(growable: false)) {
-      if (bundle.pacer.shouldRender(timestampMs, bundle.app.targetFramerate)) {
-        bundle.app.render(frameTimeInNanos: frameTimeNanos);
+      if (bundle.pacer.dispatch(
+        timestampMs,
+        bundle.app.targetFramerate,
+        () => bundle.app.render(frameTimeInNanos: frameTimeNanos),
+      )) {
         rendered = true;
       }
     }
