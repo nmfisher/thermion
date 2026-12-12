@@ -292,7 +292,8 @@ jobs:
       - name: Check for changes
         id: git-check
         run: |
-          git diff --exit-code || echo "changed=true" >> $GITHUB_OUTPUT
+          # Example packages are generated locally by the consuming apps.
+          git diff --exit-code -- . ':(exclude)examples/assets/*.filamat' || echo "changed=true" >> "$GITHUB_OUTPUT"
 
       # Release gate (called with verify: true): the tag must already contain
       # committed bindings. A diff here means bindings are stale — abort the
@@ -328,7 +329,6 @@ jobs:
           # Only .h/.c are committed: the .S/.apple.S/.bin resgen outputs are
           # unused (build hook and web CMakeLists compile .c only) and stay
           # ignored, so they are never force-added back.
-          git add -f examples/assets/*.filamat || true
           # formatting fixes (same paths as the Format step)
           git add thermion_dart/lib thermion_dart/bin thermion_dart/hook thermion_dart/tool thermion_dart/test thermion_flutter/thermion_flutter/lib
           git diff --cached --quiet ||
