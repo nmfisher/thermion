@@ -1,0 +1,52 @@
+material {
+    name : ProceduralGalaxy,
+    shadingModel : unlit,
+    culling : front,
+    parameters : [
+        { type : float, name : time },
+        { type : float, name : dust },
+        { type : float, name : rotation },
+        { type : float, name : stars }
+    ],
+    variantFilter : [ skinning, shadowReceiver, vsm ]
+}
+fragment {
+    #include "cosmic_noise.glsl"
+
+    void material(inout MaterialInputs m) {
+        prepareMaterial(m);
+        vec3 ray = -getWorldViewVector();
+        vec3 sky = vec3(.00024,.00041,.0016) + cosmicStars(ray,materialParams.stars);
+        // Look through a tilted disc. Rotate Cartesian coordinates so neither
+        // the dust lanes nor the clusters have an angular discontinuity.
+        vec2 p = mat2(.91,-.415,.415,.91)*ray.xy / max(-ray.z,.15);
+        p *= vec2(1.58,2.68);
+        float r = length(p);
+        float t = materialParams.time * materialParams.rotation;
+        float a = 2.7 * log(.25 + r) - t;
+        vec2 q = mat2(cos(a),sin(a),-sin(a),cos(a)) * p;
+        float warp = cosmicFbm(vec3(q * 4.8, 11.0));
+        vec2 disk = mat2(cos(t),-sin(t),sin(t),cos(t)) * p;
+        vec3 uv = vec3(disk * 14.0, warp * 3.4);
+        float gas = cosmicFbm(uv);
+        float phase = 3.0 * atan(q.y,q.x+.00001) + 2.1 * warp;
+        float arm = pow(.5 + .5*cos(phase), 2.0);
+        float knots = smoothstep(.46,.78,gas);
+        float lane = smoothstep(.36,.74,cosmicFbm(uv * 1.38 + 11.0));
+        float extinction = exp(-lane * (1.0 - arm) * materialParams.dust * 4.5);
+        vec3 tint = mix(vec3(.51,.083,.16),vec3(.032,.13,.62),smoothstep(.15,.86,r));
+        float envelope = (1.0 - smoothstep(.53,1.13,r)) * smoothstep(.0,.22,r);
+        vec3 glow = tint * (.018 + .52*knots) * (.21 + arm);
+        glow += vec3(.38,.39,.72)*pow(gas,5.0)*arm;
+        // Sparse blue-white clusters rotate with the gas.
+        vec2 tile = disk * 122.0;
+        vec2 f = fract(tile) - .5;
+        float seed = cosmicHash(vec3(floor(tile),8.4));
+        float aa = max(.12, length(fwidth(tile))*.24);
+        float spark = exp(-dot(f,f)/(aa*aa)) * .0144/(aa*aa);
+        glow += vec3(.44,.64,1.0)*spark*step(.78,seed)*arm;
+        float front = smoothstep(.35,.65,-ray.z);
+        vec3 core = vec3(1.28,.56,.21) * exp(-r * 12.5) + vec3(1.8,1.4,.78)*exp(-r*r*560.0);
+        m.baseColor = vec4(sky + front*(core+glow*envelope*extinction),1);
+    }
+}

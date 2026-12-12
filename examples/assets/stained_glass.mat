@@ -1,0 +1,97 @@
+material {
+    name : StainedGlass,
+    shadingModel : unlit,
+    culling : none,
+    parameters : [
+        { type : float, name : time },
+        { type : float, name : light },
+        { type : float, name : palette }
+    ],
+    variantFilter : [ skinning, shadowReceiver, vsm ]
+}
+fragment {
+    #include "cosmic_noise.glsl"
+
+    // Fold each twelfth of the rose onto the positive X axis. Nested
+    // circles and lancets give each pane an independent lead border.
+    vec3 rose(vec2 p, float blur) {
+        float r = length(p);
+        float a = atan(p.y, p.x + .00001);
+        float sector = floor(a * 1.909859 + .5);
+        float angle = a - sector * .523599;
+        vec2 q = r * vec2(cos(angle), abs(sin(angle)));
+        float petal = length((q - vec2(.545,0)) * vec2(1,2.6));
+        float bead = length(q - vec2(.847,0));
+        float crown = length(q - vec2(.372,.105));
+        float star = r + .038 * cos(a * 12.0);
+        vec3 ruby = mix(vec3(.56,.006,.021), vec3(.38,.015,.49), materialParams.palette);
+        vec3 teal = mix(vec3(.001,.28,.34),vec3(.003,.46,.078),materialParams.palette);
+        vec3 gold = vec3(.96,.38,.034);
+        vec3 blue = vec3(.006,.043,.39);
+        vec3 glass = mod(sector,2.0) < .5 ? blue : teal;
+        float edge = min(abs(r-.97), abs(r-.945));
+        if (r > .945) {
+            glass = gold;
+        } else if (r > .765) {
+            glass = bead < .074 ? ruby : (bead < .106 ? gold : blue);
+            edge = min(edge, min(abs(bead-.074), abs(bead-.106)));
+            edge = min(edge, abs(r-.765));
+            edge = min(edge, r * (.2618 - abs(angle)));
+        } else if (r > .265) {
+            if (petal < .218) glass = gold;
+            if (petal < .185) glass = ruby;
+            if (petal < .109) glass = teal;
+            if (crown < .052) glass = gold;
+            edge = min(abs(r-.765), min(abs(r-.265), abs(crown-.052)));
+            edge = min(edge, min(abs(petal-.218), min(abs(petal-.185), abs(petal-.109))) * .62);
+            edge = min(edge, min(q.y, r * (.2618 - abs(angle))));
+        } else {
+            glass = star < .18 ? gold : ruby;
+            if (r < .093) glass = teal;
+            edge = min(abs(r-.265), min(abs(star-.18)*.52, abs(r-.093)));
+        }
+        float aa = max(fwidth(r), .0015) + blur;
+        float pane = smoothstep(.007 - aa, .007 + aa, edge);
+        float streak = cosmicNoise(vec3(p*46.0,2.0));
+        float grain = cosmicNoise(vec3(p*170.0,3.0));
+        return glass * pane * (.52 + .72 * streak + .44 * grain) *
+               (1.0 - smoothstep(.97-aa,.97+aa,r));
+    }
+
+    void material(inout MaterialInputs m) {
+        prepareMaterial(m);
+        vec3 pos = getUserWorldPosition();
+        bool wall = abs(pos.z) < .001;
+        vec2 uv = wall ? pos.xy : pos.xz;
+        vec2 tile = uv * vec2(.86,1.74);
+        tile.x += .5 * mod(floor(tile.y),2.0);
+        vec2 border = .5 - abs(fract(tile)-.5);
+        float grout = smoothstep(.001,.022,min(border.x,border.y));
+        float veins = cosmicFbm(vec3(uv * 3.7, 1.0));
+        float grain = cosmicNoise(vec3(uv * 74.0, 5.0));
+        float slab = .56 + .44 * cosmicHash(vec3(floor(tile),2.1));
+        vec3 stone = vec3(.008,.009,.015) * slab * (.36+.64*grout) * (.26+veins+.4*grain);
+        vec2 center = vec2(0, 3.15);
+        vec2 opening = (pos.xy - center) / 2.05;
+        float r = length(opening);
+        float sweep = sin(materialParams.time * .53) * .38;
+        // Intersect a ray from the receiving stone with the window plane.
+        vec2 projected = (vec2(pos.x - sweep*pos.z, pos.z*.73) - center) / 2.05;
+        projected += .019 * vec2(grain-.5, veins-.5);
+        vec3 panes = rose(wall ? opening : projected, wall ? 0.0 : .013);
+        vec3 color = stone;
+        if (wall) {
+            float molding = smoothstep(.964,.976,r) * (1.0-smoothstep(1.14,1.16,r));
+            float bevel = .5 + .5 * sin(136.0*r);
+            vec3 brass = vec3(.082,.042,.014) * (.15 + bevel) * (.32 + grain);
+            color = mix(color,brass,molding);
+            color += vec3(.016,.009,.006) * exp(-abs(r-1.1)*4.0);
+            color = mix(vec3(.0006,.0007,.0012),color,smoothstep(.96,.97,r));
+            color += panes * materialParams.light;
+        } else {
+            color += panes * materialParams.light * (.28 + .45*veins) * (.25+.75*grout);
+            color += vec3(.025,.011,.006) * exp(-abs(length(projected)-.72)*3.6);
+        }
+        m.baseColor = vec4(color,1.0);
+    }
+}

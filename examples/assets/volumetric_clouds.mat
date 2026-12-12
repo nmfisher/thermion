@@ -1,0 +1,90 @@
+material {
+    name : VolumetricClouds,
+    shadingModel : unlit,
+    culling : front,
+    parameters : [
+        { type : float, name : time },
+        { type : float, name : coverage },
+        { type : float, name : sunHeight },
+        { type : float, name : samples }
+    ],
+    variantFilter : [ skinning, shadowReceiver, vsm ]
+}
+fragment {
+    #include "cosmic_noise.glsl"
+
+    // A layer between heights 1 and 4. Broad cells carry smaller billows
+    // with them. The upper layers shear in the direction of the wind.
+    float cloudShape(vec3 p, vec3 wind) {
+        float cap = smoothstep(.95, 1.38, p.y) * (1.0 - smoothstep(2.05, 4.0, p.y));
+        vec3 q = (p + wind) * vec3(.82, .65, .82);
+        q.x -= p.y * .21;
+        float billow = .54 * cosmicNoise(q) + .25 * cosmicNoise(2.22 * q + 14.3)
+                     + .14 * cosmicNoise(4.81 * q + 6.1)
+                     + .07 * cosmicNoise(10.5 * q + 1.3);
+        return (billow + materialParams.coverage - 1.15) * cap - .19 * (1.0 - cap);
+    }
+
+    float ridge(vec2 dir, float seed) {
+        vec3 p = vec3(dir * 9.0, seed);
+        return .11 * cosmicNoise(p) + .031 * cosmicNoise(p * 4.0)
+             + .014 * cosmicNoise(p * 13.0) + .006 * cosmicNoise(p * 47.0);
+    }
+
+    void material(inout MaterialInputs material) {
+        prepareMaterial(material);
+        vec3 ray = -getWorldViewVector();
+        vec3 sun = normalize(vec3(-.22, materialParams.sunHeight, -1.0));
+        float day = smoothstep(.06, .65, sun.y);
+        float separation = length(ray - sun);
+        float haze = exp(-5.8 * max(ray.y, 0.0));
+        vec3 horizon = mix(vec3(.45, .124, .046), vec3(.34, .47, .59), day);
+        vec3 blue = mix(vec3(.003, .016, .055), vec3(.009, .065, .18), day);
+        vec3 sky = mix(blue, horizon, haze);
+        vec3 light = mix(vec3(1.0, .29, .057), vec3(1.0, .87, .65), day);
+        sky += light * (1.6 * exp(-separation * 11.0) + .10 * exp(-separation * 4.0));
+        sky += vec3(3.4, 2.2, 1.1) * (1.0 - smoothstep(.021, .025, separation));
+
+        // Integrate front to back. The second density sample approximates
+        // how far sunlight penetrates the cloud along the light direction.
+        vec3 cloud = vec3(0);
+        float through = 1.0;
+        float count = clamp(materialParams.samples, 12.0, 64.0);
+        float jitter = cosmicHash(vec3(floor(getNormalizedViewportCoord().xy * getResolution().xy), 3.4));
+        if (ray.y > .045 && materialParams.coverage > 0.0) {
+            float start = 1.0 / ray.y;
+            float stride = (min(25.0, 4.0 / ray.y) - start) / count;
+            vec3 wind = vec3(-.22, .012, .055) * materialParams.time;
+            for (int i = 0; i < 64; i++) {
+                if (float(i) >= count || through < .012) break;
+                float d = start + (float(i) + jitter) * stride;
+                vec3 p = ray * d;
+                float density = cloudShape(p, wind);
+                if (density <= 0.0) continue;
+                density += .065 * (cosmicNoise((p + wind) * 16.7 + wind * .24) - .5);
+                float opacity = 1.0 - exp(-max(density, 0.0) * stride * 23.0);
+                float shade = exp(-max(cloudShape(p + sun * .28, wind), 0.0) * 28.0);
+                float altitude = smoothstep(1.0, 3.25, p.y);
+                vec3 ambient = mix(vec3(.007, .009, .025), vec3(.048, .058, .10), altitude);
+                vec3 lit = ambient * (1.0 + day) + light * shade *
+                           (.22 + .38 * altitude + 1.35 * exp(-4.8 * separation));
+                cloud += through * opacity * mix(lit, horizon, smoothstep(8.0, 26.0, d));
+                through *= 1.0 - opacity;
+            }
+        }
+        vec3 color = mix(sky, cloud + through * sky, smoothstep(.055, .14, ray.y));
+
+        // Layered ridges hide the underside of the virtual atmosphere.
+        if (ray.y < .17) {
+            vec2 dir = ray.xz / max(length(ray.xz), .001);
+            float farRidge = ridge(dir, 6.7) + .025;
+            float nearRidge = ridge(dir, 12.2) - .073;
+            color = mix(color, mix(vec3(.012,.014,.046), horizon, .115),
+                        1.0 - smoothstep(farRidge, farRidge + .003, ray.y));
+            color = mix(color, vec3(.004,.007,.016) + horizon * .018,
+                        1.0 - smoothstep(nearRidge, nearRidge + .002, ray.y));
+            color = mix(color, vec3(.003,.006,.013), 1.0 - smoothstep(-.16, .0, ray.y));
+        }
+        material.baseColor = vec4(color, 1.0);
+    }
+}
