@@ -398,6 +398,67 @@ void main() {
     }, skip: Platform.isWindows ? 'Non-Windows staged resize path' : false);
 
     test(
+      'a rejected priming pass marks nothing and reaches the cancel path',
+      () async {
+        final harness = _createTestHarness(isWindows: false);
+        final view = _FakeView(1);
+        harness.app.renderResults = const [false];
+
+        final initial = await harness.manager.createAndBind(view, 400, 300);
+        final replacement =
+            await harness.manager.resize(initial, view, 800, 600)
+                as _FakeDescriptor;
+
+        await expectLater(
+          harness.manager.prepareForPresentation(replacement),
+          throwsStateError,
+        );
+        expect(harness.app.renderCalls, greaterThan(1));
+        expect(replacement.notifications, 0);
+
+        // ThermionWidget runs this when prepareTextureForPresentation throws.
+        await harness.manager.cancelStagedResize(replacement, initial, view);
+        expect(replacement.destroyed, isTrue);
+        expect(
+          view.presentationTargets.last,
+          same(harness.app.createdRenderTargets.last),
+        );
+        expect(harness.app.createdRenderTargets.last.width, 400);
+      },
+    );
+
+    test('a priming pass rejected once is retried and then marked', () async {
+      final harness = _createTestHarness(isWindows: false);
+      final view = _FakeView(1);
+      harness.app.renderResults = const [false, true];
+
+      final initial = await harness.manager.createAndBind(view, 400, 300);
+      final replacement =
+          await harness.manager.resize(initial, view, 800, 600)
+              as _FakeDescriptor;
+
+      await harness.manager.prepareForPresentation(replacement);
+
+      expect(harness.app.renderCalls, 2);
+      expect(replacement.notifications, 1);
+    });
+
+    test('an unreported priming result still marks the replacement', () async {
+      final harness = _createTestHarness(isWindows: false);
+      final view = _FakeView(1);
+
+      final initial = await harness.manager.createAndBind(view, 400, 300);
+      final replacement =
+          await harness.manager.resize(initial, view, 800, 600)
+              as _FakeDescriptor;
+
+      await harness.manager.prepareForPresentation(replacement);
+
+      expect(harness.app.renderCalls, 1);
+      expect(replacement.notifications, 1);
+    });
+
+    test(
       '_createFilamentResources throws rollback failure when cleanup fails',
       () async {
         final harness = _createTestHarness();
@@ -809,6 +870,11 @@ class _FakeFilamentApp extends FilamentApp<Pointer<Void>> {
   final List<(_FakeTexture, int)> externalImageCalls = [];
   bool nextRenderTargetThrowOnDestroy = false;
 
+  /// Result of each successive render pass; the last entry repeats. Empty
+  /// mimics a FilamentApp that does not report whether its pass submitted.
+  List<bool?> renderResults = const [];
+  int renderCalls = 0;
+
   int _nextHandle = 1;
 
   @override
@@ -816,6 +882,15 @@ class _FakeFilamentApp extends FilamentApp<Pointer<Void>> {
 
   @override
   Future<Iterable<SwapChain>> getSwapChains() async => swapChains;
+
+  @override
+  Future render({int? frameTimeInNanos}) async {
+    final index = renderCalls++;
+    if (renderResults.isEmpty) return null;
+    return renderResults[index < renderResults.length
+        ? index
+        : renderResults.length - 1];
+  }
 
   @override
   Future<Texture> createTexture(

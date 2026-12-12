@@ -539,9 +539,18 @@ class NativeTextureSurfaceManager {
     return newTexture;
   }
 
+  /// Priming passes attempted before a staged resize is cancelled, and the
+  /// pause between two rejected passes.
+  static const _primingAttempts = 3;
+  static const _primingRetryDelay = Duration(milliseconds: 16);
+
   /// Waits for deferred platform binding, then renders the replacement once
   /// while the scheduler is paused. The widget continues to cover this
   /// texture with the previous descriptor until this future completes.
+  ///
+  /// Throws a [StateError] when no priming pass submitted a frame. The
+  /// texture then holds no valid image and must not be shown; the caller's
+  /// failure path cancels the staged resize and keeps the previous texture.
   Future<void> prepareForPresentation(PlatformTextureDescriptor texture) async {
     final binding = _replacementBindings[texture];
     if (binding == null) return;
@@ -554,10 +563,31 @@ class NativeTextureSurfaceManager {
         if (app == null) {
           throw StateError('Cannot prime a texture after Filament shutdown');
         }
-        await app.render();
+        if (!await _renderUntilSubmitted(app)) {
+          throw StateError(
+            'No render pass submitted a frame while priming the replacement '
+            'texture',
+          );
+        }
         await texture.markTextureFrameAvailable();
       }),
     );
+  }
+
+  /// Renders until one pass submits a frame, or [false] after
+  /// [_primingAttempts] rejected passes.
+  ///
+  /// Filament's beginFrame() rejects a pass it decides should be skipped,
+  /// typically one that follows the previous frame too closely, so each
+  /// retry waits about one display frame. A `null` result means the
+  /// [FilamentApp] does not report submission (web, test doubles); it is
+  /// accepted like a submitted pass.
+  static Future<bool> _renderUntilSubmitted(FilamentApp app) async {
+    for (var attempt = 1; ; attempt++) {
+      if (await app.render() != false) return true;
+      if (attempt >= _primingAttempts) return false;
+      await Future<void>.delayed(_primingRetryDelay);
+    }
   }
 
   /// The old descriptor remains registered until the first Flutter frame
