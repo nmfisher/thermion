@@ -179,21 +179,33 @@ extern "C"
     }
 
   EMSCRIPTEN_KEEPALIVE void RenderManager_renderWithResultJobThread(TJobThread *jobThread,
-      TRenderManager *manager, uint64_t frameTimeInNanos, void (*onComplete)(bool))
+      TRenderManager *tRenderManager, uint64_t frameTimeInNanos, uint32_t requestId,
+      void (*onComplete)(uint32_t requestId, bool submitted))
   {
 #if defined(__EMSCRIPTEN__) && !defined(THERMION_WEB_MAIN_THREAD)
     // The worker owns its own rAF. This request submits nothing.
-    onComplete(false);
+    onComplete(requestId, false);
 #else
     auto *rt = reinterpret_cast<JobThread*>(jobThread);
-    rt->addDetachedTask([=]() {
-      auto *renderer = reinterpret_cast<RenderManager*>(manager);
-#ifdef __EMSCRIPTEN__
-      const bool submitted = renderer->tick(frameTimeInNanos);
+    auto queuedAt = std::chrono::steady_clock::now();
+    rt->addDetachedTask([=]() mutable {
+      auto startedAt = std::chrono::steady_clock::now();
+      float queueMs = std::chrono::duration_cast<std::chrono::nanoseconds>(startedAt - queuedAt).count() / 1e6f;
+      bool submitted;
+#if defined(__EMSCRIPTEN__) && defined(THERMION_WEB_MAIN_THREAD)
+      submitted = reinterpret_cast<RenderManager*>(tRenderManager)->tick(frameTimeInNanos);
 #else
-      const bool submitted = renderer->render(frameTimeInNanos);
+      submitted = reinterpret_cast<RenderManager*>(tRenderManager)->render(frameTimeInNanos);
 #endif
-      PROXY(onComplete(submitted));
+      static int cbCount = 0;
+      cbCount++;
+      if (queueMs > 5.0f) {
+        TRACE("[QUEUE] render waited %.1fms in queue\n", queueMs);
+      }
+      if (cbCount <= 3 || cbCount % 300 == 0) {
+        TRACE("[RenderCB] #%d completing requestId=%u queueWait=%.1fms submitted=%d\n", cbCount, requestId, queueMs, submitted);
+      }
+      PROXY(onComplete(requestId, submitted));
     });
 #endif
   }

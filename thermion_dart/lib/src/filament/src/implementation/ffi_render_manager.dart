@@ -397,8 +397,10 @@ class FFIRenderManager extends RenderManager<Pointer<TRenderManager>> {
     // drives a frame on the calling thread. Worker mode completes without queuing work).
     final timestamp = frameTimeInNanos ?? FrameScheduler_steadyClockUs().toInt() * 1000;
     if (!FILAMENT_WASM) {
-      return withBoolCallback((cb) {
-        RenderManager_renderWithResultJobThread(app.jobThreadHandle, pointer, timestamp.toBigInt, cb);
+      // Runs once per frame: route the result through one long-lived
+      // listener instead of allocating a NativeCallable per pass.
+      return withRegisteredBoolCallback((requestId, callback) {
+        RenderManager_renderWithResultJobThread(app.jobThreadHandle, pointer, timestamp.toBigInt, requestId, callback);
       });
     }
     await withVoidCallback((requestId, cb) {
