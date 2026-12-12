@@ -15,70 +15,40 @@ material {
 }
 
 vertex {
+    #include "surface_noise.glsl"
+    #include "shoreline.glsl"
     void materialVertex(inout MaterialVertexInputs material) {
-        // See shockwave_ground.mat: fragment getWorldPosition() is
-        // view-relative here; this plane sits at the identity transform,
-        // so object position IS world position.
-        // The beach geometry is translated +8.2 in Z and -0.16 in Y by the
-        // example. Pipe the matching analytic world coordinate explicitly so
-        // this material and shore_waves.mat evaluate the same contour.
-        material.worldPos.xyz = getPosition().xyz + vec3(0.0, -0.16, 8.2);
+        // Match the beach translation, then slope the bed below the
+        // deepest displaced trough. The top of the beach stays flat.
+        vec2 p = getPosition().xz + vec2(0.0, 8.2);
+        float drop = .48 * smoothstep(-.42, .48, shoreZ(p.x) - p.y);
+        material.worldPosition.y -= drop;
+        material.worldPos.xz = p;
     }
 }
 
 fragment {
-    float hash(vec2 p) {
-        return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
-    }
-
-    float noise2(vec2 p) {
-        vec2 i = floor(p);
-        vec2 f = fract(p);
-        f = f * f * (3.0 - 2.0 * f);
-        return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x),
-                   mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
-    }
-
-    float shoreZ(float x) {
-        return 1.2 + 0.35 * sin(x * 0.6 + 1.0) + 0.15 * sin(x * 1.7);
-    }
+    #include "surface_noise.glsl"
+    #include "shoreline.glsl"
 
     void material(inout MaterialInputs material) {
         prepareMaterial(material);
+        vec2 p = variable_worldPos.xz;
+        float d = p.y - shoreZ(p.x);
+        float t = materialParams.time;
+        float grain = surfaceNoise(p * 85.0).x;
+        float drift = surfaceFbm(p * vec2(1.3, 3.8));
+        float ripple = sin(29.0 * d + 5.0 * drift + 2.1 * sin(p.x * 2.0));
+        vec3 sand = materialParams.sandColor.rgb * (.62 + .42 * grain + .37 * drift);
+        sand *= 1.0 + .08 * ripple * (1.0 - smoothstep(.45, 2.4, d));
 
-        vec3 pos = variable_worldPos.xyz;
-        float grain = noise2(pos.xz * 9.0) * 0.4 + noise2(pos.xz * 31.0) * 0.6;
-        vec3 color = materialParams.sandColor.rgb * (0.88 + 0.20 * grain);
-
-        // Wet band hugging the same analytic shoreline the water uses:
-        // darker and slightly cool where the wash reaches.
-        float d = pos.z - shoreZ(pos.x);
-        // This plane overlaps the water geometry just enough to cover the
-        // land side. Clip its seaward half analytically so the same curved
-        // contour, not a rectangular mesh edge, defines the visible beach.
-        if (d < -0.12) {
-            discard;
-        }
-        float ripple = sin(pos.z * 18.0 + sin(pos.x * 1.8) * 1.6);
-        color *= 0.96 + 0.04 * ripple * (1.0 - smoothstep(0.2, 3.5, d));
-        // The swash line runs up the sand and retreats, phase-locked to the
-        // water's breaker pulse (t * 3.0 + depth * 2.8).
-        float swashC = 0.55 + 0.5 * sin(materialParams.time * 3.0 + 1.2);
-        float dr_7439 = (d - swashC) / 0.55;
-        float wet = exp(-dr_7439 * dr_7439);
-        // A trailing damp apron behind the leading swash edge.
-        float damp = (1.0 - smoothstep(swashC - 0.2, swashC + 0.9, d)) *
-                     smoothstep(-2.5, -0.5, d);
-        color = mix(color, color * vec3(0.42, 0.39, 0.37) + vec3(0.0, 0.008, 0.012),
-                    clamp(wet + damp, 0.0, 1.0) * 0.85);
-        // Fine foam speckle right at the swash edge.
-        float speck = wet * (0.12 + 0.18 * noise2(pos.xz * 12.0));
-        color += vec3(0.035) * speck;
-
-        // Melt into the dark background far from the water.
-        float far = smoothstep(1.8, 5.5, d);
-        color = mix(color, vec3(0.03, 0.028, 0.03), far);
-
+        // A dark damp apron lasts past the last high-water mark. A thinner
+        // reflective film recedes with the wash and catches the sky.
+        float reach = runUp(p.x, t);
+        float damp = 1.0 - smoothstep(.74, 1.38, d + .31 * (drift - .5));
+        float film = 1.0 - smoothstep(reach, reach + .39, d + .13 * (drift - .5));
+        vec3 color = sand * (1.0 - damp * .54);
+        color += vec3(.018, .034, .048) * film * (.65 + .35 * grain);
         material.baseColor = vec4(color, 1.0);
     }
 }
