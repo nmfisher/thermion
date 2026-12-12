@@ -106,6 +106,39 @@ void main() async {
     });
   });
 
+  test('stopped clips stay idle while explicitly registered joints still update', () async {
+    await ViewerBuilder(testHelper).addSun().setCameraLookAt(Vector3(3, 4, 5), focus: Vector3.zero()).execute((
+      result,
+    ) async {
+      final viewer = result.viewer;
+      final asset = await viewer.loadGltf("${testHelper.assetsDir}/cube_with_morph_targets.glb", addToScene: true);
+      final animation = viewer.app.animationManager;
+      final transforms = viewer.app.transformManager;
+      final joint = (await asset.getBones()).first;
+      await asset.playGltfAnimation(0);
+      await animation.update(1);
+      await asset.stopGltfAnimation(0);
+      final before = (await testHelper.capture(viewer.view, null)).values.first;
+      final local = transforms.getLocalTransform(joint);
+      transforms.setTransform(joint, local..rotateY(pi / 4));
+      await animation.update(2);
+      final idle = (await testHelper.capture(viewer.view, null)).values.first;
+      await animation.addGltfAnimationComponent(asset);
+      await animation.update(3);
+      final refreshed = (await testHelper.capture(viewer.view, null)).values.first;
+      int changed(Uint8List a, Uint8List b) {
+        var count = 0;
+        for (var i = 0; i < a.length; ++i) {
+          if ((a[i] - b[i]).abs() > 1) count++;
+        }
+        return count;
+      }
+
+      expect(changed(before, idle), lessThan(100));
+      expect(changed(idle, refreshed), greaterThan(100));
+    });
+  });
+
   test('resetToRestPose restores original pose visually', () async {
     await testHelper.withViewer(
       (viewer) async {
