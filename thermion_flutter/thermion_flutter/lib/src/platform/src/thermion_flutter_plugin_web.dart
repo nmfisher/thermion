@@ -13,6 +13,7 @@ import 'package:thermion_flutter/src/platform/src/platform_texture_descriptor_re
 import 'package:thermion_flutter/thermion_flutter.dart'
     hide Pointer, NativeType, nullptr, RenderManager_setPaused, NativeLibrary;
 import 'package:thermion_flutter/src/platform/src/platform_texture_descriptor.dart';
+import 'package:thermion_flutter/src/platform/src/web_frame_pacer.dart';
 import 'package:thermion_flutter/src/platform/src/web_platform_texture_descriptor.dart';
 import 'package:web/web.dart';
 // ignore: implementation_imports
@@ -26,7 +27,7 @@ import 'package:thermion_dart/src/bindings/src/thermion_dart_js_interop.g.dart'
 /// One engine per viewer on web: each viewer owns a canvas element, a
 /// JobThread (worker), a WebGL context and a headless swapchain. All
 /// per-viewer state lives in this bundle; the plugin-wide statics are shared
-/// across engines (rAF loop, FPS pacing, pause state).
+/// across engines (rAF loop and pause state).
 class _WebViewerApp {
   _WebViewerApp({
     required this.canvasId,
@@ -38,6 +39,7 @@ class _WebViewerApp {
   final String canvasId;
   final FFIFilamentApp app;
   final SwapChain swapChain;
+  final pacer = WebFramePacer();
 }
 
 class ThermionFlutterPluginImpl extends ThermionFlutterPlugin
@@ -46,8 +48,6 @@ class ThermionFlutterPluginImpl extends ThermionFlutterPlugin
 
   static final _logger = Logger('ThermionFlutterPluginImpl');
   static int? _frameRequestId;
-  static int _pacedFps = 0;
-  static double? _nextRenderDeadlineMs;
   static bool _explicitlyPaused = false;
   static bool _lifecycleSuspended = false;
   static int _canvasSeq = 0;
@@ -264,18 +264,20 @@ class ThermionFlutterPluginImpl extends ThermionFlutterPlugin
 
     _stackPtr = js.NativeLibrary.instance.stackSave();
 
-    final apps = _appsBySwapChain.values.map((b) => b.app).toList();
-    final targetFps = apps.isEmpty ? 0 : apps.first.targetFramerate;
     final timestampMs = timestamp.toDartDouble;
-    final rendered = _shouldRender(timestampMs, targetFps);
-    if (rendered && apps.isNotEmpty) {
-      final frameTimeUs = math.max(
-        0,
-        _frameClockOffsetUs + (timestampMs * 1000).round(),
-      );
-      final frameTimeNanos = frameTimeUs * 1000;
-      for (final app in apps) {
-        app.render(frameTimeInNanos: frameTimeNanos);
+    final frameTimeUs = math.max(
+      0,
+      _frameClockOffsetUs + (timestampMs * 1000).round(),
+    );
+    final frameTimeNanos = frameTimeUs * 1000;
+    var rendered = false;
+    // A hook may dispose a viewer during dispatch. Snapshot the current set.
+    for (final bundle in _appsBySwapChain.values.toList(growable: false)) {
+      // An earlier hook this tick may have disposed or replaced this viewer.
+      if (!identical(_appsBySwapChain[bundle.swapChain], bundle)) continue;
+      if (bundle.pacer.shouldRender(timestampMs, bundle.app.targetFramerate)) {
+        bundle.app.render(frameTimeInNanos: frameTimeNanos);
+        rendered = true;
       }
     }
 
@@ -287,36 +289,6 @@ class ThermionFlutterPluginImpl extends ThermionFlutterPlugin
     _frameRequestId = window.requestAnimationFrame(_tick.toJS);
   }
 
-  static bool _shouldRender(double timestampMs, int targetFps) {
-    final normalizedFps = targetFps > 0 ? targetFps : 0;
-    if (normalizedFps == 0) {
-      _pacedFps = 0;
-      _nextRenderDeadlineMs = null;
-      return true;
-    }
-
-    if (_pacedFps != normalizedFps || _nextRenderDeadlineMs == null) {
-      _pacedFps = normalizedFps;
-      _nextRenderDeadlineMs = timestampMs;
-    }
-
-    const toleranceMs = 1.0;
-    final deadline = _nextRenderDeadlineMs!;
-    if (deadline - timestampMs > toleranceMs) {
-      return false;
-    }
-
-    final intervalMs = 1000.0 / normalizedFps;
-    if (deadline <= timestampMs) {
-      final missedIntervals =
-          ((timestampMs - deadline) / intervalMs).floor() + 1;
-      _nextRenderDeadlineMs = deadline + missedIntervals * intervalMs;
-    } else {
-      _nextRenderDeadlineMs = deadline + intervalMs;
-    }
-    return true;
-  }
-
   static void _ensureFrameLoopRunning() {
     _frameRequestId ??= window.requestAnimationFrame(_tick.toJS);
   }
@@ -326,8 +298,6 @@ class ThermionFlutterPluginImpl extends ThermionFlutterPlugin
       window.cancelAnimationFrame(_frameRequestId!);
       _frameRequestId = null;
     }
-    _pacedFps = 0;
-    _nextRenderDeadlineMs = null;
     _explicitlyPaused = false;
     _lifecycleSuspended = false;
     _stackPtr = null;
