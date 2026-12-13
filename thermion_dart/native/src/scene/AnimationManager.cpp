@@ -87,11 +87,8 @@ namespace thermion
             morphData,
             morphData + (numFrames * numMorphTargets));
         morphAnimation.frameLengthInMs = frameLengthInMs;
-        morphAnimation.morphIndices.resize(numMorphTargets);
-        for (int i = 0; i < numMorphTargets; i++)
-        {
-            morphAnimation.morphIndices[i] = morphIndices[i];
-        }
+        morphAnimation.weightsPerFrame = numMorphTargets;
+        morphAnimation.ranges = morphWeightRanges(morphIndices, numMorphTargets);
         morphAnimation.durationInSecs = (frameLengthInMs * numFrames) / 1000.0f;
 
         morphAnimation.startTimeInNanos = 0; // Will be set when first update() is called

@@ -16,6 +16,7 @@
 
 #include "Log.hpp"
 #include "scene/AnimationComponentBase.hpp"
+#include "components/MorphWeightRange.hpp"
 
 namespace thermion
 {
@@ -30,7 +31,8 @@ namespace thermion
         int lengthInFrames;
         float frameLengthInMs = 0;
         std::vector<float> frameData;
-        std::vector<int> morphIndices;
+        size_t weightsPerFrame = 0;
+        std::vector<MorphWeightRange> ranges;
     };
 
 
