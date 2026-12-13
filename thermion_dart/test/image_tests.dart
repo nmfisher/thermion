@@ -34,6 +34,22 @@ void main() async {
     }
   });
 
+  test('decode snapshots a sliced input before returning to the caller', () async {
+    final png = img.encodePng(img.Image(width: 3, height: 2));
+    final storage = Uint8List(65536 + 8)..setRange(8, 8 + png.length, png);
+    final bytes = Uint8List.sublistView(storage, 8);
+    final pending = FilamentApp.instance!.decodeImage(bytes, name: 'texture.png');
+    bytes.fillRange(0, bytes.length, 0);
+    final image = await pending;
+    try {
+      expect(await image.getWidth(), 3);
+      expect(await image.getHeight(), 2);
+    } finally {
+      await image.destroy();
+    }
+    await expectLater(FilamentApp.instance!.decodeImage(bytes), throwsA(isA<Exception>()));
+  });
+
   test('decode KTX and read spherical harmonics', () async {
     await ViewerBuilder(testHelper).execute((result) async {
       final ktx1Data = await loadResourceBytes("${testHelper.assetsDir}/default_env_ibl.ktx");
