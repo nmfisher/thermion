@@ -53,6 +53,8 @@ namespace thermion
         EMSCRIPTEN_KEEPALIVE void RenderManager_destroyJobThread(TJobThread *jobThread, TRenderManager *manager, uint32_t requestId, VoidCallback onComplete);
         EMSCRIPTEN_KEEPALIVE void RenderManager_setRenderableJobThread(TJobThread *jobThread, TRenderManager *tRenderer, TSwapChain *tSwapChain, TView **tViews, uint8_t numViews, uint32_t requestId, VoidCallback onComplete);
 
+        // The result indicates submission of at least one swapchain in this pass.
+        EMSCRIPTEN_KEEPALIVE void RenderManager_renderWithResultJobThread(TJobThread *jobThread, TRenderManager *manager, uint64_t frameTimeInNanos, uint32_t requestId, void (*onComplete)(uint32_t requestId, bool submitted));
         EMSCRIPTEN_KEEPALIVE void RenderManager_renderJobThread(TJobThread *jobThread, TRenderManager *tRenderManager, uint64_t frameTimeInNanos, uint32_t requestId, VoidCallback onComplete);
         // Copies all per-view request arrays synchronously before queuing so
         // callers may release temporary buffers immediately on return. Delivers

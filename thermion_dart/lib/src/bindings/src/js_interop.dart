@@ -87,6 +87,33 @@ Future<void> withVoidCallback(Function(int, Pointer<NativeFunction<Void Function
   await completer.future;
 }
 
+final _boolCompleters = <int, Completer<bool>>{};
+void Function(int, bool) _boolCallback = (int requestId, bool submitted) {
+  _boolCompleters[requestId]!.complete(submitted);
+  _boolCompleters.remove(requestId);
+};
+
+final _boolCallbackPtr = _boolCallback.addFunction();
+
+/// Waits for one native bool result routed back by request ID through a
+/// single persistent trampoline, like withRegisteredBoolCallback in ffi.dart.
+/// Web callbacks carry no isolate keep-alive to release.
+Future<bool> withRegisteredBoolCallback(Function(int, Pointer<NativeFunction<void Function(int, bool)>>) func) async {
+  final completer = Completer<bool>();
+  var requestId = _lastRequestId;
+  _lastRequestId++;
+
+  _boolCompleters[requestId] = completer;
+
+  try {
+    func.call(requestId, _boolCallbackPtr.cast());
+  } catch (_) {
+    _boolCompleters.remove(requestId);
+    rethrow;
+  }
+  return await completer.future;
+}
+
 Future<Pointer<T>> withPointerCallback<T extends NativeType>(
   Function(Pointer<NativeFunction<Void Function(Pointer<T>)>>) func,
 ) async {

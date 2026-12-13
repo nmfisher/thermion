@@ -1297,7 +1297,7 @@ class FFIFilamentApp extends FilamentApp<Pointer> {
       }
     }
 
-    await renderManager.render(frameTimeInNanos: frameTimeInNanos);
+    return renderManager.render(frameTimeInNanos: frameTimeInNanos);
   }
 
   int _targetFramerate = 0;
