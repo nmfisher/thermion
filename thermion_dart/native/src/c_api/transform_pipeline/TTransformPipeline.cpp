@@ -87,7 +87,7 @@ EMSCRIPTEN_KEEPALIVE void TransformPipeline_update(float deltaTime) {
     auto pipeline = getPipeline();
     if (pipeline) {
         TRACE("[C API] DELTA_TIME_DEBUG: Pipeline found, calling update with deltaTime=%.6f", deltaTime);
-        pipeline->update(deltaTime);
+        pipeline->updateManual(deltaTime);
     } else {
         TRACE("[C API] DELTA_TIME_DEBUG: ERROR - getPipeline() returned null!");
     }
