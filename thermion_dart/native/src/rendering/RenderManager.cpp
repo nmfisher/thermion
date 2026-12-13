@@ -369,7 +369,8 @@ namespace thermion
 
     std::lock_guard lock(mMutex);
 
-    updateAnimationsAndPlugins(frameTimeInNanos);
+    const auto state = mSimulationClock.beginFrame();
+    updateAnimationsAndPlugins(mSimulationClock.sample(frameTimeInNanos, state));
 
     auto durationNs = std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::high_resolution_clock::now() - mLastRender).count() / 1e6f;
     TRACE("Updated animations in %.3f ms", durationNs);
@@ -419,10 +420,7 @@ namespace thermion
 
   void RenderManager::setPaused(bool paused)
   {
-    // tick() resets the FPS gate. Pausing must not wait for mMutex.
-    if (mRenderPaused.exchange(paused, std::memory_order_relaxed) != paused) {
-      mResetFrameRateGate.store(true, std::memory_order_release);
-    }
+    mSimulationClock.setPaused(paused);
   }
 
   void RenderManager::setTargetFps(int fps)
@@ -454,13 +452,14 @@ namespace thermion
     // commands in an internal buffer that needs to be drained every rAF,
     // independent of whether a visible frame was produced. Skipping
     // execute() stalls the backend and causes a burst on resume.
-    if (mResetFrameRateGate.exchange(false, std::memory_order_acquire)) {
+    const auto state = mSimulationClock.beginFrame();
+    if (state == SimulationClock::State::Resuming) {
       mFrameRateGate.reset();
     }
     bool anyRendered = false;
-    if (!mRenderPaused.load(std::memory_order_relaxed) &&
+    if (state != SimulationClock::State::Paused &&
         mFrameRateGate.admit(frameTimeInNanos, mTargetFps.load(std::memory_order_relaxed))) {
-      updateAnimationsAndPlugins(frameTimeInNanos);
+      updateAnimationsAndPlugins(mSimulationClock.sample(frameTimeInNanos, state));
 
       for (size_t i = 0; i < mViewAttachments.size(); i++)
       {
