@@ -43,6 +43,8 @@ namespace thermion
         // Borrows the matrix pointer without copying its values.
         // The caller must keep it alive and unchanged until onComplete is called.
         EMSCRIPTEN_KEEPALIVE void TransformManager_setTransformNativeJobThread(TJobThread *jobThread, TTransformManager *manager, EntityId entity, TMat4 *matrix, uint32_t requestId, VoidCallback onComplete);
+        // Snapshot count entities and count * 16 column-major doubles before returning.
+        EMSCRIPTEN_KEEPALIVE void TransformManager_setTransformsJobThread(TJobThread *jobThread, TTransformManager *manager, const int32_t *entities, const double *matrices, size_t count, uint32_t requestId, VoidCallback onComplete);
         // Copies all 16 column-major doubles before returning. The caller may
         // immediately reuse/free matrix16 while the queued task is pending.
         EMSCRIPTEN_KEEPALIVE void TransformManager_setTransformFromBufferJobThread(TJobThread *jobThread, TTransformManager *manager, EntityId entity, const double *matrix16, uint32_t requestId, VoidCallback onComplete);

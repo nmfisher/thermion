@@ -5417,6 +5417,27 @@ external void TransformManager_setTransformNativeJobThread(
   VoidCallback onComplete,
 );
 
+@ffi.Native<
+  ffi.Void Function(
+    ffi.Pointer<TJobThread>,
+    ffi.Pointer<TTransformManager>,
+    ffi.Pointer<ffi.Int32>,
+    ffi.Pointer<ffi.Double>,
+    ffi.Size,
+    ffi.Uint32,
+    VoidCallback,
+  )
+>(isLeaf: true)
+external void TransformManager_setTransformsJobThread(
+  ffi.Pointer<TJobThread> jobThread,
+  ffi.Pointer<TTransformManager> manager,
+  ffi.Pointer<ffi.Int32> entities,
+  ffi.Pointer<ffi.Double> matrices,
+  int count,
+  int requestId,
+  VoidCallback onComplete,
+);
+
 @ffi.Native<ffi.Bool Function(ffi.Pointer<TTransformManager>, EntityId, Aabb3)>(isLeaf: true)
 external bool TransformManager_transformToUnitCube(
   ffi.Pointer<TTransformManager> tTransformManager,
