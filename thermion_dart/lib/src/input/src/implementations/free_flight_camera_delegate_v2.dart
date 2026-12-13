@@ -10,7 +10,10 @@ class FreeFlightInputHandlerDelegateV2 extends InputHandlerDelegate {
   final bool moveOnHover;
 
   final _heldKeys = <PhysicalKey>{};
-  late final Future<void> Function() _onFrame;
+  Vector2 _rotation = Vector2.zero();
+  Vector3 _translation = Vector3.zero();
+  double _zoom = 0;
+  bool _applying = false;
 
   FreeFlightInputHandlerDelegateV2(
     this.view,
@@ -18,38 +21,49 @@ class FreeFlightInputHandlerDelegateV2 extends InputHandlerDelegate {
     this.sensitivity = const InputSensitivityOptions(),
     this.moveOnHover = false,
   }) {
-    _onFrame = _handleFrame;
-    app.registerRequestFrameHook(_onFrame);
+    app.registerRequestFrameHook(_handleFrame);
   }
 
   Future<void> _handleFrame() async {
-    if (_heldKeys.isEmpty) return;
+    if (_applying || (_heldKeys.isEmpty && _rotation.length2 == 0 && _translation.length2 == 0 && _zoom == 0)) return;
 
-    Vector3 translation = Vector3.zero();
+    final translation = _translation;
+    final rotation = _rotation;
+    final zoom = _zoom;
+    _translation = Vector3.zero();
+    _rotation = Vector2.zero();
+    _zoom = 0;
     for (final key in _heldKeys) {
       switch (key) {
         case PhysicalKey.w:
-          translation += Vector3(0, 0, -sensitivity.keySensitivity);
+          translation.z -= sensitivity.keySensitivity;
         case PhysicalKey.s:
-          translation += Vector3(0, 0, sensitivity.keySensitivity);
+          translation.z += sensitivity.keySensitivity;
         case PhysicalKey.a:
-          translation += Vector3(-sensitivity.keySensitivity, 0, 0);
+          translation.x -= sensitivity.keySensitivity;
         case PhysicalKey.d:
-          translation += Vector3(sensitivity.keySensitivity, 0, 0);
+          translation.x += sensitivity.keySensitivity;
         default:
           break;
       }
     }
 
-    if (translation.length2 > 0) {
-      try {
-        final camera = await view.getCamera();
-        final current = await camera.getModelMatrix();
-        final updated = current * Matrix4.compose(translation, Quaternion.identity(), Vector3.all(1));
-        await camera.setModelMatrix(updated);
-      } catch (_) {
-        // Camera may have been disposed
+    if (translation.length2 == 0 && rotation.length2 == 0 && zoom == 0) return;
+    _applying = true;
+    try {
+      final Camera? camera = await view.getCamera();
+      if (camera == null) {
+        _heldKeys.clear();
+        _scaleDelta = null;
+        return;
       }
+      final current = await camera.getModelMatrix();
+      translation.z += zoom * current.getTranslation().length;
+      final orientation =
+          Quaternion.axisAngle(Vector3(0, 1, 0), rotation.x) * Quaternion.axisAngle(Vector3(1, 0, 0), rotation.y);
+      await camera.setModelMatrix(current * Matrix4.compose(translation, orientation, Vector3.all(1)));
+    } finally {
+      _applying = false;
     }
   }
 
@@ -57,26 +71,19 @@ class FreeFlightInputHandlerDelegateV2 extends InputHandlerDelegate {
 
   @override
   Future<void> handle(List<InputEvent> events) async {
-    Vector2 rotation = Vector2.zero();
-    Vector3 translation = Vector3.zero();
-
-    final activeCamera = await view.getCamera();
-
-    Matrix4 current = await activeCamera.getModelMatrix();
-
     for (final event in events) {
       switch (event) {
         case ScrollEvent(delta: final delta):
-          translation += Vector3(0, 0, sensitivity.scrollWheelSensitivity * delta);
+          _translation.z += sensitivity.scrollWheelSensitivity * delta;
         case MouseEvent(type: final type, button: _, localPosition: _, delta: final delta):
           switch (type) {
             case MouseEventType.hover:
               if (!moveOnHover) {
                 continue;
               }
-              rotation += delta.scaled(sensitivity.mouseSensitivity);
+              _rotation += delta.scaled(sensitivity.mouseSensitivity);
             case MouseEventType.move:
-              rotation += delta.scaled(sensitivity.mouseSensitivity);
+              _rotation += delta.scaled(sensitivity.mouseSensitivity);
             default:
               break;
           }
@@ -100,17 +107,13 @@ class FreeFlightInputHandlerDelegateV2 extends InputHandlerDelegate {
           scale: final scale,
         ):
           if (numPointers == 1) {
-            translation += Vector3(
+            _translation += Vector3(
               localFocalPointDelta!.$1 * sensitivity.touchSensitivity,
               localFocalPointDelta.$2 * sensitivity.touchSensitivity,
               0,
             );
           } else {
-            translation = Vector3(
-              0,
-              0,
-              (_scaleDelta! - scale) * sensitivity.touchScaleSensitivity * current.getTranslation().length.abs(),
-            );
+            _zoom += ((_scaleDelta ?? scale) - scale) * sensitivity.touchScaleSensitivity;
             _scaleDelta = scale;
           }
           break;
@@ -126,27 +129,11 @@ class FreeFlightInputHandlerDelegateV2 extends InputHandlerDelegate {
           break;
       }
     }
-
-    if (rotation.length2 + translation.length2 == 0.0) {
-      return;
-    }
-
-    var updated =
-        current *
-        Matrix4.compose(
-          translation,
-          Quaternion.axisAngle(Vector3(0, 1, 0), rotation.x) * Quaternion.axisAngle(Vector3(1, 0, 0), rotation.y),
-          Vector3.all(1),
-        );
-
-    await activeCamera.setModelMatrix(updated);
-
-    return updated;
   }
 
   @override
   Future dispose() async {
-    await app.unregisterRequestFrameHook(_onFrame);
+    await app.unregisterRequestFrameHook(_handleFrame);
     _heldKeys.clear();
   }
 }
