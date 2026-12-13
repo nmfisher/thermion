@@ -1,3 +1,4 @@
+import 'package:thermion_dart/src/bindings/heap_buffer.dart';
 import 'package:thermion_dart/src/filament/src/implementation/ffi_filament_app.dart';
 import 'package:thermion_dart/src/filament/src/implementation/ffi_texture.dart';
 import 'package:thermion_dart/src/filament/src/interface/ktx1_bundle.dart';
@@ -45,7 +46,8 @@ class FFIKtx1Bundle extends Ktx1Bundle {
   ///
   static Future<Ktx1Bundle> create(FFIFilamentApp app, Uint8List data) async {
     app.checkSupported(ThermionFeature.ktx, 'Ktx1Bundle (loadKtx / createIblFromKtx)');
-    var bundle = Ktx1Bundle_create(data.address, data.length);
+    // The constructor copies the input. Only the bundle must survive upload.
+    final bundle = await data.pass((bytes) => Ktx1Bundle_create(bytes.address, bytes.length));
 
     if (bundle == nullptr) {
       throw Exception("Failed to decode KTX texture");
