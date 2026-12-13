@@ -5,6 +5,7 @@ import '../delegate_input_handler.dart';
 import '../input_types.dart';
 import '../../../utils/src/gizmos.dart';
 import 'gizmo_attachment_types.dart';
+import 'gizmo_input_queue.dart';
 
 /// Callback for when an entity or bone is selected for gizmo attachment.
 typedef OnGizmoAttached = void Function(AttachmentTarget target);
@@ -63,6 +64,7 @@ class GizmoAttachmentDelegate extends InputHandlerDelegate {
   final void Function()? onDetached;
 
   // State
+  late final _input = GizmoInputQueue(_process);
   TransformationGizmo? _gizmo;
   AttachmentTarget? _currentTarget;
   bool _isGizmoInitialized = false;
@@ -119,12 +121,18 @@ class GizmoAttachmentDelegate extends InputHandlerDelegate {
 
     await _gizmo!.attachTo(target.entity);
 
+    if (_currentTarget == null) {
+      // Hover samples before attachment belong to no target.
+      await _input.discard();
+      await viewer.app.registerRequestFrameHook(_input.flush);
+    }
     _currentTarget = target;
     onAttached?.call(target);
   }
 
   /// Detach the gizmo from the current target.
   Future<void> detach() async {
+    await _discardPendingInput();
     await _gizmo?.detach();
     _currentTarget = null;
     onDetached?.call();
@@ -155,6 +163,8 @@ class GizmoAttachmentDelegate extends InputHandlerDelegate {
       // Update gizmo type before recreating
       gizmoType = type;
 
+      await _discardPendingInput();
+      _currentTarget = null;
       await _gizmo!.dispose();
       _gizmo = null;
       _isGizmoInitialized = false;
@@ -168,63 +178,66 @@ class GizmoAttachmentDelegate extends InputHandlerDelegate {
   }
 
   @override
-  Future<void> handle(List<InputEvent> events) async {
-    await _ensureGizmo();
+  Future<void> handle(List<InputEvent> events) => _input.add(events);
 
-    for (final event in events) {
-      switch (event) {
-        case MouseEvent(type: MouseEventType.buttonDown, button: MouseButton.left || null, localPosition: final pos):
-          final x = pos.x.toInt();
-          final y = pos.y.toInt();
+  Future<void> _process(InputEvent event) async {
+    switch (event) {
+      case MouseEvent(type: MouseEventType.buttonDown, button: MouseButton.left || null, localPosition: final pos):
+        final x = pos.x.toInt();
+        final y = pos.y.toInt();
 
-          // First check if gizmo axis was clicked
+        if (_currentTarget == null) {
+          if (!allowGizmoOnly) await _pickAndAttach(x, y);
+          return;
+        }
+        // First check if gizmo axis was clicked
+        final cameraContext = await GizmoCameraContext.fetch(viewer);
+        final started = await _gizmo?.startDrag(x, y, context: cameraContext) ?? false;
+        if (started) {
+          _isDraggingGizmo = true;
+          _reportTransformChange();
+        } else if (!allowGizmoOnly) {
+          // If gizmo wasn't clicked, try to pick and attach to entity/bone
+          await _pickAndAttach(x, y);
+        }
+        break;
+
+      case MouseEvent(type: MouseEventType.buttonUp, button: MouseButton.left || null):
+        if (_isDraggingGizmo) {
+          await _gizmo?.endDrag();
+          _isDraggingGizmo = false;
+        }
+        break;
+
+      case MouseEvent(type: MouseEventType.move || MouseEventType.hover):
+        if (_currentTarget == null) return;
+        if (_isDraggingGizmo) {
+          final x = event.localPosition.x.toInt();
+          final y = event.localPosition.y.toInt();
           final cameraContext = await GizmoCameraContext.fetch(viewer);
-          final started = await _gizmo?.startDrag(x, y, context: cameraContext) ?? false;
-          if (started) {
-            _isDraggingGizmo = true;
-            _reportTransformChange();
-          } else if (!allowGizmoOnly) {
-            // If gizmo wasn't clicked, try to pick and attach to entity/bone
-            await _pickAndAttach(x, y);
-          }
-          break;
-
-        case MouseEvent(type: MouseEventType.buttonUp, button: MouseButton.left || null):
-          if (_isDraggingGizmo) {
-            await _gizmo?.endDrag();
-            _isDraggingGizmo = false;
-          }
-          break;
-
-        case MouseEvent(type: MouseEventType.move || MouseEventType.hover):
-          if (_isDraggingGizmo) {
+          await _gizmo?.updateDrag(x, y, context: cameraContext);
+          _reportTransformChange();
+        } else if (_gizmo != null) {
+          // Fetch camera state once and share it between the position
+          // update and hover picking to avoid redundant FFI reads.
+          final cameraContext = await GizmoCameraContext.fetch(viewer);
+          await _gizmo?.update(cameraPosition: cameraContext.cameraPosition);
+          if (!_isDraggingGizmo) {
             final x = event.localPosition.x.toInt();
             final y = event.localPosition.y.toInt();
-            final cameraContext = await GizmoCameraContext.fetch(viewer);
-            await _gizmo?.updateDrag(x, y, context: cameraContext);
-            _reportTransformChange();
-          } else if (_gizmo != null) {
-            // Fetch camera state once and share it between the position
-            // update and hover picking to avoid redundant FFI reads.
-            final cameraContext = await GizmoCameraContext.fetch(viewer);
-            await _gizmo?.update(cameraPosition: cameraContext.cameraPosition);
-            if (!_isDraggingGizmo) {
-              final x = event.localPosition.x.toInt();
-              final y = event.localPosition.y.toInt();
-              await _gizmo?.hover(x, y, context: cameraContext);
-            }
+            await _gizmo?.hover(x, y, context: cameraContext);
           }
-          break;
+        }
+        break;
 
-        case ScrollEvent():
-          // Update gizmo scale after camera zoom
-          await _gizmo?.update();
-          break;
+      case ScrollEvent():
+        // Update gizmo scale after camera zoom
+        await _gizmo?.update();
+        break;
 
-        default:
-          // Ignore other event types
-          break;
-      }
+      default:
+        // Ignore other event types
+        break;
     }
   }
 
@@ -331,8 +344,15 @@ class GizmoAttachmentDelegate extends InputHandlerDelegate {
     }
   }
 
+  Future<void> _discardPendingInput() async {
+    if (_currentTarget != null) await viewer.app.unregisterRequestFrameHook(_input.flush);
+    await _input.discard();
+    _isDraggingGizmo = false;
+  }
+
   @override
   Future<void> dispose() async {
+    await _discardPendingInput();
     await _gizmo?.dispose();
     _gizmo = null;
     _isGizmoInitialized = false;
