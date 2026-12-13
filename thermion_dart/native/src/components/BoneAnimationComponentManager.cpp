@@ -169,6 +169,7 @@ namespace thermion
             // skeleton, so call it once after all bone transforms for this asset have been
             // applied rather than once per bone. Skip it entirely on idle frames where no
             // bone transform was set.
+            animationComponent.skinUpdated = updated;
             if (updated)
             {
                 target->updateBoneMatrices();

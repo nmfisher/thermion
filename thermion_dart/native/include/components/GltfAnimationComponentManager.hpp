@@ -56,6 +56,8 @@ namespace thermion
         float fadeOutDuration = 0.0f;
 
         std::vector<GltfAnimation> animations;
+        // Explicit registration also supports callers editing joints directly.
+        bool manualUpdates = false;
     };
 
     class GltfAnimationComponentManager : public utils::SingleInstanceComponentManager<GltfAnimationComponent>,
@@ -72,7 +74,7 @@ namespace thermion
             // serialize against the frame tick (update()) without relying on
             // the AnimationManager's mutex or the engine API lock (which
             // compiles to nothing on web worker builds).
-            void addAnimationComponent(FilamentInstance *target);
+            void addAnimationComponent(FilamentInstance *target, bool manualUpdates = false);
             void removeAnimationComponent(FilamentInstance *target);
 
             bool addGltfAnimation(FilamentInstance *target, int index, bool loop, bool reverse, bool replaceActive, float crossfade, float startOffset, float speed = 1.0f);
@@ -80,9 +82,11 @@ namespace thermion
             void setGltfAnimationTime(FilamentInstance *target, int animationIndex, float timeInSeconds);
             float getGltfAnimationDuration(FilamentInstance *target, int animationIndex);
             void update(uint64_t frameTimeInNanos) override;
+            void finishFrame(BoneAnimationComponentManager& bones) override;
 
         private:
             std::mutex mMutex;
+            std::vector<utils::Entity> mPendingSkins;
             filament::TransformManager &mTransformManager;
             filament::RenderableManager &mRenderableManager;
             uint64_t mLastUpdateTime;

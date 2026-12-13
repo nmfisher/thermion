@@ -44,6 +44,7 @@ namespace thermion
         // (getEntity/getBones/updateBoneMatrices) is used.
         SceneAsset *target;
         std::vector<BoneAnimation> animations;
+        bool skinUpdated = false;
     };
     
     class BoneAnimationComponentManager : public utils::SingleInstanceComponentManager<BoneAnimationComponent> {
@@ -56,6 +57,10 @@ namespace thermion
                     mTransformManager(transformManager), mRenderableManager(renderableManager) {};
             ~BoneAnimationComponentManager() {};
             
+            bool updatedSkin(utils::Entity entity) {
+                return hasComponent(entity) && elementAt<0>(getInstance(entity)).skinUpdated;
+            }
+
             void addAnimationComponent(SceneAsset *target);
             void removeAnimationComponent(SceneAsset *target);
             void update(uint64_t frameTimeInNanos); 

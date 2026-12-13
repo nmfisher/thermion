@@ -98,7 +98,7 @@ extern "C"
         }
 
         auto *gltfAnimationManager = reinterpret_cast<GltfAnimationManager *>(tGltfAnimationManager);
-        gltfAnimationManager->componentManager.addAnimationComponent(instance->getInstance());
+        gltfAnimationManager->componentManager.addAnimationComponent(instance->getInstance(), /*manualUpdates=*/true);
         TRACE("Added glTF animation component");
         return true;
     }

@@ -387,6 +387,10 @@ namespace thermion
         }
         mMorphAnimationComponentManager->update(frameTimeInNanos);
         mBoneAnimationComponentManager->update(frameTimeInNanos);
+        for (auto *tickable : mTickables)
+        {
+            tickable->finishFrame(*mBoneAnimationComponentManager);
+        }
         mLastUpdateTime = frameTimeInNanos;
     }
 
