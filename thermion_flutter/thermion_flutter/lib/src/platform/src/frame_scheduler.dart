@@ -71,6 +71,7 @@ class FrameScheduler {
   bool _active = false;
   bool _paused = false;
   bool _rendering = false;
+  Completer<void>? _idle;
   int _handlerGeneration = 0;
   int _sourceGeneration = 0;
 
@@ -120,6 +121,19 @@ class FrameScheduler {
   bool get isActive => _active;
   bool get isPaused => _paused;
   bool get isRendering => _rendering;
+
+  /// Waits for the current handler to finish or be invalidated by reset().
+  /// Pause first if the caller also needs to prevent new frames.
+  Future<void> whenIdle() {
+    if (!_rendering) return Future<void>.value();
+    return (_idle ??= Completer<void>()).future;
+  }
+
+  void _finishFrame() {
+    _rendering = false;
+    _idle?.complete();
+    _idle = null;
+  }
 
   // Monotonic count of handlers dispatched past both the framerate throttle
   // and in-flight guard. A dispatched handler is not necessarily a completed
@@ -224,7 +238,7 @@ class FrameScheduler {
     stop();
     _paused = false;
     ++_handlerGeneration;
-    _rendering = false;
+    _finishFrame();
     _frameHandler = null;
   }
 
@@ -356,7 +370,7 @@ class FrameScheduler {
       // reset() can install and dispatch a new handler before this one ends.
       if (generation == _handlerGeneration) {
         _diagStopwatch.stop();
-        _rendering = false;
+        _finishFrame();
       }
     }
   }
