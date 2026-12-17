@@ -11,15 +11,10 @@ Earlier entries are consolidated. [Original detailed history](https://github.com
 `View.setBloomOptions(BloomOptions)` and `View.getBloomOptions()` expose every
 field of Filament's `View::BloomOptions` (threshold, blend mode, levels,
 resolution, highlight, quality, lens flare, dirt texture...) on `View`,
-`ThermionViewer` and the C API (`View_setBloomOptions`, `View_getBloomOptions`
-and their job-thread wrappers). `View.setBloom(enabled, strength)` is unchanged
-and still resets every other field to the engine default on each call - which
-leaves `threshold` on, so only pixels at or above 1.0 in linear light ever bloom
-(the level is fixed) and a scene whose brightest pixel is below 1.0 never blooms
-at any strength. Set `threshold: false` through `setBloomOptions` to bloom from
-sub-1.0 content. The new native functions are part of the engine build, so web
-apps need a web engine built from this change or later before the web binding is
-live.
+`ThermionViewer` and the C API. `View.setBloom` is unchanged and still leaves
+`threshold` on: only pixels at or above 1.0 on the HDR colour buffer after the
+camera's exposure feed the bloom. Web apps need an engine build that includes
+this change.
 
 #### Sub-rectangle viewports
 

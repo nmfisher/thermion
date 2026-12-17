@@ -191,9 +191,9 @@ EMSCRIPTEN_KEEPALIVE void View_setBloom(TView* tView, bool enabled, float streng
  */
 enum TBloomBlendMode {
     /** Bloom is modulated by the strength parameter and added to the scene. */
-    ADD,
+    BLOOM_BLEND_ADD,
     /** Bloom is interpolated with the scene using the strength parameter. */
-    INTERPOLATE
+    BLOOM_BLEND_INTERPOLATE
 };
 typedef enum TBloomBlendMode TBloomBlendMode;
 
@@ -202,10 +202,12 @@ typedef enum TBloomBlendMode TBloomBlendMode;
  * copied in and out by View_setBloomOptions / View_getBloomOptions.
  *
  * View_setBloom resets every field to the engine default and only sets
- * enabled/strength, which leaves `threshold` on; the engine then thresholds
- * the bloom source at a level fixed at 1.0 in linear light, so a scene whose
- * brightest pixel is below 1.0 never blooms. Set `threshold` to false here to
- * bloom from sub-1.0 content.
+ * enabled/strength, which leaves `threshold` on. The engine then thresholds
+ * the bloom source at a level fixed at 1.0, measured on the HDR colour buffer
+ * after the camera's exposure (so the level is reached through scene
+ * brightness, exposure or emissive materials alike), and a scene that stays
+ * below it never blooms. Set `threshold` to false here to bloom from sub-1.0
+ * content.
  */
 struct TBloomOptions {
     TTexture* dirt T_DEFAULT(nullptr);            //!< user provided dirt texture
@@ -213,8 +215,8 @@ struct TBloomOptions {
     float strength T_DEFAULT(0.10f);              //!< bloom's strength between 0.0 and 1.0
     uint32_t resolution T_DEFAULT(384);           //!< resolution of vertical axis (2^levels to 2048)
     uint8_t levels T_DEFAULT(6);                  //!< number of blur levels (1 to 11)
-    TBloomBlendMode blendMode T_DEFAULT(ADD);     //!< how the bloom effect is applied
-    bool threshold T_DEFAULT(true);               //!< whether to threshold the source (level fixed at 1.0)
+    TBloomBlendMode blendMode T_DEFAULT(BLOOM_BLEND_ADD); //!< how the bloom effect is applied
+    bool threshold T_DEFAULT(true);               //!< whether to threshold the source (level fixed at 1.0 after exposure)
     bool enabled T_DEFAULT(false);                //!< enable or disable bloom
     float highlight T_DEFAULT(1000.0f);           //!< limit highlights to this value before bloom [10, +inf]
     TQualityLevel quality T_DEFAULT(LOW);         //!< bloom quality level

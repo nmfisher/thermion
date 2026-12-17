@@ -245,16 +245,18 @@ abstract class ThermionViewer {
   Future destroyAssets();
 
   // Enable/disable bloom at [strength]. Resets every other bloom field to the
-  // engine default (threshold on, at a level fixed at 1.0); see
-  // [setBloomOptions] for the full set.
+  // engine default (threshold on, at a level fixed at 1.0 on the HDR colour
+  // buffer after the camera's exposure); see [setBloomOptions] for the full
+  // set.
   Future setBloom(bool enabled, double strength);
 
   /// Sets every bloom option (see [BloomOptions]).
   ///
   /// Unlike [setBloom], no field is reset. The engine's default `threshold`
-  /// is on, and its level is fixed at 1.0 in linear light, so a scene below
-  /// 1.0 never blooms through [setBloom]; pass `threshold: false` here (with
-  /// a small strength) to bloom from dimmer content.
+  /// is on, at a level fixed at 1.0 on the HDR colour buffer after the
+  /// camera's exposure, so a scene that stays below it never blooms through
+  /// [setBloom]; pass `threshold: false` here (with a small strength) to
+  /// bloom from dimmer content.
   Future setBloomOptions(BloomOptions options);
 
   /// Reads the bloom options currently set on this viewer's view.

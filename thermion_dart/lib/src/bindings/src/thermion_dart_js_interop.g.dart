@@ -11603,20 +11603,22 @@ sealed class TBlendingMode {
 /// How the bloom effect is applied (filament::View::BloomOptions::BlendMode).
 sealed class TBloomBlendMode {
   /// Bloom is modulated by the strength parameter and added to the scene.
-  static const ADD = 0;
+  static const BLOOM_BLEND_ADD = 0;
 
   /// Bloom is interpolated with the scene using the strength parameter.
-  static const INTERPOLATE = 1;
+  static const BLOOM_BLEND_INTERPOLATE = 1;
 }
 
 /// Mirrors filament::View::BloomOptions (filament/Options.h). Every field is
 /// copied in and out by View_setBloomOptions / View_getBloomOptions.
 ///
 /// View_setBloom resets every field to the engine default and only sets
-/// enabled/strength, which leaves `threshold` on; the engine then thresholds
-/// the bloom source at a level fixed at 1.0 in linear light, so a scene whose
-/// brightest pixel is below 1.0 never blooms. Set `threshold` to false here to
-/// bloom from sub-1.0 content.
+/// enabled/strength, which leaves `threshold` on. The engine then thresholds
+/// the bloom source at a level fixed at 1.0, measured on the HDR colour buffer
+/// after the camera's exposure (so the level is reached through scene
+/// brightness, exposure or emissive materials alike), and a scene that stays
+/// below it never blooms. Set `threshold` to false here to bloom from sub-1.0
+/// content.
 
 extension TBloomOptionsExt on Pointer<TBloomOptions> {
   TBloomOptions toDart() {
@@ -11749,7 +11751,7 @@ final class TBloomOptions extends Struct {
     NativeLibrary.instance.setValue(addr, val.toJS, 'i32');
   }
 
-  /// !< whether to threshold the source (level fixed at 1.0)
+  /// !< whether to threshold the source (level fixed at 1.0 after exposure)
   bool get threshold {
     final addr = Pointer<TBloomOptions>(this.address.addr + 24);
     final value = NativeLibrary.instance.getValue(addr, 'i8');

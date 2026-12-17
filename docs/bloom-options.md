@@ -4,8 +4,8 @@
 `filament::View::BloomOptions` and sets only `enabled` and `strength`; every
 other field is reset on each call. The field that matters is `threshold`
 (default `true`): with thresholding on, the engine only feeds pixels at or above
-1.0 in linear light into the bloom (the level is fixed), so a scene whose
-brightest pixel is below 1.0 never blooms, at any strength.
+1.0 on the HDR colour buffer after the camera's exposure into the bloom (the
+level is fixed), so a scene that stays below it never blooms, at any strength.
 
 `View.setBloomOptions(BloomOptions)` and `View.getBloomOptions()` (C:
 `View_setBloomOptions` / `View_getBloomOptions`, plus `*JobThread` wrappers)

@@ -294,7 +294,7 @@ class FFIView extends View<Pointer<TView>> {
       // extension's [] on web, where Pointer has no `ref`.
       final tOptions = out[0];
       return BloomOptions(
-        dirt: tOptions.dirt == nullptr ? null : FFITexture(_app.engine, tOptions.dirt, _app),
+        dirt: tOptions.dirt == nullptr ? null : FFITexture.borrowed(_app.engine, tOptions.dirt, _app),
         dirtStrength: tOptions.dirtStrength,
         strength: tOptions.strength,
         resolution: tOptions.resolution,

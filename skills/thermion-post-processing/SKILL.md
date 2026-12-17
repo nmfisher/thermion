@@ -36,8 +36,9 @@ await viewer.setBloom(true, 0.5); // enabled, strength
 
 `setBloom` resets every other bloom field to the engine default on each call,
 which leaves `threshold` on; with thresholding on the engine only blooms pixels
-at or above 1.0 in linear light (the level is fixed), so a scene whose brightest
-pixel is below 1.0 never blooms, whatever the strength. For every field Filament
+at or above 1.0 on the HDR colour buffer after the camera's exposure (the level
+is fixed; raise exposure or use emissive materials to reach it), so a scene that
+stays below it never blooms, whatever the strength. For every field Filament
 exposes (threshold, blend mode, levels, resolution, highlight, quality, lens
 flare, dirt texture...) use the full options instead:
 
@@ -45,7 +46,7 @@ flare, dirt texture...) use the full options instead:
 await viewer.setBloomOptions(BloomOptions(
   enabled: true,
   strength: 0.1,
-  threshold: false, // bloom from sub-1.0 content (a soft "develop" lift)
+  threshold: false, // bloom from content below the 1.0 level (a soft "develop" lift)
   blendMode: BloomBlendMode.add,
 ));
 final current = await viewer.getBloomOptions();
@@ -121,7 +122,8 @@ await viewer.view.setAmbientOcclusionOptions(
   dispose when replacing.
 - `setAntiAliasing` is a three-flag tuple `(msaa, fxaa, taa)`.
 - `setBloom` only sets `enabled`/`strength` and resets the rest (threshold on
-  at 1.0); use `setBloomOptions`/`getBloomOptions` when the other fields matter.
+  at 1.0 after exposure); use `setBloomOptions`/`getBloomOptions` when the
+  other fields matter.
 - Grading quality: use `QualityLevel.HIGH` for stills, lower for mobile.
 - Fog with `fogColorFromIbl: true` ignores `linearColor`.
 
