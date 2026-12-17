@@ -2808,6 +2808,13 @@ extension type GeneratedBindings(NativeLibrary _) implements JSObject {
     Pointer<TAmbientOcclusionOptions> TAmbientOcclusionOptions_out,
     Pointer<TView> tView,
   );
+  external void _View_getBloomOptions(Pointer<TBloomOptions> TBloomOptions_out, Pointer<TView> tView);
+  external void _View_getBloomOptionsJobThread(
+    Pointer<TJobThread> jobThread,
+    Pointer<TView> tView,
+    Pointer<TBloomOptions> out,
+    Pointer<NativeFunction<void Function(size_t)>> onComplete,
+  );
   external Pointer<TCamera> _View_getCamera(Pointer<TView> tView);
   external Pointer<TColorGrading> _View_getColorGrading(Pointer<TView> tView);
   external void _View_getFogOptions(Pointer<TFogOptions> TFogOptions_out, Pointer<TView> tView);
@@ -2879,6 +2886,14 @@ extension type GeneratedBindings(NativeLibrary _) implements JSObject {
     Pointer<TView> tView,
     bool enabled,
     double strength,
+    int requestId,
+    VoidCallback onComplete,
+  );
+  external void _View_setBloomOptions(Pointer<TView> tView, Pointer<TBloomOptions> optionsPtr);
+  external void _View_setBloomOptionsJobThread(
+    Pointer<TJobThread> jobThread,
+    Pointer<TView> tView,
+    Pointer<TBloomOptions> optionsPtr,
     int requestId,
     VoidCallback onComplete,
   );
@@ -10256,6 +10271,27 @@ TAmbientOcclusionOptions View_getAmbientOcclusionOptions(Pointer<TView> tView) {
   return TAmbientOcclusionOptions_out.toDart();
 }
 
+TBloomOptions View_getBloomOptions(Pointer<TView> tView) {
+  final TBloomOptions_out = TBloomOptions.stackAlloc();
+  final result = GeneratedBindings.instance._View_getBloomOptions(TBloomOptions_out.cast(), tView.cast());
+  return TBloomOptions_out.toDart();
+}
+
+void View_getBloomOptionsJobThread(
+  Pointer<TJobThread> jobThread,
+  Pointer<TView> tView,
+  Pointer<TBloomOptions> out,
+  Pointer<NativeFunction<void Function(size_t)>> onComplete,
+) {
+  final result = GeneratedBindings.instance._View_getBloomOptionsJobThread(
+    jobThread.cast(),
+    tView.cast(),
+    out.cast(),
+    onComplete.cast(),
+  );
+  return result;
+}
+
 Pointer<TCamera> View_getCamera(Pointer<TView> tView) {
   final result = GeneratedBindings.instance._View_getCamera(tView.cast());
   return Pointer<TCamera>(result);
@@ -10490,6 +10526,30 @@ void View_setBloomJobThread(
     tView.cast(),
     enabled,
     strength,
+    requestId,
+    onComplete as Pointer<NativeFunction<VoidCallbackFunction>>,
+  );
+  return result;
+}
+
+void View_setBloomOptions(Pointer<TView> tView, TBloomOptions options) {
+  final optionsPtr = options.address;
+  final result = GeneratedBindings.instance._View_setBloomOptions(tView.cast(), optionsPtr.cast());
+  return result;
+}
+
+void View_setBloomOptionsJobThread(
+  Pointer<TJobThread> jobThread,
+  Pointer<TView> tView,
+  TBloomOptions options,
+  int requestId,
+  DartVoidCallback onComplete,
+) {
+  final optionsPtr = options.address;
+  final result = GeneratedBindings.instance._View_setBloomOptionsJobThread(
+    jobThread.cast(),
+    tView.cast(),
+    optionsPtr.cast(),
     requestId,
     onComplete as Pointer<NativeFunction<VoidCallbackFunction>>,
   );
@@ -11538,6 +11598,390 @@ sealed class TBlendingMode {
   static const BLENDING_MODE_MULTIPLY = 5;
   static const BLENDING_MODE_SCREEN = 6;
   static const BLENDING_MODE_CUSTOM = 7;
+}
+
+/// How the bloom effect is applied (filament::View::BloomOptions::BlendMode).
+sealed class TBloomBlendMode {
+  /// Bloom is modulated by the strength parameter and added to the scene.
+  static const ADD = 0;
+
+  /// Bloom is interpolated with the scene using the strength parameter.
+  static const INTERPOLATE = 1;
+}
+
+/// Mirrors filament::View::BloomOptions (filament/Options.h). Every field is
+/// copied in and out by View_setBloomOptions / View_getBloomOptions.
+///
+/// View_setBloom resets every field to the engine default and only sets
+/// enabled/strength, which leaves `threshold` on; the engine then thresholds
+/// the bloom source at a level fixed at 1.0 in linear light, so a scene whose
+/// brightest pixel is below 1.0 never blooms. Set `threshold` to false here to
+/// bloom from sub-1.0 content.
+
+extension TBloomOptionsExt on Pointer<TBloomOptions> {
+  TBloomOptions toDart() {
+    return TBloomOptions(this);
+  }
+
+  TBloomOptions operator [](int index) {
+    return TBloomOptions(Pointer<TBloomOptions>(addr + index * TBloomOptions.byteSize));
+  }
+}
+
+final class TBloomOptions extends Struct {
+  Pointer<TBloomOptions> get address => super.address.cast();
+  static const int byteSize = 68;
+
+  /// !< user provided dirt texture
+  Pointer<TTexture> get dirt {
+    final addr = Pointer<TBloomOptions>(this.address.addr + 0);
+    if (addr.addr % 4 != 0) {
+      final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
+      return Pointer<TTexture>(data.getUint32(addr.addr, Endian.little));
+    }
+    final value = NativeLibrary.instance.getValue(addr, '*');
+    return Pointer<TTexture>(value.toDartInt);
+  }
+
+  set dirt(Pointer<TTexture> val) {
+    final addr = Pointer<TBloomOptions>(this.address.addr + 0);
+    if (addr.addr % 4 != 0) {
+      final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
+      data.setUint32(addr.addr, val.addr, Endian.little);
+      return;
+    }
+    NativeLibrary.instance.setValue(addr, val.toJS, '*');
+  }
+
+  /// !< strength of the dirt texture
+  double get dirtStrength {
+    final addr = Pointer<TBloomOptions>(this.address.addr + 4);
+    if (addr.addr % 4 != 0) {
+      final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
+      return data.getFloat32(addr.addr, Endian.little);
+    }
+    final value = NativeLibrary.instance.getValue(addr, 'float').toDartDouble;
+    return value;
+  }
+
+  set dirtStrength(double val) {
+    final addr = Pointer<TBloomOptions>(this.address.addr + 4);
+    if (addr.addr % 4 != 0) {
+      final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
+      data.setFloat32(addr.addr, val, Endian.little);
+      return;
+    }
+    NativeLibrary.instance.setValue(addr, val.toJS, 'float');
+  }
+
+  /// !< bloom's strength between 0.0 and 1.0
+  double get strength {
+    final addr = Pointer<TBloomOptions>(this.address.addr + 8);
+    if (addr.addr % 4 != 0) {
+      final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
+      return data.getFloat32(addr.addr, Endian.little);
+    }
+    final value = NativeLibrary.instance.getValue(addr, 'float').toDartDouble;
+    return value;
+  }
+
+  set strength(double val) {
+    final addr = Pointer<TBloomOptions>(this.address.addr + 8);
+    if (addr.addr % 4 != 0) {
+      final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
+      data.setFloat32(addr.addr, val, Endian.little);
+      return;
+    }
+    NativeLibrary.instance.setValue(addr, val.toJS, 'float');
+  }
+
+  /// !< resolution of vertical axis (2^levels to 2048)
+  int get resolution {
+    final addr = Pointer<TBloomOptions>(this.address.addr + 12);
+    if (addr.addr % 4 != 0) {
+      final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
+      return data.getUint32(addr.addr, Endian.little);
+    }
+    final value = NativeLibrary.instance.getValue(addr, 'i32').toDartInt;
+    return value;
+  }
+
+  set resolution(int val) {
+    final addr = Pointer<TBloomOptions>(this.address.addr + 12);
+    if (addr.addr % 4 != 0) {
+      final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
+      data.setUint32(addr.addr, val, Endian.little);
+      return;
+    }
+    NativeLibrary.instance.setValue(addr, val.toJS, 'i32');
+  }
+
+  /// !< number of blur levels (1 to 11)
+  int get levels {
+    final addr = Pointer<TBloomOptions>(this.address.addr + 16);
+    final value = NativeLibrary.instance.getValue(addr, 'i8').toDartInt;
+    return value;
+  }
+
+  set levels(int val) {
+    final addr = Pointer<TBloomOptions>(this.address.addr + 16);
+    NativeLibrary.instance.setValue(addr, val.toJS, 'i8');
+  }
+
+  /// !< how the bloom effect is applied
+  int get blendMode {
+    final addr = Pointer<TBloomOptions>(this.address.addr + 20);
+    if (addr.addr % 4 != 0) {
+      final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
+      return data.getInt32(addr.addr, Endian.little);
+    }
+    final value = NativeLibrary.instance.getValue(addr, 'i32').toDartInt;
+    return value;
+  }
+
+  set blendMode(int val) {
+    final addr = Pointer<TBloomOptions>(this.address.addr + 20);
+    if (addr.addr % 4 != 0) {
+      final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
+      data.setInt32(addr.addr, val, Endian.little);
+      return;
+    }
+    NativeLibrary.instance.setValue(addr, val.toJS, 'i32');
+  }
+
+  /// !< whether to threshold the source (level fixed at 1.0)
+  bool get threshold {
+    final addr = Pointer<TBloomOptions>(this.address.addr + 24);
+    final value = NativeLibrary.instance.getValue(addr, 'i8');
+    return value.toDartInt == 1;
+  }
+
+  set threshold(bool val) {
+    final addr = Pointer<TBloomOptions>(this.address.addr + 24);
+    NativeLibrary.instance.setValue(addr, (val ? 1 : 0).toJS, 'i8');
+  }
+
+  /// !< enable or disable bloom
+  bool get enabled {
+    final addr = Pointer<TBloomOptions>(this.address.addr + 25);
+    final value = NativeLibrary.instance.getValue(addr, 'i8');
+    return value.toDartInt == 1;
+  }
+
+  set enabled(bool val) {
+    final addr = Pointer<TBloomOptions>(this.address.addr + 25);
+    NativeLibrary.instance.setValue(addr, (val ? 1 : 0).toJS, 'i8');
+  }
+
+  /// !< limit highlights to this value before bloom [10, +inf]
+  double get highlight {
+    final addr = Pointer<TBloomOptions>(this.address.addr + 28);
+    if (addr.addr % 4 != 0) {
+      final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
+      return data.getFloat32(addr.addr, Endian.little);
+    }
+    final value = NativeLibrary.instance.getValue(addr, 'float').toDartDouble;
+    return value;
+  }
+
+  set highlight(double val) {
+    final addr = Pointer<TBloomOptions>(this.address.addr + 28);
+    if (addr.addr % 4 != 0) {
+      final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
+      data.setFloat32(addr.addr, val, Endian.little);
+      return;
+    }
+    NativeLibrary.instance.setValue(addr, val.toJS, 'float');
+  }
+
+  /// !< bloom quality level
+  int get quality {
+    final addr = Pointer<TBloomOptions>(this.address.addr + 32);
+    if (addr.addr % 4 != 0) {
+      final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
+      return data.getInt32(addr.addr, Endian.little);
+    }
+    final value = NativeLibrary.instance.getValue(addr, 'i32').toDartInt;
+    return value;
+  }
+
+  set quality(int val) {
+    final addr = Pointer<TBloomOptions>(this.address.addr + 32);
+    if (addr.addr % 4 != 0) {
+      final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
+      data.setInt32(addr.addr, val, Endian.little);
+      return;
+    }
+    NativeLibrary.instance.setValue(addr, val.toJS, 'i32');
+  }
+
+  /// !< enable screen-space lens flare
+  bool get lensFlare {
+    final addr = Pointer<TBloomOptions>(this.address.addr + 36);
+    final value = NativeLibrary.instance.getValue(addr, 'i8');
+    return value.toDartInt == 1;
+  }
+
+  set lensFlare(bool val) {
+    final addr = Pointer<TBloomOptions>(this.address.addr + 36);
+    NativeLibrary.instance.setValue(addr, (val ? 1 : 0).toJS, 'i8');
+  }
+
+  /// !< enable starburst effect on lens flare
+  bool get starburst {
+    final addr = Pointer<TBloomOptions>(this.address.addr + 37);
+    final value = NativeLibrary.instance.getValue(addr, 'i8');
+    return value.toDartInt == 1;
+  }
+
+  set starburst(bool val) {
+    final addr = Pointer<TBloomOptions>(this.address.addr + 37);
+    NativeLibrary.instance.setValue(addr, (val ? 1 : 0).toJS, 'i8');
+  }
+
+  /// !< amount of chromatic aberration
+  double get chromaticAberration {
+    final addr = Pointer<TBloomOptions>(this.address.addr + 40);
+    if (addr.addr % 4 != 0) {
+      final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
+      return data.getFloat32(addr.addr, Endian.little);
+    }
+    final value = NativeLibrary.instance.getValue(addr, 'float').toDartDouble;
+    return value;
+  }
+
+  set chromaticAberration(double val) {
+    final addr = Pointer<TBloomOptions>(this.address.addr + 40);
+    if (addr.addr % 4 != 0) {
+      final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
+      data.setFloat32(addr.addr, val, Endian.little);
+      return;
+    }
+    NativeLibrary.instance.setValue(addr, val.toJS, 'float');
+  }
+
+  /// !< number of flare "ghosts"
+  int get ghostCount {
+    final addr = Pointer<TBloomOptions>(this.address.addr + 44);
+    final value = NativeLibrary.instance.getValue(addr, 'i8').toDartInt;
+    return value;
+  }
+
+  set ghostCount(int val) {
+    final addr = Pointer<TBloomOptions>(this.address.addr + 44);
+    NativeLibrary.instance.setValue(addr, val.toJS, 'i8');
+  }
+
+  /// !< spacing of the ghost in screen units [0, 1[
+  double get ghostSpacing {
+    final addr = Pointer<TBloomOptions>(this.address.addr + 48);
+    if (addr.addr % 4 != 0) {
+      final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
+      return data.getFloat32(addr.addr, Endian.little);
+    }
+    final value = NativeLibrary.instance.getValue(addr, 'float').toDartDouble;
+    return value;
+  }
+
+  set ghostSpacing(double val) {
+    final addr = Pointer<TBloomOptions>(this.address.addr + 48);
+    if (addr.addr % 4 != 0) {
+      final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
+      data.setFloat32(addr.addr, val, Endian.little);
+      return;
+    }
+    NativeLibrary.instance.setValue(addr, val.toJS, 'float');
+  }
+
+  /// !< hdr threshold for the ghosts
+  double get ghostThreshold {
+    final addr = Pointer<TBloomOptions>(this.address.addr + 52);
+    if (addr.addr % 4 != 0) {
+      final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
+      return data.getFloat32(addr.addr, Endian.little);
+    }
+    final value = NativeLibrary.instance.getValue(addr, 'float').toDartDouble;
+    return value;
+  }
+
+  set ghostThreshold(double val) {
+    final addr = Pointer<TBloomOptions>(this.address.addr + 52);
+    if (addr.addr % 4 != 0) {
+      final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
+      data.setFloat32(addr.addr, val, Endian.little);
+      return;
+    }
+    NativeLibrary.instance.setValue(addr, val.toJS, 'float');
+  }
+
+  /// !< thickness of halo in vertical screen units, 0 to disable
+  double get haloThickness {
+    final addr = Pointer<TBloomOptions>(this.address.addr + 56);
+    if (addr.addr % 4 != 0) {
+      final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
+      return data.getFloat32(addr.addr, Endian.little);
+    }
+    final value = NativeLibrary.instance.getValue(addr, 'float').toDartDouble;
+    return value;
+  }
+
+  set haloThickness(double val) {
+    final addr = Pointer<TBloomOptions>(this.address.addr + 56);
+    if (addr.addr % 4 != 0) {
+      final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
+      data.setFloat32(addr.addr, val, Endian.little);
+      return;
+    }
+    NativeLibrary.instance.setValue(addr, val.toJS, 'float');
+  }
+
+  /// !< radius of halo in vertical screen units [0, 0.5]
+  double get haloRadius {
+    final addr = Pointer<TBloomOptions>(this.address.addr + 60);
+    if (addr.addr % 4 != 0) {
+      final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
+      return data.getFloat32(addr.addr, Endian.little);
+    }
+    final value = NativeLibrary.instance.getValue(addr, 'float').toDartDouble;
+    return value;
+  }
+
+  set haloRadius(double val) {
+    final addr = Pointer<TBloomOptions>(this.address.addr + 60);
+    if (addr.addr % 4 != 0) {
+      final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
+      data.setFloat32(addr.addr, val, Endian.little);
+      return;
+    }
+    NativeLibrary.instance.setValue(addr, val.toJS, 'float');
+  }
+
+  /// !< hdr threshold for the halo
+  double get haloThreshold {
+    final addr = Pointer<TBloomOptions>(this.address.addr + 64);
+    if (addr.addr % 4 != 0) {
+      final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
+      return data.getFloat32(addr.addr, Endian.little);
+    }
+    final value = NativeLibrary.instance.getValue(addr, 'float').toDartDouble;
+    return value;
+  }
+
+  set haloThreshold(double val) {
+    final addr = Pointer<TBloomOptions>(this.address.addr + 64);
+    if (addr.addr % 4 != 0) {
+      final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
+      data.setFloat32(addr.addr, val, Endian.little);
+      return;
+    }
+    NativeLibrary.instance.setValue(addr, val.toJS, 'float');
+  }
+
+  TBloomOptions(super.address);
+
+  static Pointer<TBloomOptions> stackAlloc() {
+    return Pointer<TBloomOptions>(NativeLibrary.instance.stackAlloc<TBloomOptions>(68));
+  }
 }
 
 extension TBufferObjectExt on Pointer<TBufferObject> {
@@ -15021,6 +15465,7 @@ typedef Dartsize_t = int;
 int sizeOf<T extends NativeType>() {
   if (T == Aabb3) return Aabb3.byteSize;
   if (T == TAmbientOcclusionOptions) return TAmbientOcclusionOptions.byteSize;
+  if (T == TBloomOptions) return TBloomOptions.byteSize;
   if (T == TCaptureViewRequest) return TCaptureViewRequest.byteSize;
   if (T == TFogOptions) return TFogOptions.byteSize;
   if (T == TFrameInfo) return TFrameInfo.byteSize;
@@ -15049,6 +15494,9 @@ extension StructAllocator on Struct {
         return ptr.toDart() as T;
       case TAnimationManager:
         final ptr = TAnimationManager.stackAlloc();
+        return ptr.toDart() as T;
+      case TBloomOptions:
+        final ptr = TBloomOptions.stackAlloc();
         return ptr.toDart() as T;
       case TBufferObject:
         final ptr = TBufferObject.stackAlloc();

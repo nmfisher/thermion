@@ -1362,6 +1362,30 @@ extern "C"
     auto fut = rt->addTask(lambda);
   }
 
+  EMSCRIPTEN_KEEPALIVE void View_setBloomOptionsJobThread(TJobThread *jobThread, TView *tView, TBloomOptions options, uint32_t requestId, VoidCallback onComplete)
+  {
+    auto *rt = reinterpret_cast<JobThread*>(jobThread);
+    std::packaged_task<void()> lambda(
+        [=]
+        {
+          View_setBloomOptions(tView, options);
+          PROXY(onComplete(requestId));
+        });
+    auto fut = rt->addTask(lambda);
+  }
+
+  EMSCRIPTEN_KEEPALIVE void View_getBloomOptionsJobThread(TJobThread *jobThread, TView *tView, TBloomOptions *out, void (*onComplete)(size_t))
+  {
+    auto *rt = reinterpret_cast<JobThread*>(jobThread);
+    std::packaged_task<void()> lambda(
+        [=]() mutable
+        {
+          *out = View_getBloomOptions(tView);
+          PROXY(onComplete(sizeof(TBloomOptions)));
+        });
+    auto fut = rt->addTask(lambda);
+  }
+
   EMSCRIPTEN_KEEPALIVE void View_setCameraJobThread(TJobThread *jobThread, TView *tView, TCamera *tCamera, uint32_t requestId, VoidCallback onComplete)
   {
     auto *rt = reinterpret_cast<JobThread*>(jobThread);

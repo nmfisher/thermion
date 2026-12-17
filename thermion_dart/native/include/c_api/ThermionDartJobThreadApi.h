@@ -193,6 +193,10 @@ namespace thermion
         EMSCRIPTEN_KEEPALIVE void View_pickJobThread(TJobThread *jobThread, TView *tView, uint32_t requestId, uint32_t x, uint32_t y, PickCallback callback);
         EMSCRIPTEN_KEEPALIVE void View_setColorGradingJobThread(TJobThread *jobThread, TView *tView, TColorGrading *tColorGrading, uint32_t requestId,  VoidCallback onComplete);
         EMSCRIPTEN_KEEPALIVE void View_setBloomJobThread(TJobThread *jobThread, TView *tView, bool enabled, double strength, uint32_t requestId,  VoidCallback onComplete);
+        EMSCRIPTEN_KEEPALIVE void View_setBloomOptionsJobThread(TJobThread *jobThread, TView *tView, TBloomOptions options, uint32_t requestId, VoidCallback onComplete);
+        // Writes the view's current bloom options into *out on the job thread,
+        // then calls onComplete once with the number of bytes written.
+        EMSCRIPTEN_KEEPALIVE void View_getBloomOptionsJobThread(TJobThread *jobThread, TView *tView, TBloomOptions *out, void (*onComplete)(size_t));
         EMSCRIPTEN_KEEPALIVE void View_setCameraJobThread(TJobThread *jobThread, TView *tView, TCamera *tCamera, uint32_t requestId,  VoidCallback onComplete);
         // Copies the name into the caller's buffer if capacity is sufficient.
         // Calls onComplete once with the required byte count, including the null

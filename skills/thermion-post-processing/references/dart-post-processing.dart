@@ -33,7 +33,11 @@ Future<void> main(List<String> argv) async {
   // Post-processing gates everything below.
   await viewer.setPostProcessing(true);
   await viewer.setAntiAliasing(false, true, false); // FXAA only
+  // setBloom resets every other bloom field (threshold on at 1.0, so only
+  // pixels >= 1.0 bloom); setBloomOptions copies every field instead.
   await viewer.setBloom(true, 0.5);
+  await viewer.setBloomOptions(BloomOptions(enabled: true, strength: 0.1, threshold: false));
+  final bloom = await viewer.getBloomOptions(); // read back what the view has
 
   final camera = await viewer.getActiveCamera();
   await camera.setLensProjection(
