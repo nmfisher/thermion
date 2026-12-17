@@ -6,6 +6,16 @@ Earlier entries are consolidated. [Original detailed history](https://github.com
 
 ### Added
 
+#### Full bloom options
+
+`View.setBloomOptions(BloomOptions)` and `View.getBloomOptions()` expose every
+field of Filament's `View::BloomOptions` (threshold, blend mode, levels,
+resolution, highlight, quality, lens flare, dirt texture...) on `View`,
+`ThermionViewer` and the C API. `View.setBloom` is unchanged and still leaves
+`threshold` on: only pixels at or above 1.0 on the HDR colour buffer after the
+camera's exposure feed the bloom. Web apps need an engine build that includes
+this change.
+
 #### Sub-rectangle viewports
 
 `View.setViewportRect(left, bottom, width, height)` renders a view into a

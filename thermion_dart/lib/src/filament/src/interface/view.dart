@@ -219,6 +219,232 @@ class AmbientOcclusionOptions {
 
 enum BlendMode { opaque, transparent }
 
+/// How the bloom effect is applied. Mirrors `TBloomBlendMode`, which mirrors
+/// `filament::View::BloomOptions::BlendMode` (order matters).
+enum BloomBlendMode {
+  /// Bloom is modulated by the strength parameter and added to the scene.
+  add,
+
+  /// Bloom is interpolated with the scene using the strength parameter.
+  interpolate,
+}
+
+/// Every bloom option Filament exposes (`filament::View::BloomOptions`).
+///
+/// Defaults are the engine's defaults. Pass an instance to
+/// [View.setBloomOptions] and read the view's current settings back with
+/// [View.getBloomOptions]; start from a read-back and [copyWith] the fields
+/// you want to change.
+///
+/// [threshold] is `true` by default, which makes the engine threshold the
+/// bloom source at a level fixed at 1.0 on the HDR colour buffer after the
+/// camera's exposure. The level is reached through scene brightness, exposure
+/// or emissive materials alike, and a scene that stays below it never blooms,
+/// at any [strength]. Set it to `false` (typically with a small [strength])
+/// to bloom from sub-1.0 content.
+/// [View.setBloom] resets this field to the default on every call; only
+/// [View.setBloomOptions] honours it.
+///
+/// Bloom is a post-processing effect: [View.setPostProcessing] must be on.
+class BloomOptions {
+  /// User-provided dirt texture, or null for none.
+  ///
+  /// The view does not take ownership: keep the texture alive for as long as
+  /// the view refers to it. [View.getBloomOptions] returns it as a borrowed
+  /// wrapper (on FFI, `FFITexture.borrowed`) for inspection and for a
+  /// get -> [copyWith] -> set round trip; destroying that wrapper is a no-op.
+  final Texture? dirt;
+
+  /// Strength of the dirt texture.
+  final double dirtStrength;
+
+  /// Bloom strength, between 0.0 and 1.0.
+  final double strength;
+
+  /// Resolution of the vertical axis (2^levels to 2048).
+  final int resolution;
+
+  /// Number of blur levels (1 to 11).
+  final int levels;
+
+  /// How the bloom effect is applied.
+  final BloomBlendMode blendMode;
+
+  /// Whether to threshold the source (at a level fixed at 1.0 on the HDR
+  /// colour buffer after the camera's exposure).
+  final bool threshold;
+
+  /// Enables or disables bloom.
+  final bool enabled;
+
+  /// Limit highlights to this value before bloom [10, +inf].
+  final double highlight;
+
+  /// Bloom quality level.
+  final QualityLevel quality;
+
+  /// Enables the screen-space lens flare.
+  final bool lensFlare;
+
+  /// Enables the starburst effect on the lens flare.
+  final bool starburst;
+
+  /// Amount of chromatic aberration.
+  final double chromaticAberration;
+
+  /// Number of flare "ghosts".
+  final int ghostCount;
+
+  /// Spacing of the ghost in screen units [0, 1[.
+  final double ghostSpacing;
+
+  /// HDR threshold for the ghosts.
+  final double ghostThreshold;
+
+  /// Thickness of halo in vertical screen units, 0 to disable.
+  final double haloThickness;
+
+  /// Radius of halo in vertical screen units [0, 0.5].
+  final double haloRadius;
+
+  /// HDR threshold for the halo.
+  final double haloThreshold;
+
+  const BloomOptions({
+    this.dirt,
+    this.dirtStrength = 0.2,
+    this.strength = 0.10,
+    this.resolution = 384,
+    this.levels = 6,
+    this.blendMode = BloomBlendMode.add,
+    this.threshold = true,
+    this.enabled = false,
+    this.highlight = 1000.0,
+    this.quality = QualityLevel.LOW,
+    this.lensFlare = false,
+    this.starburst = true,
+    this.chromaticAberration = 0.005,
+    this.ghostCount = 4,
+    this.ghostSpacing = 0.6,
+    this.ghostThreshold = 10.0,
+    this.haloThickness = 0.1,
+    this.haloRadius = 0.4,
+    this.haloThreshold = 10.0,
+  });
+
+  /// Returns a copy with the given fields replaced.
+  ///
+  /// [dirt] cannot be cleared to null through this method (null means "keep");
+  /// construct a new [BloomOptions] for that.
+  BloomOptions copyWith({
+    Texture? dirt,
+    double? dirtStrength,
+    double? strength,
+    int? resolution,
+    int? levels,
+    BloomBlendMode? blendMode,
+    bool? threshold,
+    bool? enabled,
+    double? highlight,
+    QualityLevel? quality,
+    bool? lensFlare,
+    bool? starburst,
+    double? chromaticAberration,
+    int? ghostCount,
+    double? ghostSpacing,
+    double? ghostThreshold,
+    double? haloThickness,
+    double? haloRadius,
+    double? haloThreshold,
+  }) {
+    return BloomOptions(
+      dirt: dirt ?? this.dirt,
+      dirtStrength: dirtStrength ?? this.dirtStrength,
+      strength: strength ?? this.strength,
+      resolution: resolution ?? this.resolution,
+      levels: levels ?? this.levels,
+      blendMode: blendMode ?? this.blendMode,
+      threshold: threshold ?? this.threshold,
+      enabled: enabled ?? this.enabled,
+      highlight: highlight ?? this.highlight,
+      quality: quality ?? this.quality,
+      lensFlare: lensFlare ?? this.lensFlare,
+      starburst: starburst ?? this.starburst,
+      chromaticAberration: chromaticAberration ?? this.chromaticAberration,
+      ghostCount: ghostCount ?? this.ghostCount,
+      ghostSpacing: ghostSpacing ?? this.ghostSpacing,
+      ghostThreshold: ghostThreshold ?? this.ghostThreshold,
+      haloThickness: haloThickness ?? this.haloThickness,
+      haloRadius: haloRadius ?? this.haloRadius,
+      haloThreshold: haloThreshold ?? this.haloThreshold,
+    );
+  }
+
+  /// Equal when every field is equal. [dirt] is compared with `==`, which for
+  /// a [Texture] is its native handle ([NativeHandle]), so the borrowed
+  /// wrapper of a read-back equals the texture that was set.
+  ///
+  /// The comparison is exact: the engine keeps the float fields as 32-bit
+  /// floats, so a value read back from a view may differ in its last digits
+  /// from the double that was set.
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is BloomOptions &&
+          other.dirt == dirt &&
+          other.dirtStrength == dirtStrength &&
+          other.strength == strength &&
+          other.resolution == resolution &&
+          other.levels == levels &&
+          other.blendMode == blendMode &&
+          other.threshold == threshold &&
+          other.enabled == enabled &&
+          other.highlight == highlight &&
+          other.quality == quality &&
+          other.lensFlare == lensFlare &&
+          other.starburst == starburst &&
+          other.chromaticAberration == chromaticAberration &&
+          other.ghostCount == ghostCount &&
+          other.ghostSpacing == ghostSpacing &&
+          other.ghostThreshold == ghostThreshold &&
+          other.haloThickness == haloThickness &&
+          other.haloRadius == haloRadius &&
+          other.haloThreshold == haloThreshold;
+
+  @override
+  int get hashCode => Object.hash(
+    dirt,
+    dirtStrength,
+    strength,
+    resolution,
+    levels,
+    blendMode,
+    threshold,
+    enabled,
+    highlight,
+    quality,
+    lensFlare,
+    starburst,
+    chromaticAberration,
+    ghostCount,
+    ghostSpacing,
+    ghostThreshold,
+    haloThickness,
+    haloRadius,
+    haloThreshold,
+  );
+
+  @override
+  String toString() {
+    return 'BloomOptions(enabled: $enabled, strength: $strength, threshold: $threshold, '
+        'dirt: ${dirt?.getNativeHandle()}, dirtStrength: $dirtStrength, resolution: $resolution, levels: $levels, '
+        'blendMode: $blendMode, highlight: $highlight, quality: $quality, lensFlare: $lensFlare, '
+        'starburst: $starburst, chromaticAberration: $chromaticAberration, ghostCount: $ghostCount, '
+        'ghostSpacing: $ghostSpacing, ghostThreshold: $ghostThreshold, haloThickness: $haloThickness, '
+        'haloRadius: $haloRadius, haloThreshold: $haloThreshold)';
+  }
+}
+
 ///
 /// The viewport currently attached to a [View].
 ///
@@ -511,7 +737,27 @@ abstract class View<T> extends NativeHandle<T> {
   Future<bool> isStencilBufferEnabled();
   Future setDithering(bool enabled);
   Future<bool> isDitheringEnabled();
+
+  /// Enables or disables bloom at [strength].
+  ///
+  /// Every other bloom field is reset to the engine default on each call. In
+  /// particular `threshold` stays on, so only pixels at or above 1.0 on the
+  /// HDR colour buffer after the camera's exposure feed the bloom: a scene
+  /// that stays below that level never blooms, whatever the strength. Use
+  /// [setBloomOptions] for the full set.
   Future setBloom(bool enabled, double strength);
+
+  /// Sets every bloom option on this view (see [BloomOptions]).
+  ///
+  /// Unlike [setBloom], nothing is reset: each field is copied exactly as
+  /// passed. Bloom is a post-processing effect, so [setPostProcessing] must
+  /// also be enabled for it to show.
+  Future setBloomOptions(BloomOptions options);
+
+  /// Reads the bloom options currently set on this view (the engine's
+  /// defaults if nothing has been set), copied on the job thread. The dirt
+  /// texture comes back as a borrowed wrapper; see [BloomOptions.dirt].
+  Future<BloomOptions> getBloomOptions();
   Future setBlendMode(BlendMode blendMode);
   Future setRenderQuality(QualityLevel quality);
   Future setShadowsEnabled(bool enabled);

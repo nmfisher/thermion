@@ -253,6 +253,73 @@ class FFIView extends View<Pointer<TView>> {
   }
 
   @override
+  Future setBloomOptions(BloomOptions options) async {
+    final tOptions = StructAllocator.create<TBloomOptions>();
+    _writeBloomOptions(tOptions, options);
+    await withVoidCallback(
+      (requestId, cb) => View_setBloomOptionsJobThread(_app.jobThreadHandle, view, tOptions, requestId, cb),
+    );
+  }
+
+  void _writeBloomOptions(TBloomOptions tOptions, BloomOptions options) {
+    tOptions.dirt = (options.dirt as FFITexture?)?.pointer ?? nullptr;
+    tOptions.dirtStrength = options.dirtStrength;
+    tOptions.strength = options.strength;
+    tOptions.resolution = options.resolution;
+    tOptions.levels = options.levels;
+    tOptions.blendMode = options.blendMode.index;
+    tOptions.threshold = options.threshold;
+    tOptions.enabled = options.enabled;
+    tOptions.highlight = options.highlight;
+    tOptions.quality = options.quality.index;
+    tOptions.lensFlare = options.lensFlare;
+    tOptions.starburst = options.starburst;
+    tOptions.chromaticAberration = options.chromaticAberration;
+    tOptions.ghostCount = options.ghostCount;
+    tOptions.ghostSpacing = options.ghostSpacing;
+    tOptions.ghostThreshold = options.ghostThreshold;
+    tOptions.haloThickness = options.haloThickness;
+    tOptions.haloRadius = options.haloRadius;
+    tOptions.haloThreshold = options.haloThreshold;
+  }
+
+  @override
+  Future<BloomOptions> getBloomOptions() async {
+    // The struct is filled in on the job thread before the completion callback
+    // is dispatched, so it is complete once withSizeCallback returns.
+    final out = allocate<TBloomOptions>(sizeOf<TBloomOptions>());
+    try {
+      await withSizeCallback((callback) => View_getBloomOptionsJobThread(_app.jobThreadHandle, view, out, callback));
+      // Indexed access resolves to Pointer's [] natively and to the generated
+      // extension's [] on web, where Pointer has no `ref`.
+      final tOptions = out[0];
+      return BloomOptions(
+        dirt: tOptions.dirt == nullptr ? null : FFITexture.borrowed(_app.engine, tOptions.dirt, _app),
+        dirtStrength: tOptions.dirtStrength,
+        strength: tOptions.strength,
+        resolution: tOptions.resolution,
+        levels: tOptions.levels,
+        blendMode: BloomBlendMode.values[tOptions.blendMode],
+        threshold: tOptions.threshold,
+        enabled: tOptions.enabled,
+        highlight: tOptions.highlight,
+        quality: QualityLevel.values[tOptions.quality],
+        lensFlare: tOptions.lensFlare,
+        starburst: tOptions.starburst,
+        chromaticAberration: tOptions.chromaticAberration,
+        ghostCount: tOptions.ghostCount,
+        ghostSpacing: tOptions.ghostSpacing,
+        ghostThreshold: tOptions.ghostThreshold,
+        haloThickness: tOptions.haloThickness,
+        haloRadius: tOptions.haloRadius,
+        haloThreshold: tOptions.haloThreshold,
+      );
+    } finally {
+      free(out);
+    }
+  }
+
+  @override
   Future<ColorGradingBuilder> createColorGradingBuilder() async {
     final builderPtr = await withPointerCallback<TColorGradingBuilder>(
       (cb) => ColorGradingBuilder_createJobThread(_app.jobThreadHandle, cb),

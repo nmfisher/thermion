@@ -7,7 +7,21 @@ class FFITexture extends Texture<Pointer<TRenderTarget>> {
 
   final Pointer<TJobThread> _jobThreadHandle;
 
-  FFITexture(this._engine, this.pointer, FFIFilamentApp app) : _jobThreadHandle = app.jobThreadHandle;
+  /// Whether this wrapper owns [pointer], so that [destroy] destroys it.
+  final bool _owned;
+
+  /// A wrapper that owns [pointer]: [destroy] destroys the native texture.
+  FFITexture(this._engine, this.pointer, FFIFilamentApp app) : _jobThreadHandle = app.jobThreadHandle, _owned = true;
+
+  /// A wrapper for a texture that is owned elsewhere, such as the dirt texture
+  /// that `FFIView.getBloomOptions` reads back from a view.
+  ///
+  /// The view owns this texture; it is returned for inspection only and for a
+  /// get -> copyWith -> set round trip. [destroy] and [dispose] are no-ops, so
+  /// the caller must keep the texture it set alive while the view refers to it.
+  FFITexture.borrowed(this._engine, this.pointer, FFIFilamentApp app)
+    : _jobThreadHandle = app.jobThreadHandle,
+      _owned = false;
 
   Future<void> setLinearImage(
     covariant FFILinearImage image,
@@ -35,8 +49,13 @@ class FFITexture extends Texture<Pointer<TRenderTarget>> {
     }
   }
 
+  /// Destroys the native texture, unless this is a borrowed wrapper
+  /// (see [FFITexture.borrowed]), in which case the owner keeps it.
   @override
   Future<void> destroy() async {
+    if (!_owned) {
+      return;
+    }
     await withVoidCallback((requestId, cb) {
       Engine_destroyTextureJobThread(_jobThreadHandle, _engine, pointer, requestId, cb);
     });

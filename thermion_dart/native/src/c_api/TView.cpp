@@ -182,6 +182,68 @@ namespace thermion
             view->setBloomOptions(opts);
         }
 
+        EMSCRIPTEN_KEEPALIVE void View_setBloomOptions(TView *tView, TBloomOptions options)
+        {
+            THERMION_ENGINE_API_GUARD;
+            auto view = reinterpret_cast<View *>(tView);
+            // Start from the view's current options, as View_setAntiAliasing does
+            // below for MSAA/TAA, then copy every field across: a field a later
+            // engine version adds is kept rather than reset. Unlike View_setBloom,
+            // nothing is silently defaulted - what the caller passes is what the
+            // view gets.
+            auto opts = view->getBloomOptions();
+            opts.dirt = reinterpret_cast<Texture *>(options.dirt);
+            opts.dirtStrength = options.dirtStrength;
+            opts.strength = options.strength;
+            opts.resolution = options.resolution;
+            opts.levels = options.levels;
+            opts.blendMode = static_cast<BloomOptions::BlendMode>(options.blendMode);
+            opts.threshold = options.threshold;
+            opts.enabled = options.enabled;
+            opts.highlight = options.highlight;
+            opts.quality = static_cast<QualityLevel>(options.quality);
+            opts.lensFlare = options.lensFlare;
+            opts.starburst = options.starburst;
+            opts.chromaticAberration = options.chromaticAberration;
+            opts.ghostCount = options.ghostCount;
+            opts.ghostSpacing = options.ghostSpacing;
+            opts.ghostThreshold = options.ghostThreshold;
+            opts.haloThickness = options.haloThickness;
+            opts.haloRadius = options.haloRadius;
+            opts.haloThreshold = options.haloThreshold;
+            TRACE("Setting bloom options {.enabled = %d, .strength = %f, .threshold = %d, .blendMode = %d}",
+                  opts.enabled, opts.strength, opts.threshold, static_cast<int>(opts.blendMode));
+            view->setBloomOptions(opts);
+        }
+
+        EMSCRIPTEN_KEEPALIVE TBloomOptions View_getBloomOptions(TView *tView)
+        {
+            THERMION_ENGINE_API_GUARD;
+            auto view = reinterpret_cast<View *>(tView);
+            auto opts = view->getBloomOptions();
+            TBloomOptions tOptions;
+            tOptions.dirt = reinterpret_cast<TTexture *>(opts.dirt);
+            tOptions.dirtStrength = opts.dirtStrength;
+            tOptions.strength = opts.strength;
+            tOptions.resolution = opts.resolution;
+            tOptions.levels = opts.levels;
+            tOptions.blendMode = static_cast<TBloomBlendMode>(opts.blendMode);
+            tOptions.threshold = opts.threshold;
+            tOptions.enabled = opts.enabled;
+            tOptions.highlight = opts.highlight;
+            tOptions.quality = static_cast<TQualityLevel>(opts.quality);
+            tOptions.lensFlare = opts.lensFlare;
+            tOptions.starburst = opts.starburst;
+            tOptions.chromaticAberration = opts.chromaticAberration;
+            tOptions.ghostCount = opts.ghostCount;
+            tOptions.ghostSpacing = opts.ghostSpacing;
+            tOptions.ghostThreshold = opts.ghostThreshold;
+            tOptions.haloThickness = opts.haloThickness;
+            tOptions.haloRadius = opts.haloRadius;
+            tOptions.haloThreshold = opts.haloThreshold;
+            return tOptions;
+        }
+
         EMSCRIPTEN_KEEPALIVE void View_setColorGrading(TView *tView, TColorGrading *tColorGrading)
         {
             THERMION_ENGINE_API_GUARD;

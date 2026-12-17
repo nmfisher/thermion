@@ -5638,6 +5638,24 @@ external void VertexBuffer_setBufferObjectAtJobThread(
 @ffi.Native<TAmbientOcclusionOptions Function(ffi.Pointer<TView>)>(isLeaf: true)
 external TAmbientOcclusionOptions View_getAmbientOcclusionOptions(ffi.Pointer<TView> tView);
 
+@ffi.Native<TBloomOptions Function(ffi.Pointer<TView>)>(isLeaf: true)
+external TBloomOptions View_getBloomOptions(ffi.Pointer<TView> tView);
+
+@ffi.Native<
+  ffi.Void Function(
+    ffi.Pointer<TJobThread>,
+    ffi.Pointer<TView>,
+    ffi.Pointer<TBloomOptions>,
+    ffi.Pointer<ffi.NativeFunction<ffi.Void Function(ffi.Size)>>,
+  )
+>(isLeaf: true)
+external void View_getBloomOptionsJobThread(
+  ffi.Pointer<TJobThread> jobThread,
+  ffi.Pointer<TView> tView,
+  ffi.Pointer<TBloomOptions> out,
+  ffi.Pointer<ffi.NativeFunction<ffi.Void Function(ffi.Size)>> onComplete,
+);
+
 @ffi.Native<ffi.Pointer<TCamera> Function(ffi.Pointer<TView>)>(isLeaf: true)
 external ffi.Pointer<TCamera> View_getCamera(ffi.Pointer<TView> tView);
 
@@ -5776,6 +5794,20 @@ external void View_setBloomJobThread(
   ffi.Pointer<TView> tView,
   bool enabled,
   double strength,
+  int requestId,
+  VoidCallback onComplete,
+);
+
+@ffi.Native<ffi.Void Function(ffi.Pointer<TView>, TBloomOptions)>(isLeaf: true)
+external void View_setBloomOptions(ffi.Pointer<TView> tView, TBloomOptions options);
+
+@ffi.Native<ffi.Void Function(ffi.Pointer<TJobThread>, ffi.Pointer<TView>, TBloomOptions, ffi.Uint32, VoidCallback)>(
+  isLeaf: true,
+)
+external void View_setBloomOptionsJobThread(
+  ffi.Pointer<TJobThread> jobThread,
+  ffi.Pointer<TView> tView,
+  TBloomOptions options,
   int requestId,
   VoidCallback onComplete,
 );
@@ -6288,6 +6320,102 @@ sealed class TBlendingMode {
   static const BLENDING_MODE_MULTIPLY = 5;
   static const BLENDING_MODE_SCREEN = 6;
   static const BLENDING_MODE_CUSTOM = 7;
+}
+
+/// How the bloom effect is applied (filament::View::BloomOptions::BlendMode).
+sealed class TBloomBlendMode {
+  /// Bloom is modulated by the strength parameter and added to the scene.
+  static const BLOOM_BLEND_ADD = 0;
+
+  /// Bloom is interpolated with the scene using the strength parameter.
+  static const BLOOM_BLEND_INTERPOLATE = 1;
+}
+
+/// Mirrors filament::View::BloomOptions (filament/Options.h). Every field is
+/// copied in and out by View_setBloomOptions / View_getBloomOptions.
+///
+/// View_setBloom resets every field to the engine default and only sets
+/// enabled/strength, which leaves `threshold` on. The engine then thresholds
+/// the bloom source at a level fixed at 1.0, measured on the HDR colour buffer
+/// after the camera's exposure (so the level is reached through scene
+/// brightness, exposure or emissive materials alike), and a scene that stays
+/// below it never blooms. Set `threshold` to false here to bloom from sub-1.0
+/// content.
+final class TBloomOptions extends ffi.Struct {
+  /// !< user provided dirt texture
+  external ffi.Pointer<TTexture> dirt;
+
+  /// !< strength of the dirt texture
+  @ffi.Float()
+  external double dirtStrength;
+
+  /// !< bloom's strength between 0.0 and 1.0
+  @ffi.Float()
+  external double strength;
+
+  /// !< resolution of vertical axis (2^levels to 2048)
+  @ffi.Uint32()
+  external int resolution;
+
+  /// !< number of blur levels (1 to 11)
+  @ffi.Uint8()
+  external int levels;
+
+  /// !< how the bloom effect is applied
+  @ffi.UnsignedInt()
+  external int blendMode;
+
+  /// !< whether to threshold the source (level fixed at 1.0 after exposure)
+  @ffi.Bool()
+  external bool threshold;
+
+  /// !< enable or disable bloom
+  @ffi.Bool()
+  external bool enabled;
+
+  /// !< limit highlights to this value before bloom [10, +inf]
+  @ffi.Float()
+  external double highlight;
+
+  /// !< bloom quality level
+  @ffi.UnsignedInt()
+  external int quality;
+
+  /// !< enable screen-space lens flare
+  @ffi.Bool()
+  external bool lensFlare;
+
+  /// !< enable starburst effect on lens flare
+  @ffi.Bool()
+  external bool starburst;
+
+  /// !< amount of chromatic aberration
+  @ffi.Float()
+  external double chromaticAberration;
+
+  /// !< number of flare "ghosts"
+  @ffi.Uint8()
+  external int ghostCount;
+
+  /// !< spacing of the ghost in screen units [0, 1[
+  @ffi.Float()
+  external double ghostSpacing;
+
+  /// !< hdr threshold for the ghosts
+  @ffi.Float()
+  external double ghostThreshold;
+
+  /// !< thickness of halo in vertical screen units, 0 to disable
+  @ffi.Float()
+  external double haloThickness;
+
+  /// !< radius of halo in vertical screen units [0, 0.5]
+  @ffi.Float()
+  external double haloRadius;
+
+  /// !< hdr threshold for the halo
+  @ffi.Float()
+  external double haloThreshold;
 }
 
 final class TBufferObject extends ffi.Opaque {}

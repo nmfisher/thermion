@@ -815,6 +815,18 @@ class ThermionViewerFFI extends ThermionViewer {
 
   //
   @override
+  Future setBloomOptions(BloomOptions options) async {
+    await view.setBloomOptions(options);
+  }
+
+  //
+  @override
+  Future<BloomOptions> getBloomOptions() async {
+    return view.getBloomOptions();
+  }
+
+  //
+  @override
   Future setViewFrustumCulling(bool enabled) async {
     await view.setFrustumCullingEnabled(enabled);
   }
