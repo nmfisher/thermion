@@ -665,6 +665,7 @@ abstract class View<T> extends NativeHandle<T> {
   Future<bool> isStencilBufferEnabled();
   Future setDithering(bool enabled);
   Future<bool> isDitheringEnabled();
+
   /// Enables or disables bloom at [strength].
   ///
   /// Every other bloom field is reset to the engine default on each call. In

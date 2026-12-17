@@ -289,9 +289,7 @@ class FFIView extends View<Pointer<TView>> {
     // is dispatched, so it is complete once withSizeCallback returns.
     final out = allocate<TBloomOptions>(sizeOf<TBloomOptions>());
     try {
-      await withSizeCallback(
-        (callback) => View_getBloomOptionsJobThread(_app.jobThreadHandle, view, out, callback),
-      );
+      await withSizeCallback((callback) => View_getBloomOptionsJobThread(_app.jobThreadHandle, view, out, callback));
       // Indexed access resolves to Pointer's [] natively and to the generated
       // extension's [] on web, where Pointer has no `ref`.
       final tOptions = out[0];
