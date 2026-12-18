@@ -16,9 +16,11 @@ import 'package:thermion_dart/thermion_dart.dart';
 ///   on most platforms; the value may depend on the device and platform but
 ///   remains constant during the lifetime of the engine). Filament's builder
 ///   aborts the process above that limit, so `createInstanceBuffer` throws an
-///   [ArgumentError] there instead. A renderable's instance count is silently
-///   clamped between 1 and that maximum rather than 32767, and the buffer must
-///   contain at least as many transforms as the renderable's instance count.
+///   [ArgumentError] there instead. A renderable's instance count is likewise
+///   limited to that maximum rather than 32767: `instances(count, buffer: ...)`
+///   throws an [ArgumentError] above it (Filament would otherwise silently
+///   clamp the count), and the buffer must contain at least as many
+///   transforms as the renderable's instance count.
 /// - All instances are culled using the same bounding box, so every instance
 ///   must render inside the renderable's bounding box.
 /// - Only the `VERTEX_DOMAIN_OBJECT` vertex domain is supported.

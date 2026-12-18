@@ -241,7 +241,7 @@ void main() async {
     });
   });
 
-  test('the getMaxAutomaticInstances limit is enforced', () async {
+  test('counts above getMaxAutomaticInstances throw and build nothing', () async {
     await ViewerBuilder(
       testHelper,
     ).setBackgroundColor(kBlue).setCameraLookAt(Vector3(0, 0, cameraDistance), focus: Vector3.zero()).execute((result) async {
@@ -259,25 +259,33 @@ void main() async {
       await expectLater(renderableManager.createInstanceBuffer(max + 1), throwsA(isA<ArgumentError>()));
       await expectLater(renderableManager.createInstanceBuffer(0), throwsA(isA<ArgumentError>()));
 
-      // A renderable may still ask for more than the maximum: Filament
-      // silently clamps its instance count to getMaxAutomaticInstances(). A
-      // buffer of exactly max instances, the last one moved to the right,
-      // therefore draws the centre quad and that last instance.
+      // A buffer of exactly max instances, the last one moved to the right.
       final transforms = List.generate(
         max,
         (i) => i == max - 1 ? Matrix4.translation(Vector3(spacing, 0, 0)) : Matrix4.identity(),
       );
       final buffer = await renderableManager.createInstanceBuffer(max, localTransforms: transforms);
       expect(buffer.instanceCount, max);
-      final (pixels, entity) = await renderQuad(
-        result,
-        material,
-        vertexBuffer,
-        count: max + 1,
-        buffer: buffer,
-        extent: spacing + 0.5,
-        name: 'count_over_max',
-      );
+
+      // max + 1 instances (65 against a 64-instance buffer): Filament would
+      // silently clamp the count to getMaxAutomaticInstances(), so the Dart
+      // layer throws instead and nothing is built.
+      final entity = await app.createEntity();
+      final extent = spacing + 0.5;
+      final builder = renderableManager.createBuilder(1)
+        ..boundingBox(Aabb3.minMax(Vector3(-extent, -extent, 0.0), Vector3(extent, extent, 0.0)))
+        ..geometryNonIndexed(0, PrimitiveType.TRIANGLES, vertexBuffer, 0, 6)
+        ..material(0, material);
+      expect(() => builder.instances(max + 1, buffer: buffer), throwsA(isA<ArgumentError>()));
+      expect(renderableManager.hasComponent(entity), false);
+
+      // The rejected call left the builder untouched: the same builder takes
+      // the maximum, drawing the centre quad and the moved last instance.
+      builder.instances(max, buffer: buffer);
+      expect(await builder.build(entity), true);
+      final scene = await result.viewer.view.getScene();
+      await scene.addEntity(entity);
+      final pixels = asFloats((await testHelper.capture(result.viewer.view, 'count_over_max'))[result.viewer.view]!);
       final runs = litRunsOnRow(pixels, centreRow);
       expect(runs.length, 2);
       final quadWidth = widthOf(runs[0]);

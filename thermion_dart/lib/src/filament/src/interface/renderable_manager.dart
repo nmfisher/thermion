@@ -438,10 +438,12 @@ abstract class RenderableBuilder {
   /// [instanceCount] The number of instances, silently clamped between 1 and 32767.
   ///
   /// With a [buffer], Filament instead offsets each instance by the buffer's
-  /// local transform (see [InstanceBuffer]): [instanceCount] is silently
-  /// clamped between 1 and [FilamentApp.getMaxAutomaticInstances], the buffer
-  /// must hold at least that many transforms and must outlive this renderable,
-  /// and only the `VERTEX_DOMAIN_OBJECT` vertex domain is supported.
+  /// local transform (see [InstanceBuffer]). [instanceCount] must not exceed
+  /// [FilamentApp.getMaxAutomaticInstances]: Filament would silently clamp it
+  /// there, so an [ArgumentError] is thrown instead and the builder is left
+  /// unchanged. The buffer must hold at least [instanceCount] transforms and
+  /// must outlive this renderable, and only the `VERTEX_DOMAIN_OBJECT` vertex
+  /// domain is supported.
   void instances(int instanceCount, {InstanceBuffer? buffer});
 
   // ============================================================================

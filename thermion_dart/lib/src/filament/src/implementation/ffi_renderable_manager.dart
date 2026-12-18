@@ -643,6 +643,12 @@ class FFIRenderableBuilder implements RenderableBuilder {
   void instances(int instanceCount, {InstanceBuffer? buffer}) {
     _checkNotBuilt();
     if (buffer != null) {
+      // Filament silently clamps the count to the maximum on this route;
+      // reject it before the builder is touched, as createInstanceBuffer does.
+      final maxInstances = _app.getMaxAutomaticInstances();
+      if (instanceCount > maxInstances) {
+        throw ArgumentError.value(instanceCount, 'instanceCount', 'must not exceed getMaxAutomaticInstances() ($maxInstances)');
+      }
       bindings.RenderableBuilder_instancesWithBuffer(_builderPtr!, instanceCount, (buffer as FFIInstanceBuffer).getNativeHandle());
       return;
     }
