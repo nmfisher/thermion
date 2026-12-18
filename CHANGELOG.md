@@ -4,6 +4,11 @@ Earlier entries are consolidated. [Original detailed history](https://github.com
 
 ## Unreleased
 
+### Breaking changes
+
+- `RenderableBuilder.instances(count)` now throws an `ArgumentError` for a count
+  below 1, where Filament clamped 0 to 1 and a negative to the maximum.
+
 ### Added
 
 #### Instance buffers for renderables
