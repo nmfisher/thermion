@@ -54,6 +54,9 @@ EMSCRIPTEN_KEEPALIVE void Engine_execute(TEngine *tEngine);
 EMSCRIPTEN_KEEPALIVE TMaterial *Engine_buildMaterial(TEngine *tEngine, const uint8_t* materialData, size_t length);
 EMSCRIPTEN_KEEPALIVE void Engine_destroyMaterial(TEngine *tEngine, TMaterial *tMaterial);
 EMSCRIPTEN_KEEPALIVE void Engine_destroyMaterialInstance(TEngine *tEngine, TMaterialInstance *tMaterialInstance);
+// Destroys an InstanceBuffer through Engine::destroy. Every renderable built
+// with it (RenderableBuilder_instancesWithBuffer) must be destroyed first.
+EMSCRIPTEN_KEEPALIVE void Engine_destroyInstanceBuffer(TEngine *tEngine, TInstanceBuffer *tInstanceBuffer);
 EMSCRIPTEN_KEEPALIVE TScene *Engine_createScene(TEngine *tEngine);
 // Builds a skybox from an environment cubemap. A negative [intensity] leaves
 // the filament default (30000) in place. [showSun] requires a SUN light in the

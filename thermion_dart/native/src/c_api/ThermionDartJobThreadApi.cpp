@@ -38,6 +38,7 @@
 #include "c_api/TVertexBuffer.h"
 #include "c_api/TIndexBuffer.h"
 #include "c_api/TBufferObject.h"
+#include "c_api/TInstanceBuffer.h"
 #include "c_api/ThermionDartJobThreadApi.h"
 
 #include "c_api/TMaterialInstance.h"
@@ -556,6 +557,18 @@ extern "C"
         [=]() mutable
         {
           Engine_destroyMaterialInstance(tEngine, tMaterialInstance);
+          PROXY(onComplete(requestId));
+        });
+    auto fut = rt->addTask(lambda);
+  }
+
+  EMSCRIPTEN_KEEPALIVE void Engine_destroyInstanceBufferJobThread(TJobThread *jobThread, TEngine *tEngine, TInstanceBuffer *tInstanceBuffer, uint32_t requestId, VoidCallback onComplete)
+  {
+    auto *rt = reinterpret_cast<JobThread*>(jobThread);
+    std::packaged_task<void()> lambda(
+        [=]() mutable
+        {
+          Engine_destroyInstanceBuffer(tEngine, tInstanceBuffer);
           PROXY(onComplete(requestId));
         });
     auto fut = rt->addTask(lambda);
@@ -2790,6 +2803,43 @@ extern "C"
       BufferObject_destroy(tEngine, tBuffer);
       PROXY(onComplete(requestId));
     });
+    auto fut = rt->addTask(lambda);
+  }
+
+  EMSCRIPTEN_KEEPALIVE void InstanceBufferBuilder_buildJobThread(TJobThread *jobThread,
+      TInstanceBufferBuilder* tBuilder,
+      TEngine* tEngine,
+      void (*onComplete)(TInstanceBuffer*))
+  {
+    auto* rt = reinterpret_cast<JobThread*>(jobThread);
+    // Filament reads the builder's transforms during build(), so tBuilder must
+    // stay alive until onComplete, as with BufferObjectBuilder_buildJobThread.
+    std::packaged_task<void()> lambda([=]() mutable {
+      auto* buffer = InstanceBufferBuilder_build(tBuilder, tEngine);
+      PROXY(onComplete(buffer));
+    });
+    auto fut = rt->addTask(lambda);
+  }
+
+  EMSCRIPTEN_KEEPALIVE void InstanceBuffer_setLocalTransformsJobThread(TJobThread *jobThread,
+      TInstanceBuffer* tBuffer,
+      const float *transforms,
+      size_t count,
+      size_t offset,
+      uint32_t requestId,
+      VoidCallback onComplete)
+  {
+    auto *rt = reinterpret_cast<JobThread*>(jobThread);
+    // Snapshot borrowed FFI storage before returning to Dart, into typed
+    // storage as the skinning builder does. The task owns it.
+    std::vector<filament::math::mat4f> owned(transforms ? count : 0);
+    if (!owned.empty()) std::memcpy(owned.data(), transforms, owned.size() * sizeof(owned[0]));
+    std::packaged_task<void()> lambda(
+        [=, owned = std::move(owned)]() mutable
+        {
+          InstanceBuffer_setLocalTransforms(tBuffer, reinterpret_cast<const float*>(owned.data()), owned.size(), offset);
+          PROXY(onComplete(requestId));
+        });
     auto fut = rt->addTask(lambda);
   }
 

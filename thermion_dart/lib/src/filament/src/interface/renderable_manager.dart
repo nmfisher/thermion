@@ -298,6 +298,16 @@ abstract class RenderableManager<T> extends NativeHandle<T> {
 
   BufferObjectBuilder createBufferObjectBuilder();
 
+  /// Creates an [InstanceBuffer] holding [instanceCount] local transforms for
+  /// renderables built with [RenderableBuilder.instances].
+  ///
+  /// [instanceCount] must be between 1 and
+  /// [FilamentApp.getMaxAutomaticInstances] (an [ArgumentError] otherwise;
+  /// Filament itself aborts above that limit). [localTransforms] optionally
+  /// sets the first transforms (the rest start as the identity); see
+  /// [InstanceBuffer] for the limits of the buffer route.
+  Future<InstanceBuffer> createInstanceBuffer(int instanceCount, {List<Matrix4>? localTransforms});
+
   /// Creates a builder for constructing index buffers.
   IndexBufferBuilder createIndexBufferBuilder();
 }
@@ -426,7 +436,13 @@ abstract class RenderableBuilder {
   /// index and possibly adjust the position or transform.
   ///
   /// [instanceCount] The number of instances, silently clamped between 1 and 32767.
-  void instances(int instanceCount);
+  ///
+  /// With a [buffer], Filament instead offsets each instance by the buffer's
+  /// local transform (see [InstanceBuffer]): [instanceCount] is silently
+  /// clamped between 1 and [FilamentApp.getMaxAutomaticInstances], the buffer
+  /// must hold at least that many transforms and must outlive this renderable,
+  /// and only the `VERTEX_DOMAIN_OBJECT` vertex domain is supported.
+  void instances(int instanceCount, {InstanceBuffer? buffer});
 
   // ============================================================================
   // Skinning

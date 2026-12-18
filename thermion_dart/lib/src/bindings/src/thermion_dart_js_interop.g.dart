@@ -604,6 +604,14 @@ extension type GeneratedBindings(NativeLibrary _) implements JSObject {
     int requestId,
     VoidCallback onComplete,
   );
+  external void _Engine_destroyInstanceBuffer(Pointer<TEngine> tEngine, Pointer<TInstanceBuffer> tInstanceBuffer);
+  external void _Engine_destroyInstanceBufferJobThread(
+    Pointer<TJobThread> jobThread,
+    Pointer<TEngine> tEngine,
+    Pointer<TInstanceBuffer> tInstanceBuffer,
+    int requestId,
+    VoidCallback onComplete,
+  );
   external void _Engine_destroyJobThread(
     Pointer<TJobThread> jobThread,
     Pointer<TEngine> tEngine,
@@ -947,6 +955,40 @@ extension type GeneratedBindings(NativeLibrary _) implements JSObject {
     VoidCallback onComplete,
   );
   external void _IndirectLight_setRotation(Pointer<TIndirectLight> tIndirectLight, Pointer<Float64> rotation);
+  external Pointer<TInstanceBuffer> _InstanceBufferBuilder_build(
+    Pointer<TInstanceBufferBuilder> builder,
+    Pointer<TEngine> engine,
+  );
+  external void _InstanceBufferBuilder_buildJobThread(
+    Pointer<TJobThread> jobThread,
+    Pointer<TInstanceBufferBuilder> tBuilder,
+    Pointer<TEngine> tEngine,
+    Pointer<NativeFunction<void Function(PointerClass<TInstanceBuffer>)>> onComplete,
+  );
+  external Pointer<TInstanceBufferBuilder> _InstanceBufferBuilder_create(size_t instanceCount);
+  external void _InstanceBufferBuilder_destroy(Pointer<TInstanceBufferBuilder> builder);
+  external void _InstanceBufferBuilder_localTransforms(
+    Pointer<TInstanceBufferBuilder> builder,
+    Pointer<Float32> transforms,
+    size_t count,
+    size_t offset,
+  );
+  external size_t _InstanceBuffer_getInstanceCount(Pointer<TInstanceBuffer> buffer);
+  external void _InstanceBuffer_setLocalTransforms(
+    Pointer<TInstanceBuffer> buffer,
+    Pointer<Float32> transforms,
+    size_t count,
+    size_t offset,
+  );
+  external void _InstanceBuffer_setLocalTransformsJobThread(
+    Pointer<TJobThread> jobThread,
+    Pointer<TInstanceBuffer> tBuffer,
+    Pointer<Float32> transforms,
+    size_t count,
+    size_t offset,
+    int requestId,
+    VoidCallback onComplete,
+  );
   external void _JobThread_addTask(Pointer<TJobThread> jobThread, Pointer<NativeFunction<void Function()>> task);
   external Pointer<TJobThread> _JobThread_create();
   external Pointer<TJobThread> _JobThread_createForCanvas(Pointer<Char> canvasSelector);
@@ -1730,6 +1772,11 @@ extension type GeneratedBindings(NativeLibrary _) implements JSObject {
     bool enabled,
   );
   external void _RenderableBuilder_instances(Pointer<TRenderableBuilder> builder, size_t instanceCount);
+  external void _RenderableBuilder_instancesWithBuffer(
+    Pointer<TRenderableBuilder> builder,
+    size_t instanceCount,
+    Pointer<TInstanceBuffer> instanceBuffer,
+  );
   external void _RenderableBuilder_layerMask(Pointer<TRenderableBuilder> builder, int select, int values);
   external void _RenderableBuilder_lightChannel(Pointer<TRenderableBuilder> builder, int channel, bool enabled);
   external void _RenderableBuilder_material(
@@ -4602,6 +4649,28 @@ void Engine_destroyIndirectLightJobThread(
   return result;
 }
 
+void Engine_destroyInstanceBuffer(Pointer<TEngine> tEngine, Pointer<TInstanceBuffer> tInstanceBuffer) {
+  final result = GeneratedBindings.instance._Engine_destroyInstanceBuffer(tEngine.cast(), tInstanceBuffer.cast());
+  return result;
+}
+
+void Engine_destroyInstanceBufferJobThread(
+  Pointer<TJobThread> jobThread,
+  Pointer<TEngine> tEngine,
+  Pointer<TInstanceBuffer> tInstanceBuffer,
+  int requestId,
+  DartVoidCallback onComplete,
+) {
+  final result = GeneratedBindings.instance._Engine_destroyInstanceBufferJobThread(
+    jobThread.cast(),
+    tEngine.cast(),
+    tInstanceBuffer.cast(),
+    requestId,
+    onComplete as Pointer<NativeFunction<VoidCallbackFunction>>,
+  );
+  return result;
+}
+
 void Engine_destroyJobThread(
   Pointer<TJobThread> jobThread,
   Pointer<TEngine> tEngine,
@@ -5584,6 +5653,92 @@ void IndexBuffer_setBufferJobThread(
 
 void IndirectLight_setRotation(Pointer<TIndirectLight> tIndirectLight, Pointer<Float64> rotation) {
   final result = GeneratedBindings.instance._IndirectLight_setRotation(tIndirectLight.cast(), rotation);
+  return result;
+}
+
+Pointer<TInstanceBuffer> InstanceBufferBuilder_build(Pointer<TInstanceBufferBuilder> builder, Pointer<TEngine> engine) {
+  final result = GeneratedBindings.instance._InstanceBufferBuilder_build(builder.cast(), engine.cast());
+  return Pointer<TInstanceBuffer>(result);
+}
+
+void InstanceBufferBuilder_buildJobThread(
+  Pointer<TJobThread> jobThread,
+  Pointer<TInstanceBufferBuilder> tBuilder,
+  Pointer<TEngine> tEngine,
+  Pointer<NativeFunction<void Function(Pointer<TInstanceBuffer>)>> onComplete,
+) {
+  final result = GeneratedBindings.instance._InstanceBufferBuilder_buildJobThread(
+    jobThread.cast(),
+    tBuilder.cast(),
+    tEngine.cast(),
+    onComplete.cast(),
+  );
+  return result;
+}
+
+Pointer<TInstanceBufferBuilder> InstanceBufferBuilder_create(Dartsize_t instanceCount) {
+  final result = GeneratedBindings.instance._InstanceBufferBuilder_create(instanceCount);
+  return Pointer<TInstanceBufferBuilder>(result);
+}
+
+void InstanceBufferBuilder_destroy(Pointer<TInstanceBufferBuilder> builder) {
+  final result = GeneratedBindings.instance._InstanceBufferBuilder_destroy(builder.cast());
+  return result;
+}
+
+void InstanceBufferBuilder_localTransforms(
+  Pointer<TInstanceBufferBuilder> builder,
+  Pointer<Float32> transforms,
+  Dartsize_t count,
+  Dartsize_t offset,
+) {
+  final result = GeneratedBindings.instance._InstanceBufferBuilder_localTransforms(
+    builder.cast(),
+    transforms,
+    count,
+    offset,
+  );
+  return result;
+}
+
+Dartsize_t InstanceBuffer_getInstanceCount(Pointer<TInstanceBuffer> buffer) {
+  final result = GeneratedBindings.instance._InstanceBuffer_getInstanceCount(buffer.cast());
+  return result;
+}
+
+void InstanceBuffer_setLocalTransforms(
+  Pointer<TInstanceBuffer> buffer,
+  Pointer<Float32> transforms,
+  Dartsize_t count,
+  Dartsize_t offset,
+) {
+  final result = GeneratedBindings.instance._InstanceBuffer_setLocalTransforms(
+    buffer.cast(),
+    transforms,
+    count,
+    offset,
+  );
+  return result;
+}
+
+void InstanceBuffer_setLocalTransformsJobThread(
+  Pointer<TJobThread> jobThread,
+  Pointer<TInstanceBuffer> tBuffer,
+  Pointer<Float32> transforms,
+  Dartsize_t count,
+  Dartsize_t offset,
+  int requestId,
+  DartVoidCallback onComplete,
+) {
+  final result = GeneratedBindings.instance._InstanceBuffer_setLocalTransformsJobThread(
+    jobThread.cast(),
+    tBuffer.cast(),
+    transforms,
+    count,
+    offset,
+    requestId,
+    onComplete as Pointer<NativeFunction<VoidCallbackFunction>>,
+  );
   return result;
 }
 
@@ -7410,6 +7565,19 @@ void RenderableBuilder_globalBlendOrderEnabled(
 
 void RenderableBuilder_instances(Pointer<TRenderableBuilder> builder, Dartsize_t instanceCount) {
   final result = GeneratedBindings.instance._RenderableBuilder_instances(builder.cast(), instanceCount);
+  return result;
+}
+
+void RenderableBuilder_instancesWithBuffer(
+  Pointer<TRenderableBuilder> builder,
+  Dartsize_t instanceCount,
+  Pointer<TInstanceBuffer> instanceBuffer,
+) {
+  final result = GeneratedBindings.instance._RenderableBuilder_instancesWithBuffer(
+    builder.cast(),
+    instanceCount,
+    instanceBuffer.cast(),
+  );
   return result;
 }
 
@@ -12960,6 +13128,36 @@ final class TIndirectLight extends Struct {
   }
 }
 
+extension TInstanceBufferExt on Pointer<TInstanceBuffer> {
+  TInstanceBuffer toDart() {
+    return TInstanceBuffer(this);
+  }
+}
+
+final class TInstanceBuffer extends Struct {
+  Pointer<TInstanceBuffer> get address => super.address.cast();
+  TInstanceBuffer(super.address);
+
+  static Pointer<TInstanceBuffer> stackAlloc() {
+    return Pointer<TInstanceBuffer>(NativeLibrary.instance.stackAlloc<TInstanceBuffer>(0));
+  }
+}
+
+extension TInstanceBufferBuilderExt on Pointer<TInstanceBufferBuilder> {
+  TInstanceBufferBuilder toDart() {
+    return TInstanceBufferBuilder(this);
+  }
+}
+
+final class TInstanceBufferBuilder extends Struct {
+  Pointer<TInstanceBufferBuilder> get address => super.address.cast();
+  TInstanceBufferBuilder(super.address);
+
+  static Pointer<TInstanceBufferBuilder> stackAlloc() {
+    return Pointer<TInstanceBufferBuilder>(NativeLibrary.instance.stackAlloc<TInstanceBufferBuilder>(0));
+  }
+}
+
 sealed class TIntentAction {
   static const INTENT_ACTION_MOVE_FORWARD = 0;
   static const INTENT_ACTION_MOVE_BACKWARD = 1;
@@ -15563,6 +15761,12 @@ extension StructAllocator on Struct {
       case TIndirectLight:
         final ptr = TIndirectLight.stackAlloc();
         return ptr.toDart() as T;
+      case TInstanceBuffer:
+        final ptr = TInstanceBuffer.stackAlloc();
+        return ptr.toDart() as T;
+      case TInstanceBufferBuilder:
+        final ptr = TInstanceBufferBuilder.stackAlloc();
+        return ptr.toDart() as T;
       case TJobThread:
         final ptr = TJobThread.stackAlloc();
         return ptr.toDart() as T;
@@ -15723,7 +15927,7 @@ extension NativeFunctionPointer25<T extends NativeType> on void Function(double)
   }
 }
 
-extension NativeFunctionPointer35<T extends NativeType> on void Function() {
+extension NativeFunctionPointer36<T extends NativeType> on void Function() {
   Pointer<NativeFunction<void Function()>> addFunction() {
     return Pointer<NativeFunction<void Function()>>(
       NativeLibrary.instance.addFunction<void Function()>(this.toJS, 'v'),

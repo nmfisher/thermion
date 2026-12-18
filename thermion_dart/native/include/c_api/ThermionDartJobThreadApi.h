@@ -11,6 +11,7 @@
 #include "TVertexBuffer.h"
 #include "TIndexBuffer.h"
 #include "TBufferObject.h"
+#include "TInstanceBuffer.h"
 #include "TTransformManager.h"
 #include "TLightManager.h"
 #include "TRenderer.h"
@@ -106,6 +107,7 @@ namespace thermion
         EMSCRIPTEN_KEEPALIVE void Engine_destroyColorGradingJobThread(TJobThread *jobThread, TEngine *tEngine, TColorGrading *tColorGrading, uint32_t requestId,  VoidCallback onComplete);
         EMSCRIPTEN_KEEPALIVE void Engine_destroyMaterialJobThread(TJobThread *jobThread, TEngine *tEngine, TMaterial *tMaterial, uint32_t requestId,  VoidCallback onComplete);
         EMSCRIPTEN_KEEPALIVE void Engine_destroyMaterialInstanceJobThread(TJobThread *jobThread, TEngine *tEngine, TMaterialInstance *tMaterialInstance, uint32_t requestId,  VoidCallback onComplete);
+        EMSCRIPTEN_KEEPALIVE void Engine_destroyInstanceBufferJobThread(TJobThread *jobThread, TEngine *tEngine, TInstanceBuffer *tInstanceBuffer, uint32_t requestId, VoidCallback onComplete);
 
         EMSCRIPTEN_KEEPALIVE void Engine_destroySkyboxJobThread(TJobThread *jobThread, TEngine *tEngine, TSkybox *tSkybox, uint32_t requestId,  VoidCallback onComplete);
         EMSCRIPTEN_KEEPALIVE void Engine_destroyIndirectLightJobThread(TJobThread *jobThread, TEngine *tEngine, TIndirectLight *tIndirectLight, uint32_t requestId,  VoidCallback onComplete);
@@ -500,6 +502,28 @@ namespace thermion
         EMSCRIPTEN_KEEPALIVE void BufferObject_destroyJobThread(TJobThread *jobThread,
             TEngine* tEngine,
             TBufferObject* tBuffer,
+            uint32_t requestId,
+            VoidCallback onComplete
+        );
+
+        // InstanceBuffer render thread methods. The builder's setters
+        // (InstanceBufferBuilder_localTransforms) copy their input and touch no
+        // engine state, so like BufferObjectBuilder_size they are synchronous.
+        EMSCRIPTEN_KEEPALIVE void InstanceBufferBuilder_buildJobThread(TJobThread *jobThread,
+            TInstanceBufferBuilder* tBuilder,
+            TEngine *tEngine,
+            void (*onComplete)(TInstanceBuffer*)
+        );
+
+        // Copies all count * 16 floats before returning (native Dart typed
+        // data is pinned only for the leaf call, and ffigen_js passes Emscripten
+        // stack storage), then applies them to the built buffer in the queued
+        // task.
+        EMSCRIPTEN_KEEPALIVE void InstanceBuffer_setLocalTransformsJobThread(TJobThread *jobThread,
+            TInstanceBuffer *tBuffer,
+            const float *transforms,
+            size_t count,
+            size_t offset,
             uint32_t requestId,
             VoidCallback onComplete
         );

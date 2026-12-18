@@ -6,6 +6,58 @@ Earlier entries are consolidated. [Original detailed history](https://github.com
 
 ### Added
 
+#### Instance buffers for renderables
+
+`RenderableBuilder.instances(count, buffer: ...)` draws a renderable's
+instances with per-instance transforms that Filament holds, so repeated
+geometry needs one vertex buffer instead of one per copy. The count-only
+`instances(count)` is unchanged and still gives instances no transform (the
+material must be marked `instanced` and fetch its own data by index). Create an
+`InstanceBuffer` with `RenderableManager.createInstanceBuffer(count,
+localTransforms: ...)` and move copies between frames with
+`InstanceBuffer.setLocalTransforms(transforms, offset: ...)`: the column-major
+matrices are each relative to the renderable's own transform, and the material
+needs no `instanced` flag for them to apply.
+
+As Filament states for this route, a renderable's instance count is silently
+clamped to `FilamentApp.getMaxAutomaticInstances()` (64 on most platforms)
+rather than 32767, and the buffer must hold at least that many transforms (a
+buffer above the maximum is rejected with an `ArgumentError`, because Filament
+aborts the process there). All instances are culled together on the
+renderable's bounding box, only the `VERTEX_DOMAIN_OBJECT` vertex domain is
+supported, and the buffer must not be destroyed before the renderable built
+with it.
+
+```dart
+final buffer = await app.renderableManager.createInstanceBuffer(
+  3,
+  localTransforms: [
+    Matrix4.translation(Vector3(-1, 0, 0)),
+    Matrix4.identity(),
+    Matrix4.translation(Vector3(1, 0, 0)),
+  ],
+);
+final entity = await app.createEntity();
+await (app.renderableManager.createBuilder(1)
+      // Every instance is culled on this box, so it must cover all of them.
+      ..boundingBox(Aabb3.minMax(Vector3(-1.5, -0.5, 0), Vector3(1.5, 0.5, 0)))
+      ..geometryNonIndexed(0, PrimitiveType.TRIANGLES, vertexBuffer, 0, vertexCount)
+      ..material(0, materialInstance)
+      ..instances(3, buffer: buffer))
+    .build(entity);
+// Later frames:
+await buffer.setLocalTransforms([Matrix4.translation(Vector3(0, 1, 0))], offset: 1);
+// Destroy the renderable before its buffer:
+await scene.removeEntity(entity);
+await app.destroyEntity(entity);
+await buffer.destroy();
+```
+
+The C API (`RenderableBuilder_instancesWithBuffer`, `InstanceBufferBuilder_*`,
+`InstanceBuffer_*`, `Engine_destroyInstanceBuffer` and their job-thread
+wrappers) is bound for native and web. The web engine is prebuilt: its wasm
+must be rebuilt by CI before the web binding is live.
+
 #### Full bloom options
 
 `View.setBloomOptions(BloomOptions)` and `View.getBloomOptions()` expose every
