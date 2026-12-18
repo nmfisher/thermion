@@ -45,15 +45,19 @@ void main() async {
 
   /// Builds a POSITION-only 1x1 quad for the solid color material.
   Future<VertexBuffer> createQuadVertexBuffer() async {
-    final vertexBuffer = await (FilamentApp.instance!.renderableManager.createVertexBufferBuilder()
-          ..bufferCount(1)
-          ..vertexCount(6)
-          ..attribute(VertexAttribute.POSITION, 0, VertexAttributeType.FLOAT3))
-        .build();
-    await vertexBuffer.setBufferAt(0, Float32List.fromList([
-      -0.5, -0.5, 0.0, 0.5, -0.5, 0.0, -0.5, 0.5, 0.0, //
-      0.5, -0.5, 0.0, 0.5, 0.5, 0.0, -0.5, 0.5, 0.0,
-    ]));
+    final vertexBuffer =
+        await (FilamentApp.instance!.renderableManager.createVertexBufferBuilder()
+              ..bufferCount(1)
+              ..vertexCount(6)
+              ..attribute(VertexAttribute.POSITION, 0, VertexAttributeType.FLOAT3))
+            .build();
+    await vertexBuffer.setBufferAt(
+      0,
+      Float32List.fromList([
+        -0.5, -0.5, 0.0, 0.5, -0.5, 0.0, -0.5, 0.5, 0.0, //
+        0.5, -0.5, 0.0, 0.5, 0.5, 0.0, -0.5, 0.5, 0.0,
+      ]),
+    );
     return vertexBuffer;
   }
 
@@ -139,112 +143,127 @@ void main() async {
   }
 
   test('instances(3, buffer) draws the quad at each local transform', () async {
-    await ViewerBuilder(
-      testHelper,
-    ).setBackgroundColor(kBlue).setCameraLookAt(Vector3(0, 0, cameraDistance), focus: Vector3.zero()).execute((result) async {
-      final app = FilamentApp.instance!;
-      final renderableManager = app.renderableManager;
-      final vertexBuffer = await createAttributelessVertexBuffer(6);
-      final material = await loadProceduralQuadMaterial();
+    await ViewerBuilder(testHelper)
+        .setBackgroundColor(kBlue)
+        .setCameraLookAt(Vector3(0, 0, cameraDistance), focus: Vector3.zero())
+        .execute((result) async {
+          final app = FilamentApp.instance!;
+          final renderableManager = app.renderableManager;
+          final vertexBuffer = await createAttributelessVertexBuffer(6);
+          final material = await loadProceduralQuadMaterial();
 
-      // Reference: one quad, no instancing.
-      final (reference, referenceEntity) = await renderQuad(result, material, vertexBuffer, name: 'reference_single_quad');
-      final referenceRuns = litRunsOnRow(reference, centreRow);
-      expect(referenceRuns.length, 1);
-      final quadWidth = widthOf(referenceRuns.single);
-      final centre = centreOf(referenceRuns.single);
-      expect(quadWidth, greaterThan(viewportSize * 0.2));
-      await dispose(result, referenceEntity, null);
+          // Reference: one quad, no instancing.
+          final (reference, referenceEntity) = await renderQuad(
+            result,
+            material,
+            vertexBuffer,
+            name: 'reference_single_quad',
+          );
+          final referenceRuns = litRunsOnRow(reference, centreRow);
+          expect(referenceRuns.length, 1);
+          final quadWidth = widthOf(referenceRuns.single);
+          final centre = centreOf(referenceRuns.single);
+          expect(quadWidth, greaterThan(viewportSize * 0.2));
+          await dispose(result, referenceEntity, null);
 
-      final buffer = await renderableManager.createInstanceBuffer(3, localTransforms: [
-        Matrix4.translation(Vector3(-spacing, 0, 0)),
-        Matrix4.identity(),
-        Matrix4.translation(Vector3(spacing, 0, 0)),
-      ]);
-      expect(buffer.instanceCount, 3);
+          final buffer = await renderableManager.createInstanceBuffer(
+            3,
+            localTransforms: [
+              Matrix4.translation(Vector3(-spacing, 0, 0)),
+              Matrix4.identity(),
+              Matrix4.translation(Vector3(spacing, 0, 0)),
+            ],
+          );
+          expect(buffer.instanceCount, 3);
 
-      final (pixels, entity) = await renderQuad(
-        result,
-        material,
-        vertexBuffer,
-        count: 3,
-        buffer: buffer,
-        extent: spacing + 0.5,
-        name: 'three_instances',
-      );
-      final runs = litRunsOnRow(pixels, centreRow);
-      // Three quads, each as wide as the reference, centred one spacing apart.
-      expect(runs.length, 3);
-      for (var i = 0; i < 3; i++) {
-        expect(widthOf(runs[i]), closeTo(quadWidth, pixelTolerance));
-        expect(centreOf(runs[i]), closeTo(centre + (i - 1) * spacing * quadWidth, pixelTolerance));
-      }
-      // Nothing between them.
-      expect(runs[1].$1 - runs[0].$2, greaterThan(quadWidth * 0.1));
-      expect(runs[2].$1 - runs[1].$2, greaterThan(quadWidth * 0.1));
+          final (pixels, entity) = await renderQuad(
+            result,
+            material,
+            vertexBuffer,
+            count: 3,
+            buffer: buffer,
+            extent: spacing + 0.5,
+            name: 'three_instances',
+          );
+          final runs = litRunsOnRow(pixels, centreRow);
+          // Three quads, each as wide as the reference, centred one spacing apart.
+          expect(runs.length, 3);
+          for (var i = 0; i < 3; i++) {
+            expect(widthOf(runs[i]), closeTo(quadWidth, pixelTolerance));
+            expect(centreOf(runs[i]), closeTo(centre + (i - 1) * spacing * quadWidth, pixelTolerance));
+          }
+          // Nothing between them.
+          expect(runs[1].$1 - runs[0].$2, greaterThan(quadWidth * 0.1));
+          expect(runs[2].$1 - runs[1].$2, greaterThan(quadWidth * 0.1));
 
-      await dispose(result, entity, buffer);
-      await vertexBuffer.destroy();
-    });
+          await dispose(result, entity, buffer);
+          await vertexBuffer.destroy();
+        });
   });
 
   test('setLocalTransforms moves one instance and leaves the others', () async {
-    await ViewerBuilder(
-      testHelper,
-    ).setBackgroundColor(kBlue).setCameraLookAt(Vector3(0, 0, cameraDistance), focus: Vector3.zero()).execute((result) async {
-      final renderableManager = FilamentApp.instance!.renderableManager;
-      final vertexBuffer = await createAttributelessVertexBuffer(6);
-      final material = await loadProceduralQuadMaterial();
+    await ViewerBuilder(testHelper)
+        .setBackgroundColor(kBlue)
+        .setCameraLookAt(Vector3(0, 0, cameraDistance), focus: Vector3.zero())
+        .execute((result) async {
+          final renderableManager = FilamentApp.instance!.renderableManager;
+          final vertexBuffer = await createAttributelessVertexBuffer(6);
+          final material = await loadProceduralQuadMaterial();
 
-      final buffer = await renderableManager.createInstanceBuffer(3, localTransforms: [
-        Matrix4.translation(Vector3(-spacing, 0, 0)),
-        Matrix4.identity(),
-        Matrix4.translation(Vector3(spacing, 0, 0)),
-      ]);
-      final (before, entity) = await renderQuad(
-        result,
-        material,
-        vertexBuffer,
-        count: 3,
-        buffer: buffer,
-        extent: spacing + 0.5,
-        name: 'before_move',
-      );
-      final beforeRuns = litRunsOnRow(before, centreRow);
-      expect(beforeRuns.length, 3);
-      final quadWidth = widthOf(beforeRuns[1]);
-      final centre = centreOf(beforeRuns[1]);
+          final buffer = await renderableManager.createInstanceBuffer(
+            3,
+            localTransforms: [
+              Matrix4.translation(Vector3(-spacing, 0, 0)),
+              Matrix4.identity(),
+              Matrix4.translation(Vector3(spacing, 0, 0)),
+            ],
+          );
+          final (before, entity) = await renderQuad(
+            result,
+            material,
+            vertexBuffer,
+            count: 3,
+            buffer: buffer,
+            extent: spacing + 0.5,
+            name: 'before_move',
+          );
+          final beforeRuns = litRunsOnRow(before, centreRow);
+          expect(beforeRuns.length, 3);
+          final quadWidth = widthOf(beforeRuns[1]);
+          final centre = centreOf(beforeRuns[1]);
 
-      // Move only the middle instance up the y axis, off the centre row.
-      await buffer.setLocalTransforms([Matrix4.translation(Vector3(0, spacing, 0))], offset: 1);
-      expect(buffer.instanceCount, 3);
-      final after = asFloats((await testHelper.capture(result.viewer.view, 'after_move'))[result.viewer.view]!);
+          // Move only the middle instance up the y axis, off the centre row.
+          await buffer.setLocalTransforms([Matrix4.translation(Vector3(0, spacing, 0))], offset: 1);
+          expect(buffer.instanceCount, 3);
+          final after = asFloats((await testHelper.capture(result.viewer.view, 'after_move'))[result.viewer.view]!);
 
-      // The left and right instances are unchanged.
-      final afterRuns = litRunsOnRow(after, centreRow);
-      expect(afterRuns.length, 2);
-      expect(afterRuns[0], equals(beforeRuns[0]));
-      expect(afterRuns[1], equals(beforeRuns[2]));
+          // The left and right instances are unchanged.
+          final afterRuns = litRunsOnRow(after, centreRow);
+          expect(afterRuns.length, 2);
+          expect(afterRuns[0], equals(beforeRuns[0]));
+          expect(afterRuns[1], equals(beforeRuns[2]));
 
-      // The middle instance is now entirely above or below the centre row
-      // (whichever way the readback is oriented), still one quad tall.
-      expect(isQuadPixel(after, centre.round(), centreRow), false);
-      final column = litRowsInColumn(after, centre.round());
-      expect(column, isNotEmpty);
-      final inTopHalf = column.where((y) => y < centreRow).length;
-      final inBottomHalf = column.where((y) => y > centreRow).length;
-      expect(inTopHalf == 0 || inBottomHalf == 0, true);
-      expect(math.max(inTopHalf, inBottomHalf), closeTo(quadWidth, pixelTolerance));
+          // The middle instance is now entirely above or below the centre row
+          // (whichever way the readback is oriented), still one quad tall.
+          expect(isQuadPixel(after, centre.round(), centreRow), false);
+          final column = litRowsInColumn(after, centre.round());
+          expect(column, isNotEmpty);
+          final inTopHalf = column.where((y) => y < centreRow).length;
+          final inBottomHalf = column.where((y) => y > centreRow).length;
+          expect(inTopHalf == 0 || inBottomHalf == 0, true);
+          expect(math.max(inTopHalf, inBottomHalf), closeTo(quadWidth, pixelTolerance));
 
-      await dispose(result, entity, buffer);
-      await vertexBuffer.destroy();
-    });
+          await dispose(result, entity, buffer);
+          await vertexBuffer.destroy();
+        });
   });
 
   test('counts above getMaxAutomaticInstances throw and build nothing', () async {
     await ViewerBuilder(
       testHelper,
-    ).setBackgroundColor(kBlue).setCameraLookAt(Vector3(0, 0, cameraDistance), focus: Vector3.zero()).execute((result) async {
+    ).setBackgroundColor(kBlue).setCameraLookAt(Vector3(0, 0, cameraDistance), focus: Vector3.zero()).execute((
+      result,
+    ) async {
       final app = FilamentApp.instance!;
       final renderableManager = app.renderableManager;
       final vertexBuffer = await createAttributelessVertexBuffer(6);

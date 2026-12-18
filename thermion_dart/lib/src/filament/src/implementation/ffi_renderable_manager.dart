@@ -447,10 +447,18 @@ class FFIRenderableManager extends RenderableManager<Pointer<TRenderableManager>
     // maximum, so reject it here first.
     final maxInstances = app.getMaxAutomaticInstances();
     if (instanceCount > maxInstances) {
-      throw ArgumentError.value(instanceCount, 'instanceCount', 'must not exceed getMaxAutomaticInstances() ($maxInstances)');
+      throw ArgumentError.value(
+        instanceCount,
+        'instanceCount',
+        'must not exceed getMaxAutomaticInstances() ($maxInstances)',
+      );
     }
     if (localTransforms != null && localTransforms.length > instanceCount) {
-      throw ArgumentError.value(localTransforms.length, 'localTransforms', 'must not exceed instanceCount ($instanceCount)');
+      throw ArgumentError.value(
+        localTransforms.length,
+        'localTransforms',
+        'must not exceed instanceCount ($instanceCount)',
+      );
     }
     // The native builder keeps the initial transforms until build() runs on
     // the job thread, so it is destroyed only after that has completed.
@@ -647,9 +655,17 @@ class FFIRenderableBuilder implements RenderableBuilder {
       // reject it before the builder is touched, as createInstanceBuffer does.
       final maxInstances = _app.getMaxAutomaticInstances();
       if (instanceCount > maxInstances) {
-        throw ArgumentError.value(instanceCount, 'instanceCount', 'must not exceed getMaxAutomaticInstances() ($maxInstances)');
+        throw ArgumentError.value(
+          instanceCount,
+          'instanceCount',
+          'must not exceed getMaxAutomaticInstances() ($maxInstances)',
+        );
       }
-      bindings.RenderableBuilder_instancesWithBuffer(_builderPtr!, instanceCount, (buffer as FFIInstanceBuffer).getNativeHandle());
+      bindings.RenderableBuilder_instancesWithBuffer(
+        _builderPtr!,
+        instanceCount,
+        (buffer as FFIInstanceBuffer).getNativeHandle(),
+      );
       return;
     }
     bindings.RenderableBuilder_instances(_builderPtr!, instanceCount);
