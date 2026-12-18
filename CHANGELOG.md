@@ -11,9 +11,9 @@ Earlier entries are consolidated. [Original detailed history](https://github.com
 `RenderableBuilder.instances(count, buffer: ...)` draws a renderable's instances
 with per-instance transforms held in an `InstanceBuffer` (created with
 `RenderableManager.createInstanceBuffer`, updated with `setLocalTransforms`), so
-repeated geometry needs one vertex buffer instead of one per copy. A count above
-`FilamentApp.getMaxAutomaticInstances()` throws an `ArgumentError`, and the buffer
-must outlive the renderable. Web apps need an engine build that includes this change.
+repeated geometry needs one vertex buffer instead of one per copy. A count outside
+1..`getMaxAutomaticInstances()`, or above the buffer's size, throws an `ArgumentError`;
+the buffer must outlive the renderable. Web apps need an engine build with this change.
 
 #### Full bloom options
 

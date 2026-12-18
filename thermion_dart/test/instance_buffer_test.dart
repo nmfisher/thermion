@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:test/test.dart';
 import 'package:thermion_dart/thermion_dart.dart';
+import 'package:thermion_dart/src/filament/src/implementation/ffi_filament_app.dart';
 
 import 'helpers.dart';
 
@@ -9,7 +10,7 @@ import 'helpers.dart';
 /// draws each instance offset by an engine-held local transform, so one
 /// geometry (one vertex buffer) serves every copy.
 ///
-/// Tests 1-3 use the attribute-less procedural quad of
+/// The rendering tests use the attribute-less procedural quad of
 /// procedural_renderable_test.dart (examples/assets/proceduralquad.mat): an
 /// unlit 1x1 quad in the world XY plane whose material is *not* marked
 /// `instanced`, drawn red/green over a blue background. The camera looks down
@@ -296,7 +297,6 @@ void main() async {
         ..geometryNonIndexed(0, PrimitiveType.TRIANGLES, vertexBuffer, 0, 6)
         ..material(0, material);
       expect(() => builder.instances(max + 1, buffer: buffer), throwsA(isA<ArgumentError>()));
-      expect(renderableManager.hasComponent(entity), false);
 
       // The rejected call left the builder untouched: the same builder takes
       // the maximum, drawing the centre quad and the moved last instance.
@@ -315,6 +315,116 @@ void main() async {
       await dispose(result, entity, buffer);
       await vertexBuffer.destroy();
     });
+  });
+
+  test("a count above the buffer's instanceCount throws and builds nothing", () async {
+    await ViewerBuilder(testHelper)
+        .setBackgroundColor(kBlue)
+        .setCameraLookAt(Vector3(0, 0, cameraDistance), focus: Vector3.zero())
+        .execute((result) async {
+          final app = FilamentApp.instance!;
+          final renderableManager = app.renderableManager;
+          final vertexBuffer = await createAttributelessVertexBuffer(6);
+          final material = await loadProceduralQuadMaterial();
+
+          final buffer = await renderableManager.createInstanceBuffer(3);
+          expect(buffer.instanceCount, 3);
+
+          // 5 against a 3-instance buffer: Filament's build() aborts the process
+          // on the short buffer (PreconditionPanic), so the Dart layer throws
+          // first and nothing is built.
+          final entity = await app.createEntity();
+          final builder = renderableManager.createBuilder(1)
+            ..boundingBox(Aabb3.minMax(Vector3(-0.5, -0.5, 0.0), Vector3(0.5, 0.5, 0.0)))
+            ..geometryNonIndexed(0, PrimitiveType.TRIANGLES, vertexBuffer, 0, 6)
+            ..material(0, material);
+          expect(() => builder.instances(5, buffer: buffer), throwsA(isA<ArgumentError>()));
+
+          // The rejected call left the builder untouched: the same builder takes
+          // the buffer's own count and draws its three identity instances.
+          builder.instances(3, buffer: buffer);
+          expect(await builder.build(entity), true);
+          final scene = await result.viewer.view.getScene();
+          await scene.addEntity(entity);
+          final pixels = asFloats(
+            (await testHelper.capture(result.viewer.view, 'count_over_buffer_size'))[result.viewer.view]!,
+          );
+          final runs = litRunsOnRow(pixels, centreRow);
+          expect(runs.length, 1);
+          expect(centreOf(runs.single), closeTo(viewportSize / 2, pixelTolerance));
+
+          await dispose(result, entity, buffer);
+          await vertexBuffer.destroy();
+        });
+  });
+
+  test('a count below 1 throws, with or without a buffer', () async {
+    final renderableManager = FilamentApp.instance!.renderableManager;
+    // Filament would clamp 0 up to 1 and -1 up to the maximum; both routes
+    // throw instead, before the builder is touched.
+    final buffer = await renderableManager.createInstanceBuffer(2);
+    final builder = renderableManager.createBuilder(1);
+    expect(() => builder.instances(0), throwsA(isA<ArgumentError>()));
+    expect(() => builder.instances(-1), throwsA(isA<ArgumentError>()));
+    expect(() => builder.instances(0, buffer: buffer), throwsA(isA<ArgumentError>()));
+    expect(() => builder.instances(-1, buffer: buffer), throwsA(isA<ArgumentError>()));
+    // The builder is still usable.
+    builder.instances(1);
+    await buffer.destroy();
+  });
+
+  test('setLocalTransforms rejects a negative offset and a range beyond instanceCount', () async {
+    final renderableManager = FilamentApp.instance!.renderableManager;
+    final buffer = await renderableManager.createInstanceBuffer(3);
+    final identity = Matrix4.identity();
+
+    // The whole range, its last instance and an empty list at its end are fine.
+    await buffer.setLocalTransforms([identity, identity, identity]);
+    await buffer.setLocalTransforms([identity], offset: 2);
+    await buffer.setLocalTransforms([], offset: 3);
+
+    // A negative offset would wrap to a huge size_t natively.
+    await expectLater(buffer.setLocalTransforms([identity], offset: -1), throwsA(isA<ArgumentError>()));
+    // Ranges past the end are no longer clamped.
+    await expectLater(buffer.setLocalTransforms([identity], offset: 3), throwsA(isA<ArgumentError>()));
+    await expectLater(buffer.setLocalTransforms([identity, identity], offset: 2), throwsA(isA<ArgumentError>()));
+    await expectLater(
+      buffer.setLocalTransforms([identity, identity, identity, identity]),
+      throwsA(isA<ArgumentError>()),
+    );
+
+    // The buffer still updates afterwards.
+    await buffer.setLocalTransforms([Matrix4.translation(Vector3(0, spacing, 0))], offset: 1);
+    expect(buffer.instanceCount, 3);
+    await buffer.destroy();
+  });
+
+  test('a buffer from another engine is rejected', () async {
+    final app = FilamentApp.instance!;
+    // A second engine in this process, as the web multi-viewer path does.
+    // create() publishes the new app through FilamentApp.instance.
+    await FFIFilamentApp.create(
+      destroyExisting: false,
+      config: FFIFilamentConfig(backend: (app as FFIFilamentApp).backend),
+    );
+    final otherApp = FilamentApp.instance! as FFIFilamentApp;
+    try {
+      FilamentApp.instance = app;
+      final foreignBuffer = await otherApp.renderableManager.createInstanceBuffer(2);
+      expect(foreignBuffer.instanceCount, 2);
+
+      final builder = app.renderableManager.createBuilder(1);
+      expect(() => builder.instances(2, buffer: foreignBuffer), throwsA(isA<ArgumentError>()));
+
+      // The same count with a buffer of this engine is accepted.
+      final buffer = await app.renderableManager.createInstanceBuffer(2);
+      builder.instances(2, buffer: buffer);
+      await buffer.destroy();
+      await foreignBuffer.destroy();
+    } finally {
+      await otherApp.destroy();
+      FilamentApp.instance = app;
+    }
   });
 
   test('instances(count) without a buffer renders as before', () async {

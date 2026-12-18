@@ -10,7 +10,7 @@
 #include "c_api/TInstanceBuffer.h"
 
 // Filament's Builder::localTransforms() only records a pointer that must
-    // stay valid until build(); FFI callers cannot guarantee that, so the
+// stay valid until build(); FFI callers cannot guarantee that, so the
 // builder owns a staging copy sized to the instance count (identity by
 // default) and hands that to Filament at build time.
 struct TInstanceBufferBuilder

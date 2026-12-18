@@ -31,23 +31,36 @@ class FFIInstanceBuffer extends InstanceBuffer {
 
   @override
   Future<void> setLocalTransforms(List<Matrix4> transforms, {int offset = 0}) async {
+    // The native call only logs (and clamps) an out-of-range write, and a
+    // negative offset would wrap to a huge size_t there; reject both here.
+    if (offset < 0) {
+      throw ArgumentError.value(offset, 'offset', 'must not be negative');
+    }
+    if (offset + transforms.length > instanceCount) {
+      throw ArgumentError(
+        'offset $offset + ${transforms.length} transforms exceeds the instance count ($instanceCount)',
+      );
+    }
     if (transforms.isEmpty) {
       return;
     }
     final transformsPtr = instanceTransformsToFfi(transforms);
-    await withVoidCallback((requestId, cb) {
-      bindings.InstanceBuffer_setLocalTransformsJobThread(
-        _jobThreadHandle,
-        _ptr,
-        transformsPtr.address,
-        transforms.length,
-        offset,
-        requestId,
-        cb,
-      );
-    });
-    if (FILAMENT_WASM) {
-      transformsPtr.free();
+    try {
+      await withVoidCallback((requestId, cb) {
+        bindings.InstanceBuffer_setLocalTransformsJobThread(
+          _jobThreadHandle,
+          _ptr,
+          transformsPtr.address,
+          transforms.length,
+          offset,
+          requestId,
+          cb,
+        );
+      });
+    } finally {
+      if (FILAMENT_WASM) {
+        transformsPtr.free();
+      }
     }
   }
 

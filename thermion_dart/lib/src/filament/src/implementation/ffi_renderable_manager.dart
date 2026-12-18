@@ -469,9 +469,12 @@ class FFIRenderableManager extends RenderableManager<Pointer<TRenderableManager>
     try {
       if (localTransforms != null && localTransforms.isNotEmpty) {
         final transformsPtr = instanceTransformsToFfi(localTransforms);
-        bindings.InstanceBufferBuilder_localTransforms(builder, transformsPtr.address, localTransforms.length, 0);
-        if (FILAMENT_WASM) {
-          transformsPtr.free();
+        try {
+          bindings.InstanceBufferBuilder_localTransforms(builder, transformsPtr.address, localTransforms.length, 0);
+        } finally {
+          if (FILAMENT_WASM) {
+            transformsPtr.free();
+          }
         }
       }
       final pointer = await withPointerCallback<bindings.TInstanceBuffer>(
@@ -650,25 +653,40 @@ class FFIRenderableBuilder implements RenderableBuilder {
   @override
   void instances(int instanceCount, {InstanceBuffer? buffer}) {
     _checkNotBuilt();
-    if (buffer != null) {
-      // Filament silently clamps the count to the maximum on this route;
-      // reject it before the builder is touched, as createInstanceBuffer does.
-      final maxInstances = _app.getMaxAutomaticInstances();
-      if (instanceCount > maxInstances) {
-        throw ArgumentError.value(
-          instanceCount,
-          'instanceCount',
-          'must not exceed getMaxAutomaticInstances() ($maxInstances)',
-        );
-      }
-      bindings.RenderableBuilder_instancesWithBuffer(
-        _builderPtr!,
-        instanceCount,
-        (buffer as FFIInstanceBuffer).getNativeHandle(),
-      );
+    // Filament clamps 0 up to 1 and a negative (a huge size_t) up to the
+    // maximum on both routes; reject both before the builder is touched.
+    if (instanceCount < 1) {
+      throw ArgumentError.value(instanceCount, 'instanceCount', 'must be at least 1');
+    }
+    if (buffer == null) {
+      bindings.RenderableBuilder_instances(_builderPtr!, instanceCount);
       return;
     }
-    bindings.RenderableBuilder_instances(_builderPtr!, instanceCount);
+    if (buffer is! FFIInstanceBuffer) {
+      throw ArgumentError.value(buffer, 'buffer', 'must be created by this Filament backend');
+    }
+    if (!buffer.isOwnedBy(_app.engine)) {
+      throw ArgumentError.value(buffer, 'buffer', 'must belong to the same Filament engine');
+    }
+    // Filament silently clamps the count to the maximum on this route, and
+    // aborts the process at build() when the buffer holds fewer transforms
+    // (PreconditionPanic); reject both before the builder is touched.
+    final maxInstances = _app.getMaxAutomaticInstances();
+    if (instanceCount > maxInstances) {
+      throw ArgumentError.value(
+        instanceCount,
+        'instanceCount',
+        'must not exceed getMaxAutomaticInstances() ($maxInstances)',
+      );
+    }
+    if (instanceCount > buffer.instanceCount) {
+      throw ArgumentError.value(
+        instanceCount,
+        'instanceCount',
+        "must not exceed the buffer's instanceCount (${buffer.instanceCount})",
+      );
+    }
+    bindings.RenderableBuilder_instancesWithBuffer(_builderPtr!, instanceCount, buffer.getNativeHandle());
   }
 
   // ============================================================================

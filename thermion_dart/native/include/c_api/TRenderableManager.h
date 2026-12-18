@@ -111,8 +111,11 @@ extern "C"
     // local transform taken from the InstanceBuffer (see TInstanceBuffer.h),
     // which Filament applies itself: the material needs no `instanced` flag.
     // [instanceCount] is silently clamped to 1..Engine_getMaxAutomaticInstances(),
-    // the buffer must hold at least that many transforms and must outlive the
-    // renderable, and only the VERTEX_DOMAIN_OBJECT vertex domain is supported.
+    // the buffer must hold at least that many transforms (Filament aborts the
+    // process at build() otherwise) and must outlive the renderable, and only
+    // the VERTEX_DOMAIN_OBJECT vertex domain is supported. The Dart layer
+    // (RenderableBuilder.instances) checks the count against these limits and
+    // throws an ArgumentError instead of letting the engine clamp or abort.
     EMSCRIPTEN_KEEPALIVE void RenderableBuilder_instancesWithBuffer(TRenderableBuilder *builder, size_t instanceCount, TInstanceBuffer *instanceBuffer);
 
     // Skinning

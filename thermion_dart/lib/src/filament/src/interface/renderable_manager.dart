@@ -435,15 +435,19 @@ abstract class RenderableBuilder {
   /// getInstanceIndex() in the vertex or fragment shader to get the instance
   /// index and possibly adjust the position or transform.
   ///
-  /// [instanceCount] The number of instances, silently clamped between 1 and 32767.
+  /// [instanceCount] The number of instances. Must be at least 1: an
+  /// [ArgumentError] is thrown below that, since Filament would otherwise
+  /// clamp 0 up to 1 and a negative value up to 32767.
   ///
   /// With a [buffer], Filament instead offsets each instance by the buffer's
-  /// local transform (see [InstanceBuffer]). [instanceCount] must not exceed
-  /// [FilamentApp.getMaxAutomaticInstances]: Filament would silently clamp it
-  /// there, so an [ArgumentError] is thrown instead and the builder is left
-  /// unchanged. The buffer must hold at least [instanceCount] transforms and
-  /// must outlive this renderable, and only the `VERTEX_DOMAIN_OBJECT` vertex
-  /// domain is supported.
+  /// local transform (see [InstanceBuffer]), and the material needs no
+  /// `instanced` flag for that. [instanceCount] must not exceed
+  /// [FilamentApp.getMaxAutomaticInstances] (Filament would silently clamp it)
+  /// nor the buffer's [InstanceBuffer.instanceCount] (Filament aborts the
+  /// process when `build()` finds the buffer short). Either, or a [buffer]
+  /// from another engine, throws an [ArgumentError] and leaves the builder
+  /// unchanged. The buffer must outlive this renderable, and only the
+  /// `VERTEX_DOMAIN_OBJECT` vertex domain is supported.
   void instances(int instanceCount, {InstanceBuffer? buffer});
 
   // ============================================================================

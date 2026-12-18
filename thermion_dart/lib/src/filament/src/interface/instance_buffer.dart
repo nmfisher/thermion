@@ -19,8 +19,8 @@ import 'package:thermion_dart/thermion_dart.dart';
 ///   [ArgumentError] there instead. A renderable's instance count is likewise
 ///   limited to that maximum rather than 32767: `instances(count, buffer: ...)`
 ///   throws an [ArgumentError] above it (Filament would otherwise silently
-///   clamp the count), and the buffer must contain at least as many
-///   transforms as the renderable's instance count.
+///   clamp the count), below 1, or above the buffer's [instanceCount] (Filament
+///   aborts the process when `build()` finds the buffer short).
 /// - All instances are culled using the same bounding box, so every instance
 ///   must render inside the renderable's bounding box.
 /// - Only the `VERTEX_DOMAIN_OBJECT` vertex domain is supported.
@@ -34,8 +34,11 @@ abstract class InstanceBuffer {
   int get instanceCount;
 
   /// Replaces the local transform of [transforms.length] instances starting at
-  /// instance [offset]; the next frame draws them there. Transforms beyond
-  /// [instanceCount] are ignored.
+  /// instance [offset]; the next frame draws them there. An empty [transforms]
+  /// list does nothing.
+  ///
+  /// Throws an [ArgumentError] if [offset] is negative or if
+  /// `offset + transforms.length` exceeds [instanceCount].
   ///
   /// [transforms] 4x4 matrices in column-major order, as [Matrix4] stores them.
   Future<void> setLocalTransforms(List<Matrix4> transforms, {int offset = 0});
