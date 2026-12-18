@@ -1215,6 +1215,26 @@ external void Engine_destroyIndirectLightJobThread(
   VoidCallback onComplete,
 );
 
+@ffi.Native<ffi.Void Function(ffi.Pointer<TEngine>, ffi.Pointer<TInstanceBuffer>)>(isLeaf: true)
+external void Engine_destroyInstanceBuffer(ffi.Pointer<TEngine> tEngine, ffi.Pointer<TInstanceBuffer> tInstanceBuffer);
+
+@ffi.Native<
+  ffi.Void Function(
+    ffi.Pointer<TJobThread>,
+    ffi.Pointer<TEngine>,
+    ffi.Pointer<TInstanceBuffer>,
+    ffi.Uint32,
+    VoidCallback,
+  )
+>(isLeaf: true)
+external void Engine_destroyInstanceBufferJobThread(
+  ffi.Pointer<TJobThread> jobThread,
+  ffi.Pointer<TEngine> tEngine,
+  ffi.Pointer<TInstanceBuffer> tInstanceBuffer,
+  int requestId,
+  VoidCallback onComplete,
+);
+
 @ffi.Native<ffi.Void Function(ffi.Pointer<TJobThread>, ffi.Pointer<TEngine>, ffi.Uint32, VoidCallback)>(isLeaf: true)
 external void Engine_destroyJobThread(
   ffi.Pointer<TJobThread> jobThread,
@@ -1984,6 +2004,77 @@ external void IndexBuffer_setBufferJobThread(
 
 @ffi.Native<ffi.Void Function(ffi.Pointer<TIndirectLight>, ffi.Pointer<ffi.Double>)>(isLeaf: true)
 external void IndirectLight_setRotation(ffi.Pointer<TIndirectLight> tIndirectLight, ffi.Pointer<ffi.Double> rotation);
+
+@ffi.Native<ffi.Pointer<TInstanceBuffer> Function(ffi.Pointer<TInstanceBufferBuilder>, ffi.Pointer<TEngine>)>(
+  isLeaf: true,
+)
+external ffi.Pointer<TInstanceBuffer> InstanceBufferBuilder_build(
+  ffi.Pointer<TInstanceBufferBuilder> builder,
+  ffi.Pointer<TEngine> engine,
+);
+
+@ffi.Native<
+  ffi.Void Function(
+    ffi.Pointer<TJobThread>,
+    ffi.Pointer<TInstanceBufferBuilder>,
+    ffi.Pointer<TEngine>,
+    ffi.Pointer<ffi.NativeFunction<ffi.Void Function(ffi.Pointer<TInstanceBuffer>)>>,
+  )
+>(isLeaf: true)
+external void InstanceBufferBuilder_buildJobThread(
+  ffi.Pointer<TJobThread> jobThread,
+  ffi.Pointer<TInstanceBufferBuilder> tBuilder,
+  ffi.Pointer<TEngine> tEngine,
+  ffi.Pointer<ffi.NativeFunction<ffi.Void Function(ffi.Pointer<TInstanceBuffer>)>> onComplete,
+);
+
+@ffi.Native<ffi.Pointer<TInstanceBufferBuilder> Function(ffi.Size)>(isLeaf: true)
+external ffi.Pointer<TInstanceBufferBuilder> InstanceBufferBuilder_create(int instanceCount);
+
+@ffi.Native<ffi.Void Function(ffi.Pointer<TInstanceBufferBuilder>)>(isLeaf: true)
+external void InstanceBufferBuilder_destroy(ffi.Pointer<TInstanceBufferBuilder> builder);
+
+@ffi.Native<ffi.Void Function(ffi.Pointer<TInstanceBufferBuilder>, ffi.Pointer<ffi.Float>, ffi.Size, ffi.Size)>(
+  isLeaf: true,
+)
+external void InstanceBufferBuilder_localTransforms(
+  ffi.Pointer<TInstanceBufferBuilder> builder,
+  ffi.Pointer<ffi.Float> transforms,
+  int count,
+  int offset,
+);
+
+@ffi.Native<ffi.Size Function(ffi.Pointer<TInstanceBuffer>)>(isLeaf: true)
+external int InstanceBuffer_getInstanceCount(ffi.Pointer<TInstanceBuffer> buffer);
+
+@ffi.Native<ffi.Void Function(ffi.Pointer<TInstanceBuffer>, ffi.Pointer<ffi.Float>, ffi.Size, ffi.Size)>(isLeaf: true)
+external void InstanceBuffer_setLocalTransforms(
+  ffi.Pointer<TInstanceBuffer> buffer,
+  ffi.Pointer<ffi.Float> transforms,
+  int count,
+  int offset,
+);
+
+@ffi.Native<
+  ffi.Void Function(
+    ffi.Pointer<TJobThread>,
+    ffi.Pointer<TInstanceBuffer>,
+    ffi.Pointer<ffi.Float>,
+    ffi.Size,
+    ffi.Size,
+    ffi.Uint32,
+    VoidCallback,
+  )
+>(isLeaf: true)
+external void InstanceBuffer_setLocalTransformsJobThread(
+  ffi.Pointer<TJobThread> jobThread,
+  ffi.Pointer<TInstanceBuffer> tBuffer,
+  ffi.Pointer<ffi.Float> transforms,
+  int count,
+  int offset,
+  int requestId,
+  VoidCallback onComplete,
+);
 
 @ffi.Native<ffi.Void Function(ffi.Pointer<TJobThread>, ffi.Pointer<ffi.NativeFunction<ffi.Void Function()>>)>(
   isLeaf: true,
@@ -3489,6 +3580,13 @@ external void RenderableBuilder_globalBlendOrderEnabled(
 
 @ffi.Native<ffi.Void Function(ffi.Pointer<TRenderableBuilder>, ffi.Size)>(isLeaf: true)
 external void RenderableBuilder_instances(ffi.Pointer<TRenderableBuilder> builder, int instanceCount);
+
+@ffi.Native<ffi.Void Function(ffi.Pointer<TRenderableBuilder>, ffi.Size, ffi.Pointer<TInstanceBuffer>)>(isLeaf: true)
+external void RenderableBuilder_instancesWithBuffer(
+  ffi.Pointer<TRenderableBuilder> builder,
+  int instanceCount,
+  ffi.Pointer<TInstanceBuffer> instanceBuffer,
+);
 
 @ffi.Native<ffi.Void Function(ffi.Pointer<TRenderableBuilder>, ffi.Uint8, ffi.Uint8)>(isLeaf: true)
 external void RenderableBuilder_layerMask(ffi.Pointer<TRenderableBuilder> builder, int select, int values);
@@ -6619,6 +6717,10 @@ sealed class TIndexType {
 final class TIndirectLight extends ffi.Opaque {}
 
 final class TInputHandler extends ffi.Opaque {}
+
+final class TInstanceBuffer extends ffi.Opaque {}
+
+final class TInstanceBufferBuilder extends ffi.Opaque {}
 
 sealed class TIntentAction {
   static const INTENT_ACTION_MOVE_FORWARD = 0;

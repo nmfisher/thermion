@@ -562,6 +562,13 @@ namespace thermion
             builder->instances(instanceCount);
         }
 
+        EMSCRIPTEN_KEEPALIVE void RenderableBuilder_instancesWithBuffer(TRenderableBuilder *tBuilder, size_t instanceCount, TInstanceBuffer *tInstanceBuffer) {
+            THERMION_ENGINE_API_GUARD;
+            auto *builder = reinterpret_cast<filament::RenderableManager::Builder*>(tBuilder);
+            auto *instanceBuffer = reinterpret_cast<filament::InstanceBuffer*>(tInstanceBuffer);
+            builder->instances(instanceCount, instanceBuffer);
+        }
+
         EMSCRIPTEN_KEEPALIVE void RenderableBuilder_skinningFromMat4(TRenderableBuilder *tBuilder, size_t boneCount, const float *transforms) {
             THERMION_ENGINE_API_GUARD;
             auto *builder = reinterpret_cast<filament::RenderableManager::Builder*>(tBuilder);

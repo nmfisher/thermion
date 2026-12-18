@@ -4,7 +4,21 @@ Earlier entries are consolidated. [Original detailed history](https://github.com
 
 ## Unreleased
 
+### Breaking changes
+
+- `RenderableBuilder.instances(count)` now throws an `ArgumentError` for a count
+  below 1, where Filament clamped 0 to 1 and a negative to the maximum.
+
 ### Added
+
+#### Instance buffers for renderables
+
+`RenderableBuilder.instances(count, buffer: ...)` draws a renderable's instances
+with per-instance transforms held in an `InstanceBuffer` (created with
+`RenderableManager.createInstanceBuffer`, updated with `setLocalTransforms`), so
+repeated geometry needs one vertex buffer instead of one per copy. A count outside
+1..`getMaxAutomaticInstances()`, or above the buffer's size, throws an `ArgumentError`;
+the buffer must outlive the renderable. Web apps need an engine build with this change.
 
 #### Full bloom options
 

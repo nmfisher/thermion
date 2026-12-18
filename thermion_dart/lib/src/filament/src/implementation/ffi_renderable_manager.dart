@@ -3,6 +3,7 @@ import '../../../bindings/bindings.dart' as bindings;
 import 'package:thermion_dart/src/filament/src/implementation/ffi_material.dart';
 import 'package:thermion_dart/src/filament/src/implementation/ffi_vertex_buffer.dart';
 import 'package:thermion_dart/src/filament/src/implementation/ffi_buffer_object.dart';
+import 'package:thermion_dart/src/filament/src/implementation/ffi_instance_buffer.dart';
 import 'package:thermion_dart/src/filament/src/implementation/ffi_index_buffer.dart';
 import 'package:thermion_dart/thermion_dart.dart';
 
@@ -438,6 +439,57 @@ class FFIRenderableManager extends RenderableManager<Pointer<TRenderableManager>
   }
 
   @override
+  Future<InstanceBuffer> createInstanceBuffer(int instanceCount, {List<Matrix4>? localTransforms}) async {
+    if (instanceCount < 1) {
+      throw ArgumentError.value(instanceCount, 'instanceCount', 'must be at least 1');
+    }
+    // Filament's builder panics (aborting the process) above the engine's
+    // maximum, so reject it here first.
+    final maxInstances = app.getMaxAutomaticInstances();
+    if (instanceCount > maxInstances) {
+      throw ArgumentError.value(
+        instanceCount,
+        'instanceCount',
+        'must not exceed getMaxAutomaticInstances() ($maxInstances)',
+      );
+    }
+    if (localTransforms != null && localTransforms.length > instanceCount) {
+      throw ArgumentError.value(
+        localTransforms.length,
+        'localTransforms',
+        'must not exceed instanceCount ($instanceCount)',
+      );
+    }
+    // The native builder keeps the initial transforms until build() runs on
+    // the job thread, so it is destroyed only after that has completed.
+    final builder = bindings.InstanceBufferBuilder_create(instanceCount);
+    if (builder == bindings.nullptr) {
+      throw StateError('Failed to create InstanceBufferBuilder');
+    }
+    try {
+      if (localTransforms != null && localTransforms.isNotEmpty) {
+        final transformsPtr = instanceTransformsToFfi(localTransforms);
+        try {
+          bindings.InstanceBufferBuilder_localTransforms(builder, transformsPtr.address, localTransforms.length, 0);
+        } finally {
+          if (FILAMENT_WASM) {
+            transformsPtr.free();
+          }
+        }
+      }
+      final pointer = await withPointerCallback<bindings.TInstanceBuffer>(
+        (cb) => bindings.InstanceBufferBuilder_buildJobThread(app.jobThreadHandle, builder, app.engine, cb),
+      );
+      if (pointer == bindings.nullptr) {
+        throw StateError('Failed to build InstanceBuffer');
+      }
+      return FFIInstanceBuffer(pointer, app.engine, app.jobThreadHandle);
+    } finally {
+      bindings.InstanceBufferBuilder_destroy(builder);
+    }
+  }
+
+  @override
   IndexBufferBuilder createIndexBufferBuilder() {
     return FFIIndexBufferBuilder(app.engine, app.jobThreadHandle);
   }
@@ -599,9 +651,42 @@ class FFIRenderableBuilder implements RenderableBuilder {
   }
 
   @override
-  void instances(int instanceCount) {
+  void instances(int instanceCount, {InstanceBuffer? buffer}) {
     _checkNotBuilt();
-    bindings.RenderableBuilder_instances(_builderPtr!, instanceCount);
+    // Filament clamps 0 up to 1 and a negative (a huge size_t) up to the
+    // maximum on both routes; reject both before the builder is touched.
+    if (instanceCount < 1) {
+      throw ArgumentError.value(instanceCount, 'instanceCount', 'must be at least 1');
+    }
+    if (buffer == null) {
+      bindings.RenderableBuilder_instances(_builderPtr!, instanceCount);
+      return;
+    }
+    if (buffer is! FFIInstanceBuffer) {
+      throw ArgumentError.value(buffer, 'buffer', 'must be created by this Filament backend');
+    }
+    if (!buffer.isOwnedBy(_app.engine)) {
+      throw ArgumentError.value(buffer, 'buffer', 'must belong to the same Filament engine');
+    }
+    // Filament silently clamps the count to the maximum on this route, and
+    // aborts the process at build() when the buffer holds fewer transforms
+    // (PreconditionPanic); reject both before the builder is touched.
+    final maxInstances = _app.getMaxAutomaticInstances();
+    if (instanceCount > maxInstances) {
+      throw ArgumentError.value(
+        instanceCount,
+        'instanceCount',
+        'must not exceed getMaxAutomaticInstances() ($maxInstances)',
+      );
+    }
+    if (instanceCount > buffer.instanceCount) {
+      throw ArgumentError.value(
+        instanceCount,
+        'instanceCount',
+        "must not exceed the buffer's instanceCount (${buffer.instanceCount})",
+      );
+    }
+    bindings.RenderableBuilder_instancesWithBuffer(_builderPtr!, instanceCount, buffer.getNativeHandle());
   }
 
   // ============================================================================

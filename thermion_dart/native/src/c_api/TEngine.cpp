@@ -396,6 +396,13 @@ namespace thermion
             engine->destroy(mi);
         }
 
+        EMSCRIPTEN_KEEPALIVE void Engine_destroyInstanceBuffer(TEngine *tEngine, TInstanceBuffer *tInstanceBuffer) {
+            THERMION_ENGINE_API_GUARD;
+            auto *engine = reinterpret_cast<Engine *>(tEngine);
+            auto *instanceBuffer = reinterpret_cast<InstanceBuffer *>(tInstanceBuffer);
+            engine->destroy(instanceBuffer);
+        }
+
         EMSCRIPTEN_KEEPALIVE void Engine_destroyTexture(TEngine *tEngine, TTexture *tTexture)
         {
             THERMION_ENGINE_API_GUARD;
