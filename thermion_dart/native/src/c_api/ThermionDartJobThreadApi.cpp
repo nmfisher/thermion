@@ -197,6 +197,9 @@ extern "C"
       float queueMs = std::chrono::duration_cast<std::chrono::nanoseconds>(startedAt - queuedAt).count() / 1e6f;
 #if defined(__EMSCRIPTEN__) && defined(THERMION_WEB_MAIN_THREAD)
       reinterpret_cast<RenderManager*>(tRenderManager)->tick(frameTimeInNanos);
+      // tick() already flushed, executed and pumped. Without this the
+      // enqueue epilogue would schedule a second execute() for the frame.
+      rt->markBackendDrained();
 #else
       RenderManager_render(tRenderManager, frameTimeInNanos);
 #endif
@@ -619,6 +622,12 @@ extern "C"
         [=]() mutable
         {
           Engine_flushAndWait(tEngine);
+          // Callers use flush() to wait on GPU-side completion (buffer
+          // release, upload done) before freeing borrowed memory; the
+          // deferred post-job drain must not be what they depend on.
+#ifdef THERMION_WEB_MAIN_THREAD
+          rt->flushNow();
+#endif
           PROXY(onComplete(requestId));
         });
     auto fut = rt->addTask(lambda);

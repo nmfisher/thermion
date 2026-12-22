@@ -45,6 +45,17 @@ public:
     void setAfterBatchCallback(std::function<void()> callback) {
         _afterBatch = std::move(callback);
     }
+#ifdef THERMION_WEB_MAIN_THREAD
+    // Runs the installed after-batch callback now and drops any deferred one.
+    // Commands complete when their job returns; only the backend drain is
+    // deferred, so callers that wait on GPU-side effects (buffer release,
+    // upload completion, readback) call this before reporting completion.
+    void flushNow();
+    // Call from inside a job that has drained the backend itself (rendering
+    // a frame): the outermost enqueue then skips its post-job drain, so the
+    // frame executes exactly once.
+    void markBackendDrained() { _drainedInJob = true; }
+#endif
     static std::atomic<int32_t> mLiveWorkerCount;
 
 private:
@@ -61,6 +72,11 @@ private:
     static void* startHelper(void* arg);
     static void pumpCallback(void* arg);
     static void finishShutdown(void* arg);
+#ifdef THERMION_WEB_MAIN_THREAD
+    void scheduleFlush();
+    void cancelPendingFlush();
+    static void deferredFlush(void* self);
+#endif
 
     std::atomic<bool> _stopping{false};
     // Dart frees its UTF8 buffer immediately after worker creation.
@@ -75,6 +91,13 @@ private:
     bool _wakePending = false; // protected by _taskMutex
     bool _workerFinished = false;
     std::function<void()> _afterBatch;
+#ifdef THERMION_WEB_MAIN_THREAD
+    // Jobs nested inside another job share its drain; the outermost one
+    // schedules it. Main thread only, so plain ints suffice.
+    unsigned _jobDepth = 0;
+    int _flushTimer = -1; // emscripten_set_timeout id, -1 when none pending
+    bool _drainedInJob = false; // set by the innermost job that drained
+#endif
 };
 
 } // namespace thermion

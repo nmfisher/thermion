@@ -77,6 +77,13 @@ bool WebJobThread::isWorkerThread() const {
 }
 
 void WebJobThread::requestShutdown() {
+#ifdef THERMION_WEB_MAIN_THREAD
+    // Last drain: buffer-release and upload callbacks must fire while the
+    // engine and manager the callback captures are still alive. Clearing the
+    // hook afterwards also disarms any timer that outlives this call.
+    flushNow();
+    _afterBatch = {};
+#endif
     // Unlocking is the final access to this object: the worker may delete it
     // as soon as it acquires the mutex and finishes draining.
     std::lock_guard<std::mutex> lock(_taskMutex);
@@ -89,8 +96,21 @@ void WebJobThread::requestShutdown() {
 void WebJobThread::enqueue(std::function<void()> work) {
 #ifdef THERMION_WEB_MAIN_THREAD
     CurrentThreadScope current(*this);
+    ++_jobDepth;
     work();
-    runAfterBatchCallback();
+    --_jobDepth;
+    // A nested command is part of its parent's batch; the outermost job
+    // schedules the single drain for everything submitted in this turn.
+    // A job that already drained the backend (a rendered frame) leaves
+    // nothing to flush, and an older deferred drain would only re-execute.
+    if (_jobDepth == 0) {
+        if (_drainedInJob) {
+            _drainedInJob = false;
+            cancelPendingFlush();
+        } else {
+            scheduleFlush();
+        }
+    }
 #else
     std::unique_lock<std::mutex> lock(_taskMutex);
     // Accepted tasks can enqueue their own completion work while draining.
@@ -192,6 +212,37 @@ void WebJobThread::runAfterBatchCallback() {
     auto callback = _afterBatch;
     if (callback) callback();
 }
+
+#ifdef THERMION_WEB_MAIN_THREAD
+void WebJobThread::scheduleFlush() {
+    if (_flushTimer != -1) return;
+    // Zero-delay: every command submitted in this JS turn shares one drain,
+    // and a turn that submits nothing pays no flush. The browser always runs
+    // a timeout once set, so a release callback waiting on this drain always
+    // arrives; only a job that drains the backend itself may cancel it.
+    _flushTimer = emscripten_set_timeout(deferredFlush, 0, this);
+}
+
+void WebJobThread::deferredFlush(void* self) {
+    auto* thread = static_cast<WebJobThread*>(self);
+    thread->_flushTimer = -1;
+    thread->runAfterBatchCallback();
+}
+
+void WebJobThread::flushNow() {
+    cancelPendingFlush();
+    runAfterBatchCallback();
+    // Inside a job, the enclosing enqueue must not schedule another drain.
+    if (_jobDepth > 0) _drainedInJob = true;
+}
+
+void WebJobThread::cancelPendingFlush() {
+    if (_flushTimer != -1) {
+        emscripten_clear_timeout(_flushTimer);
+        _flushTimer = -1;
+    }
+}
+#endif
 
 void WebJobThread::dispatchCallback(std::function<void()> callback) const {
     dispatchCallbackTo(_caller, std::move(callback));
