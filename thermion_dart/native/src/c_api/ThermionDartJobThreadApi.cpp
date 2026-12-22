@@ -196,6 +196,15 @@ extern "C"
       auto startedAt = std::chrono::steady_clock::now();
       float queueMs = std::chrono::duration_cast<std::chrono::nanoseconds>(startedAt - queuedAt).count() / 1e6f;
 #if defined(__EMSCRIPTEN__) && defined(THERMION_WEB_MAIN_THREAD)
+      // tick() drains the backend itself (without going through enqueue) and
+      // pumps release callbacks, which may submit further uploads through
+      // enqueue. Retire this job's pending drain BEFORE tick(): a second
+      // drain would execute the backend twice for one frame, and retiring it
+      // after tick would clear the mark an upload submitted from tick's own
+      // release callbacks just set. Work submitted by those callbacks or by
+      // the completion handler re-arms the drain through enqueue and gets
+      // the end-of-turn drain.
+      rt->markBackendDrained();
       reinterpret_cast<RenderManager*>(tRenderManager)->tick(frameTimeInNanos);
 #else
       RenderManager_render(tRenderManager, frameTimeInNanos);
@@ -619,6 +628,12 @@ extern "C"
         [=]() mutable
         {
           Engine_flushAndWait(tEngine);
+          // Callers use flush() to wait on GPU-side completion (buffer
+          // release, upload done) before freeing borrowed memory; the
+          // deferred post-job drain must not be what they depend on.
+#ifdef THERMION_WEB_MAIN_THREAD
+          rt->flushNow();
+#endif
           PROXY(onComplete(requestId));
         });
     auto fut = rt->addTask(lambda);
@@ -631,6 +646,16 @@ extern "C"
         [=]() mutable
         {
           Engine_execute(tEngine);
+          // This is Dart's flush() on the main-thread web build. Callers wait
+          // on it for GPU-side completion (upload release, buffer free) and
+          // free borrowed memory once it resolves, so the backend must be
+          // drained BEFORE the completion callback runs: PROXY dispatches
+          // synchronously here, and Dart resumes in a microtask after this
+          // function returns. flushNow() is conservative, so the enqueue
+          // epilogue still runs one (empty) end-of-turn drain for this job.
+#ifdef THERMION_WEB_MAIN_THREAD
+          rt->flushNow();
+#endif
           std::packaged_task<void()> callback(
           [=]() mutable
           { 
