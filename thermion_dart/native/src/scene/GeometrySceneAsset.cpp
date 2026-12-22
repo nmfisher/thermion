@@ -94,6 +94,12 @@ namespace thermion
             TRACE("No material instances provided, re-using %d existing material instances", materialInstanceCount);
         }
 
+        auto &rm = _engine->getRenderableManager();
+        auto ri = rm.getInstance(_entity);
+        filament::Box boundingBox = ri.isValid()
+            ? rm.getAxisAlignedBoundingBox(ri)
+            : filament::Box().set(_boundingBox.min, _boundingBox.max);
+
         std::unique_ptr<GeometrySceneAsset> instance = std::make_unique<GeometrySceneAsset>(
             _engine,
             _vertexBuffer,
@@ -101,7 +107,7 @@ namespace thermion
             materialInstances,
             materialInstanceCount,
             _primitiveType,
-            filament::Box().set(_boundingBox.min, _boundingBox.max),
+            boundingBox,
             _vertexBufferStorageMode,
             this);
         auto *raw = instance.get();
