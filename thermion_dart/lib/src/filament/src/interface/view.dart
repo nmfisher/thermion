@@ -745,6 +745,7 @@ abstract class View<T> extends NativeHandle<T> {
   /// HDR colour buffer after the camera's exposure feed the bloom: a scene
   /// that stays below that level never blooms, whatever the strength. Use
   /// [setBloomOptions] for the full set.
+  @Deprecated('Resets every other bloom field to the engine default on each call. Use setBloomOptions instead.')
   Future setBloom(bool enabled, double strength);
 
   /// Sets every bloom option on this view (see [BloomOptions]).

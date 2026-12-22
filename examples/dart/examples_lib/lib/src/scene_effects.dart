@@ -9,7 +9,7 @@ Future<void> setupEffects(
   // Initial values match the web controls. The gallery can update them live.
   await viewer.setPostProcessing(true);
   await viewer.setAntiAliasing(false, true, false); // FXAA
-  await viewer.setBloom(true, 0.30);
+  await viewer.setBloomOptions(const BloomOptions(enabled: true, strength: 0.30));
 
   final camera = await viewer.getActiveCamera();
   await camera.lookAt(Vector3(0, 2.5, 7), focus: Vector3(0, 0.5, 0));

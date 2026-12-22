@@ -158,13 +158,13 @@ Future<void> installEffectsControls(ThermionViewer viewer) async {
       'change',
       ((Event _) {
         bloomStrength.disabled = !bloom.checked;
-        unawaited(viewer.setBloom(bloom.checked, valueOf(bloomStrength)));
+        unawaited(viewer.setBloomOptions(BloomOptions(enabled: bloom.checked, strength: valueOf(bloomStrength))));
       }).toJS);
   bloomStrength.addEventListener(
       'input',
       ((Event _) {
         updateValueLabel(bloomStrength);
-        unawaited(viewer.setBloom(bloom.checked, valueOf(bloomStrength)));
+        unawaited(viewer.setBloomOptions(BloomOptions(enabled: bloom.checked, strength: valueOf(bloomStrength))));
       }).toJS);
   colorGrading.addEventListener(
       'change',
@@ -213,7 +213,7 @@ Future<void> installEffectsControls(ThermionViewer viewer) async {
       updateValueLabel(input);
     }
     await viewer.setAntiAliasing(false, true, false);
-    await viewer.setBloom(true, 0.30);
+    await viewer.setBloomOptions(const BloomOptions(enabled: true, strength: 0.30));
     gradingQueue = gradingQueue.then((_) => rebuildColorGrading());
     await gradingQueue;
   }

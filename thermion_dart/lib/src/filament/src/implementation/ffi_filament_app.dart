@@ -387,7 +387,7 @@ class FFIFilamentApp extends FilamentApp<Pointer> {
     final view = await FFIView.create(this);
     await view.setName("unnamed_view");
     await view.setFrustumCullingEnabled(true);
-    await view.setBloom(false, 0.0);
+    await view.setBloomOptions(const BloomOptions(enabled: false, strength: 0.0));
     await view.setBlendMode(BlendMode.transparent);
     await view.setShadowsEnabled(false);
     await view.setStencilBufferEnabled(false);

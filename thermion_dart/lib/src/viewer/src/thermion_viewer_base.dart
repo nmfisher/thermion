@@ -248,6 +248,7 @@ abstract class ThermionViewer {
   // engine default (threshold on, at a level fixed at 1.0 on the HDR colour
   // buffer after the camera's exposure); see [setBloomOptions] for the full
   // set.
+  @Deprecated('Resets every other bloom field to the engine default on each call. Use setBloomOptions instead.')
   Future setBloom(bool enabled, double strength);
 
   /// Sets every bloom option (see [BloomOptions]).

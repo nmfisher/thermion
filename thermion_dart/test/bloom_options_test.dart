@@ -126,7 +126,7 @@ void main() async {
     await ViewerBuilder(testHelper).execute((result) async {
       final view = result.viewer.view;
       // A fresh view: the engine defaults, except strength 0.0, which Thermion's
-      // view creation applies through setBloom(false, 0).
+      // view creation applies through setBloomOptions(enabled: false, strength: 0).
       final defaults = engineDefaults.copyWith(strength: 0.0);
       expect(await view.getBloomOptions(), defaults);
       expect(defaults.threshold, isTrue);
@@ -159,6 +159,7 @@ void main() async {
 
       // The old call: only enabled/strength stick; everything else is back at
       // the engine default - including thresholding on at 1.0.
+      // ignore: deprecated_member_use_from_same_package
       await view.setBloom(true, 0.5);
       final afterSetBloom = await view.getBloomOptions();
       expect(afterSetBloom.enabled, isTrue);
@@ -167,6 +168,7 @@ void main() async {
       expect(afterSetBloom, engineDefaults.copyWith(enabled: true, strength: 0.5));
 
       // Disabling the same way leaves strength at zero, as before.
+      // ignore: deprecated_member_use_from_same_package
       await view.setBloom(false, 0.0);
       expect(await view.getBloomOptions(), engineDefaults.copyWith(strength: 0.0));
     });
@@ -258,6 +260,7 @@ void main() async {
             return max;
           }
 
+          // ignore: deprecated_member_use_from_same_package
           await view.setBloom(false, 0.0);
           final off = await frame("bloom_options_off");
 
@@ -298,6 +301,7 @@ void main() async {
 
           // The old call at strength 0.1: threshold on at 1.0, so nothing feeds
           // the bloom and the frame is identical to bloom off.
+          // ignore: deprecated_member_use_from_same_package
           await view.setBloom(true, 0.1);
           final legacy = await frame("bloom_options_setBloom_0.1");
           // The new API with the same settings (threshold defaults to true).
