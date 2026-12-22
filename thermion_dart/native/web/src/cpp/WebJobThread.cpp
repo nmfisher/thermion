@@ -107,8 +107,9 @@ void WebJobThread::enqueue(std::function<void()> work) {
     --_jobDepth;
     // A nested command is part of its parent's batch; the outermost job
     // schedules the single drain for everything submitted in this turn.
-    // A job that drained the backend itself and asserted nothing follows
-    // (markBackendDrained) has cleared _needsDrain and schedules nothing.
+    // A job that drained the backend itself (markBackendDrained, right
+    // after tick) has cleared the mark; it schedules nothing unless its
+    // callbacks submitted new work.
     if (_jobDepth == 0 && _needsDrain) scheduleFlush();
 #else
     std::unique_lock<std::mutex> lock(_taskMutex);
@@ -257,10 +258,14 @@ void WebJobThread::flushNow() {
 }
 
 void WebJobThread::markBackendDrained() {
-    // The job's last statement: it drained the backend itself and nothing
-    // follows, so the enclosing enqueue has nothing left to schedule.
+    // The calling job has just drained the backend itself (tick), which
+    // bypasses enqueue: the mark set for this job's work is stale, and
+    // draining again would execute the backend a second time for the same
+    // frame. Retire the mark and its deferred drain instead. Call this
+    // right after that drain: anything submitted afterwards (an upload from
+    // a completion handler) re-arms the mark through enqueue and is
+    // drained at the end of the turn as usual.
     cancelPendingFlush();
-    drainPendingNow();
     _needsDrain = false;
 }
 

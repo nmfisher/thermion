@@ -196,7 +196,14 @@ extern "C"
       auto startedAt = std::chrono::steady_clock::now();
       float queueMs = std::chrono::duration_cast<std::chrono::nanoseconds>(startedAt - queuedAt).count() / 1e6f;
 #if defined(__EMSCRIPTEN__) && defined(THERMION_WEB_MAIN_THREAD)
+      // tick() just drained the backend without going through enqueue.
+      // Retire this job's pending drain BEFORE the completion callback: a
+      // second drain would execute the backend twice for one frame, and
+      // calling this after the callback would drop work it submits. An
+      // upload submitted by a handler re-arms the drain through enqueue
+      // and gets the end-of-turn drain.
       reinterpret_cast<RenderManager*>(tRenderManager)->tick(frameTimeInNanos);
+      rt->markBackendDrained();
 #else
       RenderManager_render(tRenderManager, frameTimeInNanos);
 #endif
@@ -209,14 +216,6 @@ extern "C"
         TRACE("[RenderCB] #%d completing requestId=%u queueWait=%.1fms\n", cbCount, requestId, queueMs);
       }
       PROXY(onComplete(requestId));
-#if defined(__EMSCRIPTEN__) && defined(THERMION_WEB_MAIN_THREAD)
-      // tick() already flushed, executed and pumped. This must come AFTER the
-      // completion callback: a handler may submit new work (an upload) from
-      // inside it, and that work must still get its end-of-turn drain rather
-      // than being cancelled with the frame's. markBackendDrained() is the
-      // job's assertion that nothing follows it.
-      rt->markBackendDrained();
-#endif
     });
 #endif
   }

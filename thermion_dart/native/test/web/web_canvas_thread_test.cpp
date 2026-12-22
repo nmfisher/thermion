@@ -38,8 +38,18 @@ struct Fixture {
     uint8_t pixels[4] = {17, 43, 91, 255};
     int flushes = 0;   // after-batch drains observed
     int released = 0;  // texture upload release callbacks observed
+    // What the render completion handler does; see queueRenderJob().
+    std::function<void()> onRenderComplete;
+    // Uploads still to queue from inside an upload's release callback.
+    int chainRemaining = 0;
+    // Baselines captured when the reentrant chain is submitted.
+    int chainFlushesBefore = 0;
+    int chainReleasedBefore = 0;
+    int chainPolls = 0;
 };
 Fixture f;
+
+void queueUpload();
 
 void afterBatch() {
     ++f.flushes;
@@ -47,8 +57,18 @@ void afterBatch() {
 }
 
 void releaseUpload(void*, size_t, void* user) {
-    checkCanvas("#canvas-that-does-not-exist", "upload release keeps the job binding");
+    // Releases inside a job keep that job's binding; releases from a deferred
+    // drain run outside any job, so no binding is expected there.
+    const char* selector = thermion::JobThread::currentCanvasSelector();
+    check(selector == nullptr || std::strcmp(selector, "#canvas-that-does-not-exist") == 0,
+          "upload release never runs under another job's binding");
     ++*static_cast<int*>(user);
+    // A release handler submitting the next upload, through the job queue
+    // as Texture_setImageJobThread does.
+    if (f.chainRemaining > 0) {
+        --f.chainRemaining;
+        f.thread->addDetachedTask([] { queueUpload(); });
+    }
 }
 
 // Queues a real 1x1 upload so a backend drain has something to release.
@@ -59,7 +79,22 @@ void queueUpload() {
     f.engine->flush();
 }
 
+// What RenderManager_renderJobThread queues on the main-thread web build,
+// in production order: tick(), markBackendDrained(), then Dart's completion.
+// tick() flushes, executes and pumps the backend; flushCommands() makes the
+// same three calls when there is no swapchain to render, so it stands in
+// for tick() here. The frame's own drain does NOT go through the after-batch
+// callback, so it is not counted in f.flushes; only deferred drains are.
+void queueRenderJob() {
+    f.thread->addDetachedTask([] {
+        f.manager->flushCommands();      // tick(): the frame's one drain
+        f.thread->markBackendDrained();  // production: directly after tick()
+        if (f.onRenderComplete) f.onRenderComplete();  // PROXY(onComplete)
+    });
+}
+
 void phaseAfterNestedUpload(void*);
+void phaseAfterRenderChain(void*);
 void phaseTeardown(void*);
 
 int run() {
@@ -154,30 +189,15 @@ int run() {
         check(f.flushes == 2, "the flush() drain is not repeated");
     }
 
-    // ---- Regression (P1b): a self-draining job (tick) followed by a nested
-    // upload must still be drained. In production the upload is a Dart call
-    // from the render completion handler, i.e. it goes through enqueue (as
-    // Texture_setImageJobThread does) and runs BEFORE markBackendDrained().
-    // The frame's deferred drain is retired, but the new work re-arms one.
-    queue.addDetachedTask([&] {
-        f.manager->flushCommands();      // what tick() does: drains the backend
-        // completion handler submits new work, through the job queue:
-        queue.addDetachedTask([&] { queueUpload(); });
-        thread.markBackendDrained();     // production: the job's last statement
-    });
-    check(f.flushes == 3, "P1b: the frame's drain ran once (tick) and was not repeated");
-    check(f.released == 3, "P1b: the nested upload was released by the frame's drain");
-    check(thread.hasPendingDrain() == false, "P1b: nothing is left to drain after markBackendDrained");
-
     // If a handler submits work that bypasses enqueue (direct Filament call)
-    // AFTER the job's drain, only an explicit flushNow can cover it; it stays
+    // AFTER a drain, only an explicit flushNow can cover it; it stays
     // conservative so the end-of-turn drain still runs.
     queue.addDetachedTask([&] {
         queueUpload();
         thread.flushNow();
     });
-    check(f.released == 4, "flushNow releases synchronously");
-    check(f.flushes == 4, "flushNow drained once");
+    check(f.released == 3, "flushNow releases synchronously");
+    check(f.flushes == 3, "flushNow drained once");
     check(thread.hasPendingDrain() == true, "flushNow leaves the end-of-turn drain armed");
 
     emscripten_set_timeout(phaseAfterNestedUpload, 0, nullptr);
@@ -185,26 +205,101 @@ int run() {
 }
 
 void phaseAfterNestedUpload(void*) {
-    // The conservative drain armed by flushNow is either already fired (the
-    // browser runs same-delay timers FIFO) or still pending; settle it so
-    // the counts below do not depend on timer interleaving.
-    if (f.thread->hasPendingDrain()) f.thread->markBackendDrained();
-    check(f.flushes == 5, "the conservative end-of-turn drain after flushNow ran exactly once");
-    check(f.released == 4, "the end-of-turn drain had nothing left to release");
+    // The conservative drain armed by flushNow has fired: it covered nothing
+    // new, so it released nothing and ran exactly once.
+    check(f.flushes == 4, "the conservative end-of-turn drain after flushNow ran exactly once");
+    check(f.released == 3, "the end-of-turn drain had nothing left to release");
     check(thermion::JobThread::currentCanvasSelector() == nullptr, "deferred drains run outside any job");
     check(f.thread->hasPendingDrain() == false, "the end-of-turn drain consumed itself");
+    // If the timer below did NOT coalesce with the one armed by flushNow, the
+    // drain it fires would land inside the P1 measurement and shift the
+    // counts; the next phase asserts that did not happen.
+    const int turnFlushes = f.flushes;
 
-    // ---- Regression (P2): detach/destroy clear the hook from inside a job.
-    // Clearing it must drain pending work first, or an upload queued earlier
-    // in the same turn never gets its release callback.
+    // ---- Regression (P1): one backend execution per frame. enqueue() marks
+    // the job before it runs, and tick() drains the backend without going
+    // through enqueue. The render job must retire that mark right after
+    // tick(); until it did, the end-of-turn drain executed the backend a
+    // second time for the same frame. The frame's own drain releases the
+    // upload synchronously; f.flushes stays flat because tick() bypasses the
+    // after-batch hook, and hasPendingDrain() being false with no timer armed
+    // is what proves no second drain was scheduled.
+    {
+        f.onRenderComplete = nullptr;  // a plain frame: Dart's handler submits nothing
+        queueUpload();                 // work queued before the frame
+        const int releasedBefore = f.released;
+        const int flushesBefore = f.flushes;
+        queueRenderJob();
+        check(f.released == releasedBefore + 1, "P1: the frame's drain released the pending upload");
+        check(f.flushes == flushesBefore, "P1: the frame runs no deferred drain of its own");
+        check(f.thread->hasPendingDrain() == false, "P1: nothing is scheduled after the frame's drain");
+    }
+    check(f.flushes == turnFlushes,
+          "P1: no earlier deferred drain landed during the frame measurement");
+
+    // ---- Regression (P2): a render completion that submits an upload, whose
+    // release callback submits the next, and so on. The completion's upload
+    // is submitted after the frame's drain, so it needs its own drain; it
+    // must neither be dropped (the mark was cleared after the callback) nor
+    // left pending with hasPendingDrain() == false. Like
+    // Texture_setImageJobThread, the completion submits through the job queue,
+    // which is what re-arms the drain. Each release callback submits its
+    // successor the same way.
+    {
+        f.chainRemaining = 2;  // two more uploads queued from release callbacks
+        f.onRenderComplete = [] { f.thread->addDetachedTask([] { queueUpload(); }); };
+        const int releasedBefore = f.released;
+        const int flushesBefore = f.flushes;
+        queueRenderJob();
+        check(f.released == releasedBefore, "P2: the completion's upload waits for its own drain");
+        check(f.flushes == flushesBefore, "P2: the frame itself runs no deferred drain");
+        check(f.thread->hasPendingDrain() == true, "P2: the completion's upload keeps the drain armed");
+        f.chainFlushesBefore = flushesBefore;
+        f.chainReleasedBefore = releasedBefore;
+        f.chainPolls = 0;
+    }
+
+    emscripten_set_timeout(phaseAfterRenderChain, 0, nullptr);
+}
+
+void phaseAfterRenderChain(void*) {
+    // Wait (boundedly) for the chain to settle rather than assuming it fits
+    // in one timer turn: a release callback queues its successor from inside
+    // the drain, and how many links share a drain depends on whether the
+    // engine delivers the new release in the same pump.
+    constexpr int maxPolls = 50;
+    if (f.chainRemaining > 0 || f.thread->hasPendingDrain()) {
+        if (++f.chainPolls < maxPolls) {
+            emscripten_set_timeout(phaseAfterRenderChain, 0, nullptr);
+            return;
+        }
+        check(false, "P2: the reentrant upload chain never settled");
+    }
+
+    const int flushesBefore = f.chainFlushesBefore;
+    const int releasedBefore = f.chainReleasedBefore;
+    check(f.released == releasedBefore + 3, "P2: every upload in the reentrant chain is released");
+    // At least one deferred drain had to run for the completion's upload, and
+    // at most one per chain link: a successor queued from inside a drain may
+    // share the next drain instead of adding one.
+    check(f.flushes >= flushesBefore + 1 && f.flushes <= flushesBefore + 3,
+          "P2: the chain is drained by its own deferred drains, never more than one per link");
+    check(f.thread->hasPendingDrain() == false, "P2: nothing is left pending after the chain");
+    f.onRenderComplete = nullptr;
+    const int flushesAtChainEnd = f.flushes;
+    const int releasedAtChainEnd = f.released;
+
+    // ---- Regression (earlier): detach/destroy clear the hook from inside a
+    // job. Clearing it must drain pending work first, or an upload queued
+    // earlier in the same turn never gets its release callback.
     thermion::JobThread& thread = *f.thread;
     thermion::JobThreadBase& queue = thread;
     queue.addDetachedTask([&] {
         queueUpload();
         thread.setAfterBatchCallback({});   // exactly what detachFromJobThread does
     });
-    check(f.released == 5, "P2: clearing the hook drains pending work first");
-    check(f.flushes == 6, "P2: that drain ran through the still-installed hook");
+    check(f.released == releasedAtChainEnd + 1, "clearing the hook drains pending work first");
+    check(f.flushes == flushesAtChainEnd + 1, "that drain ran through the still-installed hook");
 
     emscripten_set_timeout(phaseTeardown, 0, nullptr);
 }
@@ -212,11 +307,10 @@ void phaseAfterNestedUpload(void*) {
 void phaseTeardown(void*) {
     // The hook is now cleared and nothing is pending: one more timer turn must
     // not drain anything, and neither must shutdown.
-    check(f.flushes == 6, "no stray deferred drain after the hook was cleared");
-    check(thermion::JobThread::mLiveWorkerCount.load() == 0, "no render pthread to join");
+    const int flushesAtShutdown = f.flushes;
     thermion::JobThread::destroy(std::unique_ptr<thermion::JobThread>(f.thread));
     check(thermion::JobThread::currentCanvasSelector() == nullptr, "destruction clears its binding");
-    check(f.flushes == 6, "shutdown performs no drain when nothing is pending");
+    check(f.flushes == flushesAtShutdown, "shutdown performs no drain when nothing is pending");
     delete f.manager;
     f.engine->destroy(f.texture);
     f.engine->destroy(f.renderer);

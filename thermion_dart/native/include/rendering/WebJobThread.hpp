@@ -62,9 +62,11 @@ public:
     // True when a backend drain is still owed for work submitted since the
     // last one (deferred, or not yet scheduled).
     bool hasPendingDrain() const { return _needsDrain; }
-    // A job's last statement: it drained the backend itself (tick) and
-    // nothing follows, so no end-of-turn drain is scheduled for it. Must
-    // come after the job's completion callbacks, which may submit work.
+    // The calling job has just drained the backend itself (tick): retires
+    // the pending drain without executing again. Call it immediately after
+    // that drain and BEFORE the job's completion callbacks. Work a callback
+    // submits afterwards (through enqueue) re-arms the drain on its own.
+    // Calling it after a callback has submitted work would drop that work.
     void markBackendDrained();
 #endif
     static std::atomic<int32_t> mLiveWorkerCount;
@@ -109,8 +111,9 @@ private:
     unsigned _jobDepth = 0;
     int _flushTimer = -1; // emscripten_set_timeout id, -1 when none pending
     // True iff work was submitted since the last drain. Set by every enqueue,
-    // nested or not, and cleared only by the drain itself, so a nested upload
-    // queued after a self-draining job (tick) still gets its drain.
+    // nested or not; cleared by a drain (drainPendingNow) or by the job that
+    // performed it (markBackendDrained), so a nested upload queued after a
+    // self-draining frame still gets its own end-of-turn drain.
     bool _needsDrain = false;
 #endif
 };
