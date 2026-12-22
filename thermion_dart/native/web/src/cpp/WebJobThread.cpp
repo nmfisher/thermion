@@ -79,10 +79,10 @@ bool WebJobThread::isWorkerThread() const {
 void WebJobThread::requestShutdown() {
 #ifdef THERMION_WEB_MAIN_THREAD
     // Last drain: buffer-release and upload callbacks must fire while the
-    // engine and manager the callback captures are still alive. Clearing the
-    // hook afterwards also disarms any timer that outlives this call.
-    drainPendingNow();
-    cancelPendingFlush();
+    // engine and manager the callback captures are still alive. Settle
+    // everything they submit too, since clearing the hook afterwards leaves
+    // no drain behind.
+    drainPendingUntilIdle();
     _afterBatch = {};
 #endif
     // Unlocking is the final access to this object: the worker may delete it
@@ -241,6 +241,20 @@ void WebJobThread::drainPendingNow() {
     if (_needsDrain && _jobDepth == 0) scheduleFlush();
 }
 
+void WebJobThread::drainPendingUntilIdle() {
+    // Used before the hook is cleared (detach, destroy, shutdown): the
+    // after-batch callback's drain may submit more work through its release
+    // callbacks, and nothing is left to run it once the hook is gone. Keep
+    // draining until nothing is pending. Bounded so a callback that submits
+    // forever cannot hang detach or destroy.
+    constexpr int maxDrains = 64;
+    for (int i = 0; i < maxDrains && _needsDrain; ++i) {
+        drainPendingNow();
+    }
+    // The hook is about to go away; any timer armed above must not outlive it.
+    cancelPendingFlush();
+}
+
 void WebJobThread::flushNow() {
     // Conservative: drains what has been submitted so far but does NOT
     // claim the enclosing job is finished. Filament work submitted after
@@ -258,13 +272,14 @@ void WebJobThread::flushNow() {
 }
 
 void WebJobThread::markBackendDrained() {
-    // The calling job has just drained the backend itself (tick), which
+    // The calling job is about to drain the backend itself (tick), which
     // bypasses enqueue: the mark set for this job's work is stale, and
     // draining again would execute the backend a second time for the same
-    // frame. Retire the mark and its deferred drain instead. Call this
-    // right after that drain: anything submitted afterwards (an upload from
-    // a completion handler) re-arms the mark through enqueue and is
-    // drained at the end of the turn as usual.
+    // frame. Retire the mark and its deferred drain instead. Call this right
+    // BEFORE that drain: anything submitted while the drain runs (an upload
+    // from a release callback it pumps) or afterwards (from a completion
+    // handler) re-arms the mark through enqueue and is drained at the end of
+    // the turn as usual.
     cancelPendingFlush();
     _needsDrain = false;
 }

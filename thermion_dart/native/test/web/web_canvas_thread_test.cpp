@@ -80,21 +80,22 @@ void queueUpload() {
 }
 
 // What RenderManager_renderJobThread queues on the main-thread web build,
-// in production order: tick(), markBackendDrained(), then Dart's completion.
+// in production order: markBackendDrained(), tick(), then Dart's completion.
 // tick() flushes, executes and pumps the backend; flushCommands() makes the
 // same three calls when there is no swapchain to render, so it stands in
 // for tick() here. The frame's own drain does NOT go through the after-batch
 // callback, so it is not counted in f.flushes; only deferred drains are.
 void queueRenderJob() {
     f.thread->addDetachedTask([] {
+        f.thread->markBackendDrained();  // production: directly before tick()
         f.manager->flushCommands();      // tick(): the frame's one drain
-        f.thread->markBackendDrained();  // production: directly after tick()
         if (f.onRenderComplete) f.onRenderComplete();  // PROXY(onComplete)
     });
 }
 
 void phaseAfterNestedUpload(void*);
 void phaseAfterRenderChain(void*);
+void phaseAfterTickChain(void*);
 void phaseTeardown(void*);
 
 int run() {
@@ -286,20 +287,58 @@ void phaseAfterRenderChain(void*) {
           "P2: the chain is drained by its own deferred drains, never more than one per link");
     check(f.thread->hasPendingDrain() == false, "P2: nothing is left pending after the chain");
     f.onRenderComplete = nullptr;
-    const int flushesAtChainEnd = f.flushes;
-    const int releasedAtChainEnd = f.released;
 
-    // ---- Regression (earlier): detach/destroy clear the hook from inside a
-    // job. Clearing it must drain pending work first, or an upload queued
-    // earlier in the same turn never gets its release callback.
+    // ---- Regression (P2, tick-chain): tick() itself pumps release callbacks.
+    // An upload queued before the frame whose release callback submits the
+    // next upload must not lose that second upload's drain: markBackendDrained()
+    // must retire the frame's mark BEFORE tick(), not after it.
+    {
+        f.chainRemaining = 3;   // more uploads queued from each release
+        const int releasedBefore = f.released;
+        const int flushesBefore = f.flushes;
+        queueUpload();          // work queued before the frame
+        queueRenderJob();       // a plain frame; tick's pump runs the release
+        check(f.released > releasedBefore,
+              "P2 tick-chain: the frame's drain released the queued upload");
+        check(f.flushes == flushesBefore, "P2 tick-chain: the frame runs no deferred drain of its own");
+        check(f.thread->hasPendingDrain() == true,
+              "P2 tick-chain: the upload submitted from tick's release callback keeps the drain armed");
+        f.chainFlushesBefore = flushesBefore;
+        f.chainReleasedBefore = releasedBefore;
+        f.chainPolls = 0;
+    }
+
+    emscripten_set_timeout(phaseAfterTickChain, 0, nullptr);
+}
+
+void phaseAfterTickChain(void*) {
+    constexpr int maxPolls = 50;
+    if (f.chainRemaining > 0 || f.thread->hasPendingDrain()) {
+        if (++f.chainPolls < maxPolls) {
+            emscripten_set_timeout(phaseAfterTickChain, 0, nullptr);
+            return;
+        }
+        check(false, "P2 tick-chain: the chained upload never settled");
+    }
+    check(f.released == f.chainReleasedBefore + 4,
+          "P2 tick-chain: every upload chained off tick's release callbacks is released");
+    check(f.thread->hasPendingDrain() == false,
+          "P2 tick-chain: nothing is left pending after the chain");
+
+    // ---- Regression (P2, detach chain): clearing the hook drains once and
+    // then removes it. A release callback that submits further uploads during
+    // that drain needs them settled too, or they are left unreleased once the
+    // hook is gone.
     thermion::JobThread& thread = *f.thread;
     thermion::JobThreadBase& queue = thread;
+    f.chainRemaining = 3;   // four uploads total, each released from the last
+    const int releasedBeforeDetach = f.released;
     queue.addDetachedTask([&] {
         queueUpload();
         thread.setAfterBatchCallback({});   // exactly what detachFromJobThread does
     });
-    check(f.released == releasedAtChainEnd + 1, "clearing the hook drains pending work first");
-    check(f.flushes == flushesAtChainEnd + 1, "that drain ran through the still-installed hook");
+    check(f.released == releasedBeforeDetach + 4,
+          "clearing the hook settles the whole callback-generated chain");
 
     emscripten_set_timeout(phaseTeardown, 0, nullptr);
 }

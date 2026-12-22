@@ -42,12 +42,13 @@ public:
     pthread_t callerThread() const { return _caller; }
     static void executeCallbacks();
     // Called on the owning thread. Clear it before destroying its captures.
-    // On the main thread this drains any work submitted since the last drain
-    // before the old hook goes away, so an upload queued earlier in the turn
-    // still gets its release callback (detach/destroy both clear the hook).
+    // On the main thread clearing the hook settles all pending work first,
+    // including work submitted by the release callbacks that drain runs:
+    // once the hook is gone nothing remains to drain it (detach/destroy both
+    // clear the hook).
     void setAfterBatchCallback(std::function<void()> callback) {
 #ifdef THERMION_WEB_MAIN_THREAD
-        if (!callback) drainPendingNow();
+        if (!callback) drainPendingUntilIdle();
 #endif
         _afterBatch = std::move(callback);
     }
@@ -62,11 +63,12 @@ public:
     // True when a backend drain is still owed for work submitted since the
     // last one (deferred, or not yet scheduled).
     bool hasPendingDrain() const { return _needsDrain; }
-    // The calling job has just drained the backend itself (tick): retires
-    // the pending drain without executing again. Call it immediately after
-    // that drain and BEFORE the job's completion callbacks. Work a callback
-    // submits afterwards (through enqueue) re-arms the drain on its own.
-    // Calling it after a callback has submitted work would drop that work.
+    // The calling job is about to drain the backend itself (tick): retires
+    // the pending drain without executing again. Call it immediately BEFORE
+    // that drain, so work the drain itself submits from release callbacks,
+    // and work the job's completion callbacks submit, re-arm the drain
+    // through enqueue on their own. Calling it after the drain would drop
+    // work submitted while it ran.
     void markBackendDrained();
 #endif
     static std::atomic<int32_t> mLiveWorkerCount;
@@ -89,6 +91,7 @@ private:
     void scheduleFlush();
     void cancelPendingFlush();
     void drainPendingNow();
+    void drainPendingUntilIdle();
     static void deferredFlush(void* self);
 #endif
 

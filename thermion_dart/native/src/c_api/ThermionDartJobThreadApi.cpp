@@ -196,14 +196,16 @@ extern "C"
       auto startedAt = std::chrono::steady_clock::now();
       float queueMs = std::chrono::duration_cast<std::chrono::nanoseconds>(startedAt - queuedAt).count() / 1e6f;
 #if defined(__EMSCRIPTEN__) && defined(THERMION_WEB_MAIN_THREAD)
-      // tick() just drained the backend without going through enqueue.
-      // Retire this job's pending drain BEFORE the completion callback: a
-      // second drain would execute the backend twice for one frame, and
-      // calling this after the callback would drop work it submits. An
-      // upload submitted by a handler re-arms the drain through enqueue
-      // and gets the end-of-turn drain.
-      reinterpret_cast<RenderManager*>(tRenderManager)->tick(frameTimeInNanos);
+      // tick() drains the backend itself (without going through enqueue) and
+      // pumps release callbacks, which may submit further uploads through
+      // enqueue. Retire this job's pending drain BEFORE tick(): a second
+      // drain would execute the backend twice for one frame, and retiring it
+      // after tick would clear the mark an upload submitted from tick's own
+      // release callbacks just set. Work submitted by those callbacks or by
+      // the completion handler re-arms the drain through enqueue and gets
+      // the end-of-turn drain.
       rt->markBackendDrained();
+      reinterpret_cast<RenderManager*>(tRenderManager)->tick(frameTimeInNanos);
 #else
       RenderManager_render(tRenderManager, frameTimeInNanos);
 #endif
