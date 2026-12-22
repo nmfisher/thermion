@@ -197,9 +197,6 @@ extern "C"
       float queueMs = std::chrono::duration_cast<std::chrono::nanoseconds>(startedAt - queuedAt).count() / 1e6f;
 #if defined(__EMSCRIPTEN__) && defined(THERMION_WEB_MAIN_THREAD)
       reinterpret_cast<RenderManager*>(tRenderManager)->tick(frameTimeInNanos);
-      // tick() already flushed, executed and pumped. Without this the
-      // enqueue epilogue would schedule a second execute() for the frame.
-      rt->markBackendDrained();
 #else
       RenderManager_render(tRenderManager, frameTimeInNanos);
 #endif
@@ -212,6 +209,14 @@ extern "C"
         TRACE("[RenderCB] #%d completing requestId=%u queueWait=%.1fms\n", cbCount, requestId, queueMs);
       }
       PROXY(onComplete(requestId));
+#if defined(__EMSCRIPTEN__) && defined(THERMION_WEB_MAIN_THREAD)
+      // tick() already flushed, executed and pumped. This must come AFTER the
+      // completion callback: a handler may submit new work (an upload) from
+      // inside it, and that work must still get its end-of-turn drain rather
+      // than being cancelled with the frame's. markBackendDrained() is the
+      // job's assertion that nothing follows it.
+      rt->markBackendDrained();
+#endif
     });
 #endif
   }
@@ -640,6 +645,16 @@ extern "C"
         [=]() mutable
         {
           Engine_execute(tEngine);
+          // This is Dart's flush() on the main-thread web build. Callers wait
+          // on it for GPU-side completion (upload release, buffer free) and
+          // free borrowed memory once it resolves, so the backend must be
+          // drained BEFORE the completion callback runs: PROXY dispatches
+          // synchronously here, and Dart resumes in a microtask after this
+          // function returns. flushNow() is conservative, so the enqueue
+          // epilogue still runs one (empty) end-of-turn drain for this job.
+#ifdef THERMION_WEB_MAIN_THREAD
+          rt->flushNow();
+#endif
           std::packaged_task<void()> callback(
           [=]() mutable
           { 

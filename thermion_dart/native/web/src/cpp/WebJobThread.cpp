@@ -81,7 +81,8 @@ void WebJobThread::requestShutdown() {
     // Last drain: buffer-release and upload callbacks must fire while the
     // engine and manager the callback captures are still alive. Clearing the
     // hook afterwards also disarms any timer that outlives this call.
-    flushNow();
+    drainPendingNow();
+    cancelPendingFlush();
     _afterBatch = {};
 #endif
     // Unlocking is the final access to this object: the worker may delete it
@@ -97,20 +98,18 @@ void WebJobThread::enqueue(std::function<void()> work) {
 #ifdef THERMION_WEB_MAIN_THREAD
     CurrentThreadScope current(*this);
     ++_jobDepth;
+    // Marked before the job runs: the job may flush Filament's command
+    // buffer directly (setImage, transform writes), which does not pass
+    // through enqueue, so the only safe time to clear this is when a drain
+    // has actually covered the job's submissions.
+    _needsDrain = true;
     work();
     --_jobDepth;
     // A nested command is part of its parent's batch; the outermost job
     // schedules the single drain for everything submitted in this turn.
-    // A job that already drained the backend (a rendered frame) leaves
-    // nothing to flush, and an older deferred drain would only re-execute.
-    if (_jobDepth == 0) {
-        if (_drainedInJob) {
-            _drainedInJob = false;
-            cancelPendingFlush();
-        } else {
-            scheduleFlush();
-        }
-    }
+    // A job that drained the backend itself and asserted nothing follows
+    // (markBackendDrained) has cleared _needsDrain and schedules nothing.
+    if (_jobDepth == 0 && _needsDrain) scheduleFlush();
 #else
     std::unique_lock<std::mutex> lock(_taskMutex);
     // Accepted tasks can enqueue their own completion work while draining.
@@ -219,21 +218,50 @@ void WebJobThread::scheduleFlush() {
     // Zero-delay: every command submitted in this JS turn shares one drain,
     // and a turn that submits nothing pays no flush. The browser always runs
     // a timeout once set, so a release callback waiting on this drain always
-    // arrives; only a job that drains the backend itself may cancel it.
+    // arrives; only a synchronous drain retires it early.
     _flushTimer = emscripten_set_timeout(deferredFlush, 0, this);
 }
 
 void WebJobThread::deferredFlush(void* self) {
     auto* thread = static_cast<WebJobThread*>(self);
     thread->_flushTimer = -1;
-    thread->runAfterBatchCallback();
+    thread->drainPendingNow();
+}
+
+void WebJobThread::drainPendingNow() {
+    // Cleared before the callback: the drain covers everything submitted up
+    // to this point, and a job submitted from inside the callback (nested
+    // flush, or an enqueue from a completion handler) must re-arm it.
+    if (!_needsDrain) return;
+    _needsDrain = false;
+    runAfterBatchCallback();
+    // The callback may have submitted nested work (depth > 0, so its own
+    // enqueue will not reach the schedule branch). Arm the next drain here.
+    if (_needsDrain && _jobDepth == 0) scheduleFlush();
 }
 
 void WebJobThread::flushNow() {
+    // Conservative: drains what has been submitted so far but does NOT
+    // claim the enclosing job is finished. Filament work submitted after
+    // this call inside the same job (setImage from a completion handler)
+    // bypasses enqueue and would otherwise be lost, so the outermost
+    // enqueue still schedules an end-of-turn drain. It is empty when
+    // nothing further was submitted.
     cancelPendingFlush();
-    runAfterBatchCallback();
-    // Inside a job, the enclosing enqueue must not schedule another drain.
-    if (_jobDepth > 0) _drainedInJob = true;
+    const bool pending = _needsDrain;
+    _needsDrain = true;
+    drainPendingNow();
+    _needsDrain = pending || _needsDrain;
+    // Outside any job there is no enqueue epilogue to arm the follow-up.
+    if (_needsDrain && _jobDepth == 0) scheduleFlush();
+}
+
+void WebJobThread::markBackendDrained() {
+    // The job's last statement: it drained the backend itself and nothing
+    // follows, so the enclosing enqueue has nothing left to schedule.
+    cancelPendingFlush();
+    drainPendingNow();
+    _needsDrain = false;
 }
 
 void WebJobThread::cancelPendingFlush() {

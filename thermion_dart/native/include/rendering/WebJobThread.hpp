@@ -42,19 +42,30 @@ public:
     pthread_t callerThread() const { return _caller; }
     static void executeCallbacks();
     // Called on the owning thread. Clear it before destroying its captures.
+    // On the main thread this drains any work submitted since the last drain
+    // before the old hook goes away, so an upload queued earlier in the turn
+    // still gets its release callback (detach/destroy both clear the hook).
     void setAfterBatchCallback(std::function<void()> callback) {
+#ifdef THERMION_WEB_MAIN_THREAD
+        if (!callback) drainPendingNow();
+#endif
         _afterBatch = std::move(callback);
     }
 #ifdef THERMION_WEB_MAIN_THREAD
-    // Runs the installed after-batch callback now and drops any deferred one.
-    // Commands complete when their job returns; only the backend drain is
-    // deferred, so callers that wait on GPU-side effects (buffer release,
-    // upload completion, readback) call this before reporting completion.
+    // Drains the backend now without claiming the enclosing job is finished:
+    // runs the installed after-batch callback if work is pending since the
+    // last drain, and retires the deferred one. Callers that wait on GPU-side
+    // effects (buffer release, upload completion, readback) call this before
+    // reporting completion. Conservative: work submitted later in the same
+    // job still gets its end-of-turn drain.
     void flushNow();
-    // Call from inside a job that has drained the backend itself (rendering
-    // a frame): the outermost enqueue then skips its post-job drain, so the
-    // frame executes exactly once.
-    void markBackendDrained() { _drainedInJob = true; }
+    // True when a backend drain is still owed for work submitted since the
+    // last one (deferred, or not yet scheduled).
+    bool hasPendingDrain() const { return _needsDrain; }
+    // A job's last statement: it drained the backend itself (tick) and
+    // nothing follows, so no end-of-turn drain is scheduled for it. Must
+    // come after the job's completion callbacks, which may submit work.
+    void markBackendDrained();
 #endif
     static std::atomic<int32_t> mLiveWorkerCount;
 
@@ -75,6 +86,7 @@ private:
 #ifdef THERMION_WEB_MAIN_THREAD
     void scheduleFlush();
     void cancelPendingFlush();
+    void drainPendingNow();
     static void deferredFlush(void* self);
 #endif
 
@@ -96,7 +108,10 @@ private:
     // schedules it. Main thread only, so plain ints suffice.
     unsigned _jobDepth = 0;
     int _flushTimer = -1; // emscripten_set_timeout id, -1 when none pending
-    bool _drainedInJob = false; // set by the innermost job that drained
+    // True iff work was submitted since the last drain. Set by every enqueue,
+    // nested or not, and cleared only by the drain itself, so a nested upload
+    // queued after a self-draining job (tick) still gets its drain.
+    bool _needsDrain = false;
 #endif
 };
 
