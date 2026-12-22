@@ -43,7 +43,7 @@ namespace thermion
         RenderableManager::Builder builder(1);
         builder.boundingBox(boundingBox)
             .geometry(0, _primitiveType, _vertexBuffer, _indexBuffer)
-            .culling(false)
+            .culling(!boundingBox.isEmpty())
             .receiveShadows(false)
             .castShadows(false);
 

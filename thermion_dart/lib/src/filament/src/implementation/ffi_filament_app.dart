@@ -2226,6 +2226,9 @@ class FFIFilamentApp extends FilamentApp<Pointer> {
     var mi = await _imageMaterial!.createInstance() as FFIMaterialInstance;
 
     var quad = await createGeometry(GeometryUtils.fullscreenQuad());
+    // The image material uses vertexDomain: device, so its world-space
+    // bounding box does not match the clip-space fullscreen triangle.
+    await renderableManager.setCulling(quad.entity, false);
     await mi.setParameterInt("isCubeMap", 0);
     await mi.setParameterInt("showImage", 0);
     var transform = Matrix4.identity();

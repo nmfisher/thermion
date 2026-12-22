@@ -111,6 +111,50 @@ void main() async {
     });
   });
 
+  test('non-empty geometry bounding box enables frustum culling by default', () async {
+    await ViewerBuilder(testHelper, viewportDimensions: (width: 128, height: 128))
+        .setRenderTargetEnabled(true)
+        .setBackgroundColor(kBlue)
+        .setCameraLookAt(Vector3(0, 0, 0), focus: Vector3(0, 0, -1))
+        .execute((result) async {
+          final material = await testHelper.loadCustomAttributeMaterial();
+          await material.setCullingMode(CullingMode.NONE);
+          // The declared vertices place the bounding box behind the camera (z > 0),
+          // while custom0 renders a triangle directly in front of the camera (z = -5).
+          final geo = Geometry(
+            Float32List.fromList([-1, -1, 100, 1, -1, 100, 0, 1, 100]),
+            Int16List.fromList([0, 1, 2]),
+            attribute0: Float32List.fromList([-1, -1, -5, 0, 1, -1, -5, 0, 0, 1, -5, 0]),
+          );
+          final asset = await result.viewer.createGeometry(geo, materialInstances: [material]);
+
+          // Culled by default: center pixel shows the blue background.
+          final culledBytes = (await testHelper.capture(
+            result.viewer.view,
+            "geometry_default_culling_on",
+          )).values.single;
+          final culledPx = culledBytes.buffer.asFloat32List(culledBytes.offsetInBytes, culledBytes.lengthInBytes ~/ 4);
+          final center = ((64 * 128) + 64) * 4;
+          expect(culledPx[center], closeTo(0.0, 0.05));
+          expect(culledPx[center + 2], greaterThan(0.5));
+
+          // Disabling culling makes the triangle visible over the blue background.
+          await FilamentApp.instance!.renderableManager.setCulling(asset.entity, false);
+          final unculledBytes = (await testHelper.capture(
+            result.viewer.view,
+            "geometry_default_culling_off",
+          )).values.single;
+          final unculledPx = unculledBytes.buffer.asFloat32List(
+            unculledBytes.offsetInBytes,
+            unculledBytes.lengthInBytes ~/ 4,
+          );
+          expect(unculledPx[center + 2], lessThan(culledPx[center + 2]));
+
+          await result.viewer.destroyAsset(asset);
+          await material.destroy();
+        });
+  });
+
   test('ensure geometry is removed when destroyAll is called ', () async {
     await ViewerBuilder(testHelper).setBackgroundColor(kRed).execute((result) async {
       final asset = await result.viewer.createGeometry(GeometryUtils.cube());
