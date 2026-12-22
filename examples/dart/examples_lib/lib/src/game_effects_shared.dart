@@ -251,5 +251,5 @@ Future<void> enableVfxPost(
   double bloomStrength = 0.3,
 }) async {
   await viewer.setPostProcessing(true);
-  await viewer.setBloom(true, bloomStrength);
+  await viewer.setBloomOptions(BloomOptions(enabled: true, strength: bloomStrength));
 }

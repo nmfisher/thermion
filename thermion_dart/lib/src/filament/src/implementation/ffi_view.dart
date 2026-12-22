@@ -246,6 +246,7 @@ class FFIView extends View<Pointer<TView>> {
   }
 
   @override
+  @Deprecated('Resets every other bloom field to the engine default on each call. Use setBloomOptions instead.')
   Future setBloom(bool enabled, double strength) async {
     await withVoidCallback((requestId, cb) {
       View_setBloomJobThread(_app.jobThreadHandle, view, enabled, strength, requestId, cb);

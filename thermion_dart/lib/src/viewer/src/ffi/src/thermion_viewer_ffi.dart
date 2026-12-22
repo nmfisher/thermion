@@ -809,6 +809,7 @@ class ThermionViewerFFI extends ThermionViewer {
 
   //
   @override
+  @Deprecated('Resets every other bloom field to the engine default on each call. Use setBloomOptions instead.')
   Future setBloom(bool enabled, double strength) async {
     View_setBloom(view.getNativeHandle(), enabled, strength);
   }
