@@ -1840,6 +1840,12 @@ extension type GeneratedBindings(NativeLibrary _) implements JSObject {
   );
   external size_t _RenderableManager_getComponentCount(Pointer<TRenderableManager> tRenderableManager);
   external int _RenderableManager_getCulling(Pointer<TRenderableManager> tRenderableManager, EntityId entityId);
+  external void _RenderableManager_getCullingJobThread(
+    Pointer<TJobThread> jobThread,
+    Pointer<TRenderableManager> tRenderableManager,
+    EntityId entityId,
+    Pointer<NativeFunction<void Function(bool)>> callback,
+  );
   external int _RenderableManager_getEnabledAttributesAt(
     Pointer<TRenderableManager> tRenderableManager,
     EntityId entityId,
@@ -7849,6 +7855,21 @@ Dartsize_t RenderableManager_getComponentCount(Pointer<TRenderableManager> tRend
 bool RenderableManager_getCulling(Pointer<TRenderableManager> tRenderableManager, DartEntityId entityId) {
   final result = GeneratedBindings.instance._RenderableManager_getCulling(tRenderableManager.cast(), entityId);
   return result == 1;
+}
+
+void RenderableManager_getCullingJobThread(
+  Pointer<TJobThread> jobThread,
+  Pointer<TRenderableManager> tRenderableManager,
+  DartEntityId entityId,
+  Pointer<NativeFunction<void Function(bool)>> callback,
+) {
+  final result = GeneratedBindings.instance._RenderableManager_getCullingJobThread(
+    jobThread.cast(),
+    tRenderableManager.cast(),
+    entityId,
+    callback.cast(),
+  );
+  return result;
 }
 
 int RenderableManager_getEnabledAttributesAt(

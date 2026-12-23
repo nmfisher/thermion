@@ -667,6 +667,15 @@ namespace thermion
             void (*callback)(bool)
         );
 
+        // Reads the culling flag on the render thread so it cannot race
+        // worker-side renderable component creation/destruction (on web,
+        // THERMION_ENGINE_API_GUARD is a no-op).
+        EMSCRIPTEN_KEEPALIVE void RenderableManager_getCullingJobThread(TJobThread *jobThread,
+            TRenderableManager *tRenderableManager,
+            EntityId entityId,
+            void (*callback)(bool)
+        );
+
         // Shadow flags MUST be applied on the render thread — Filament's
         // RenderableManager/LightManager are not concurrency-safe, so the
         // non-render-thread setters race the renderer and the flags don't take

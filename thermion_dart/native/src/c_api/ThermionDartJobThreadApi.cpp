@@ -3297,6 +3297,21 @@ extern "C"
     auto fut = rt->addTask(lambda);
   }
 
+  EMSCRIPTEN_KEEPALIVE void RenderableManager_getCullingJobThread(TJobThread *jobThread,
+      TRenderableManager *tRenderableManager,
+      EntityId entityId,
+      void (*callback)(bool))
+  {
+    auto *rt = reinterpret_cast<JobThread*>(jobThread);
+    std::packaged_task<void()> lambda(
+        [=]() mutable
+        {
+          bool result = RenderableManager_getCulling(tRenderableManager, entityId);
+          PROXY(callback(result));
+        });
+    auto fut = rt->addTask(lambda);
+  }
+
   // Shadow flags MUST be applied on the render thread — Filament's
   // RenderableManager/LightManager are not concurrency-safe, so the
   // non-render-thread setters race the renderer and the flags don't take

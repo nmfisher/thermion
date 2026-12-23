@@ -3713,6 +3713,21 @@ external int RenderableManager_getComponentCount(ffi.Pointer<TRenderableManager>
 @ffi.Native<ffi.Bool Function(ffi.Pointer<TRenderableManager>, EntityId)>(isLeaf: true)
 external bool RenderableManager_getCulling(ffi.Pointer<TRenderableManager> tRenderableManager, int entityId);
 
+@ffi.Native<
+  ffi.Void Function(
+    ffi.Pointer<TJobThread>,
+    ffi.Pointer<TRenderableManager>,
+    EntityId,
+    ffi.Pointer<ffi.NativeFunction<ffi.Void Function(ffi.Bool)>>,
+  )
+>(isLeaf: true)
+external void RenderableManager_getCullingJobThread(
+  ffi.Pointer<TJobThread> jobThread,
+  ffi.Pointer<TRenderableManager> tRenderableManager,
+  int entityId,
+  ffi.Pointer<ffi.NativeFunction<ffi.Void Function(ffi.Bool)>> callback,
+);
+
 @ffi.Native<ffi.Uint32 Function(ffi.Pointer<TRenderableManager>, EntityId, ffi.Size)>(isLeaf: true)
 external int RenderableManager_getEnabledAttributesAt(
   ffi.Pointer<TRenderableManager> tRenderableManager,
