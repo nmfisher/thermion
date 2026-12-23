@@ -1,5 +1,5 @@
 import 'package:test/test.dart';
-import 'package:thermion_dart/src/filament/src/implementation/ffi_filament_app.dart';
+import 'package:thermion_dart/src/filament/src/implementation/ffi_vertex_buffer.dart';
 import 'package:thermion_dart/thermion_dart.dart';
 
 import 'helpers.dart';
@@ -33,7 +33,7 @@ void main() async {
   }
 
   tearDown(() {
-    FFIFilamentApp.debugOnGeometryBufferLayout = null;
+    FFIVertexBuffer.debugCallRecorder = null;
   });
 
   test('omitted optional attributes match Filament renderable layout and byte counts', () async {
@@ -123,26 +123,26 @@ void main() async {
         final geo = c.build();
         expect(geo.vertexAttributes, c.expectedAttributes, reason: '${c.name}: Geometry.vertexAttributes');
 
-        int? recordedVertexCount;
-        int? recordedBufferCount;
-        List<GeometryBufferSlot>? recordedSlots;
-        FFIFilamentApp.debugOnGeometryBufferLayout = (vertexCount, bufferCount, slots) {
-          recordedVertexCount = vertexCount;
-          recordedBufferCount = bufferCount;
-          recordedSlots = slots;
-        };
+        final recorder = VertexBufferCallRecorder();
+        FFIVertexBuffer.debugCallRecorder = recorder;
 
         final asset = await result.viewer.createGeometry(geo);
         try {
           final enabled = await rm.getEnabledAttributesAt(asset.entity, 0);
           expect(enabled, c.expectedAttributes, reason: '${c.name}: getEnabledAttributesAt');
-          expect(recordedVertexCount, 3, reason: '${c.name}: vertexCount');
-          expect(recordedBufferCount, c.expectedBufferCount, reason: '${c.name}: bufferCount');
+          expect(recorder.vertexCount, 3, reason: '${c.name}: vertexCount');
+          expect(recorder.bufferCount, c.expectedBufferCount, reason: '${c.name}: bufferCount');
+          expect(recorder.attributes.keys.toSet(), c.expectedAttributes, reason: '${c.name}: declared attributes');
+          expect(
+            recorder.uploadBytesByBufferIndex.length,
+            c.expectedBufferCount,
+            reason: '${c.name}: every declared buffer receives an upload',
+          );
 
-          final totalBytes = recordedSlots!.fold<int>(0, (sum, slot) => sum + slot.uploadBytes);
+          final totalBytes = recorder.uploadBytesByBufferIndex.values.fold<int>(0, (sum, bytes) => sum + bytes);
           expect(totalBytes, c.expectedBytesPerVertex * 3, reason: '${c.name}: bytes/vertex');
         } finally {
-          FFIFilamentApp.debugOnGeometryBufferLayout = null;
+          FFIVertexBuffer.debugCallRecorder = null;
           await result.viewer.destroyAsset(asset);
         }
       }
@@ -151,19 +151,17 @@ void main() async {
 
   test('tangents use normalized SHORT4 at 8 bytes per vertex', () async {
     await ViewerBuilder(testHelper).execute((result) async {
-      List<GeometryBufferSlot>? recordedSlots;
-      FFIFilamentApp.debugOnGeometryBufferLayout = (vertexCount, bufferCount, slots) {
-        recordedSlots = slots;
-      };
+      final recorder = VertexBufferCallRecorder();
+      FFIVertexBuffer.debugCallRecorder = recorder;
 
       final asset = await result.viewer.createGeometry(makeTriangle(normals: true));
       try {
-        final tangents = recordedSlots!.singleWhere((s) => s.attribute == VertexAttribute.TANGENTS);
+        final tangents = recorder.attributes[VertexAttribute.TANGENTS]!;
         expect(tangents.type, VertexAttributeType.SHORT4);
-        expect(tangents.normalized, isTrue);
-        expect(tangents.uploadBytes, 3 * 8);
+        expect(recorder.normalizedAttributes, contains(VertexAttribute.TANGENTS));
+        expect(recorder.uploadBytesByBufferIndex[tangents.bufferIndex], 3 * 8);
       } finally {
-        FFIFilamentApp.debugOnGeometryBufferLayout = null;
+        FFIVertexBuffer.debugCallRecorder = null;
         await result.viewer.destroyAsset(asset);
       }
     });
@@ -171,31 +169,25 @@ void main() async {
 
   test('optional attribute gaps pack buffer indices densely', () async {
     await ViewerBuilder(testHelper).execute((result) async {
-      List<GeometryBufferSlot>? recordedSlots;
-      int? recordedBufferCount;
-      FFIFilamentApp.debugOnGeometryBufferLayout = (vertexCount, bufferCount, slots) {
-        recordedBufferCount = bufferCount;
-        recordedSlots = slots;
-      };
+      final recorder = VertexBufferCallRecorder();
+      FFIVertexBuffer.debugCallRecorder = recorder;
 
       final asset = await result.viewer.createGeometry(makeTriangle(uvs1: true, attribute0: true));
       try {
-        expect(recordedBufferCount, 3);
-        expect(recordedSlots!.length, 3);
+        expect(recorder.bufferCount, 3);
+        expect(recorder.attributes.length, 3);
+        expect(recorder.uploadBytesByBufferIndex.length, 3);
 
-        expect(recordedSlots![0].attribute, VertexAttribute.POSITION);
-        expect(recordedSlots![0].bufferIndex, 0);
-        expect(recordedSlots![0].uploadBytes, 12 * 3);
+        expect(recorder.attributes[VertexAttribute.POSITION]!.bufferIndex, 0);
+        expect(recorder.uploadBytesByBufferIndex[0], 12 * 3);
 
-        expect(recordedSlots![1].attribute, VertexAttribute.UV1);
-        expect(recordedSlots![1].bufferIndex, 1);
-        expect(recordedSlots![1].uploadBytes, 8 * 3);
+        expect(recorder.attributes[VertexAttribute.UV1]!.bufferIndex, 1);
+        expect(recorder.uploadBytesByBufferIndex[1], 8 * 3);
 
-        expect(recordedSlots![2].attribute, VertexAttribute.CUSTOM0);
-        expect(recordedSlots![2].bufferIndex, 2);
-        expect(recordedSlots![2].uploadBytes, 16 * 3);
+        expect(recorder.attributes[VertexAttribute.CUSTOM0]!.bufferIndex, 2);
+        expect(recorder.uploadBytesByBufferIndex[2], 16 * 3);
       } finally {
-        FFIFilamentApp.debugOnGeometryBufferLayout = null;
+        FFIVertexBuffer.debugCallRecorder = null;
         await result.viewer.destroyAsset(asset);
       }
     });

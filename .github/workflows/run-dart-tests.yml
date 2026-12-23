@@ -141,6 +141,7 @@ jobs:
             test/light_tests.dart \
             test/entity_tests.dart \
             test/geometry_tests.dart \
+            test/vertex_attribute_layout_test.dart \
             test/viewer_lifecycle_test.dart \
             test/asset_lifecycle_test.dart \
             test/transform_tests.dart \
@@ -187,6 +188,7 @@ jobs:
             test/light_tests.dart `
             test/entity_tests.dart `
             test/geometry_tests.dart `
+            test/vertex_attribute_layout_test.dart `
             test/viewer_lifecycle_test.dart `
             test/asset_lifecycle_test.dart `
             test/transform_tests.dart `

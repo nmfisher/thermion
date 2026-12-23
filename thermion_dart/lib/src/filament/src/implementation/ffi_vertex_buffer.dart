@@ -3,8 +3,38 @@ import '../../../bindings/bindings.dart' as bindings;
 import 'package:thermion_dart/thermion_dart.dart';
 import 'ffi_buffer_object.dart';
 
+/// Records actual calls made to [FFIVertexBufferBuilder] and
+/// [FFIVertexBuffer.setBufferAt] for deterministic layout tests.
+class VertexBufferCallRecorder {
+  int? vertexCount;
+  int? bufferCount;
+  final Map<VertexAttribute, ({int bufferIndex, VertexAttributeType type})> attributes = {};
+  final Set<VertexAttribute> normalizedAttributes = {};
+  final Map<int, int> uploadBytesByBufferIndex = {};
+
+  void recordVertexCount(int count) => vertexCount = count;
+  void recordBufferCount(int count) => bufferCount = count;
+  void recordAttribute(VertexAttribute attribute, int bufferIndex, VertexAttributeType type) {
+    attributes[attribute] = (bufferIndex: bufferIndex, type: type);
+  }
+
+  void recordNormalized(VertexAttribute attribute, bool normalize) {
+    if (normalize) {
+      normalizedAttributes.add(attribute);
+    } else {
+      normalizedAttributes.remove(attribute);
+    }
+  }
+
+  void recordUpload(int bufferIndex, int byteLength) {
+    uploadBytesByBufferIndex[bufferIndex] = byteLength;
+  }
+}
+
 /// FFI implementation of VertexBuffer for native platforms.
 class FFIVertexBuffer extends VertexBuffer {
+  /// Optional test hook capturing actual [setBufferAt] uploads.
+  static VertexBufferCallRecorder? debugCallRecorder;
   final bindings.Pointer<bindings.TVertexBuffer> _ptr;
   final bindings.Pointer<bindings.TEngine> _engine;
   final bindings.Pointer<bindings.TJobThread> _jobThreadHandle;
@@ -57,6 +87,7 @@ class FFIVertexBuffer extends VertexBuffer {
       );
     }
     await data.pass<void>((byteData) {
+      debugCallRecorder?.recordUpload(bufferIndex, byteData.lengthInBytes);
       return withVoidCallback((requestId, cb) {
         bindings.VertexBuffer_setBufferAtJobThread(
           _jobThreadHandle,
@@ -134,12 +165,14 @@ class FFIVertexBufferBuilder implements VertexBufferBuilder {
   @override
   void bufferCount(int count) {
     _checkNotBuilt();
+    FFIVertexBuffer.debugCallRecorder?.recordBufferCount(count);
     bindings.VertexBufferBuilder_bufferCount(_builderPtr!, count);
   }
 
   @override
   void vertexCount(int count) {
     _checkNotBuilt();
+    FFIVertexBuffer.debugCallRecorder?.recordVertexCount(count);
     bindings.VertexBufferBuilder_vertexCount(_builderPtr!, count);
   }
 
@@ -162,6 +195,7 @@ class FFIVertexBufferBuilder implements VertexBufferBuilder {
     final attributeValue = _vertexAttributeToInt(attribute);
     final typeValue = _vertexAttributeTypeToInt(attributeType);
 
+    FFIVertexBuffer.debugCallRecorder?.recordAttribute(attribute, bufferIndex, attributeType);
     bindings.VertexBufferBuilder_attribute(
       _builderPtr!,
       attributeValue,
@@ -176,6 +210,7 @@ class FFIVertexBufferBuilder implements VertexBufferBuilder {
   void normalized(VertexAttribute attribute, {bool normalize = true}) {
     _checkNotBuilt();
     final attributeValue = _vertexAttributeToInt(attribute);
+    FFIVertexBuffer.debugCallRecorder?.recordNormalized(attribute, normalize);
     bindings.VertexBufferBuilder_normalized(_builderPtr!, attributeValue, normalize);
   }
 

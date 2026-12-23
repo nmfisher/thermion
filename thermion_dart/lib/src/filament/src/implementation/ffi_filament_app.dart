@@ -104,10 +104,6 @@ class FFIFilamentApp extends FilamentApp<Pointer> {
 
   static final _logger = Logger("FFIFilamentApp");
 
-  /// Optional test hook invoked by [createGeometry] with the exact vertex
-  /// buffer layout and upload sizes sent to Filament.
-  static void Function(int vertexCount, int bufferCount, List<GeometryBufferSlot> slots)? debugOnGeometryBufferLayout;
-
   /// Feature bitmask reported by the loaded library via
   /// `Thermion_getEnabledFeatures` (c_api/ThermionFeatures.h): bit 0 gltf,
   /// bit 1 ktx, bit 2 image_decoding, bit 3 runtime_materials. Resolved once
@@ -1935,17 +1931,6 @@ class FFIFilamentApp extends FilamentApp<Pointer> {
       await vertexBuffer.setBufferAt(i, slots[i].$4);
     }
 
-    debugOnGeometryBufferLayout?.call(vertexCount, slots.length, [
-      for (var i = 0; i < slots.length; i++)
-        GeometryBufferSlot(
-          attribute: slots[i].$1,
-          bufferIndex: i,
-          type: slots[i].$2,
-          normalized: slots[i].$3,
-          uploadBytes: slots[i].$4.lengthInBytes,
-        ),
-    ]);
-
     // Build index buffer
     final indexBufferBuilder = FFIIndexBufferBuilder(engine, jobThreadHandle);
     indexBufferBuilder.indexCount(geometry.indices.length);
@@ -2219,22 +2204,6 @@ class FFIFilamentApp extends FilamentApp<Pointer> {
     checkSupported(ThermionFeature.gltf, 'parseGltf');
     return FFIGltfMeshData.parse(data, meshName: meshName);
   }
-}
-
-class GeometryBufferSlot {
-  final VertexAttribute attribute;
-  final int bufferIndex;
-  final VertexAttributeType type;
-  final bool normalized;
-  final int uploadBytes;
-
-  const GeometryBufferSlot({
-    required this.attribute,
-    required this.bufferIndex,
-    required this.type,
-    required this.normalized,
-    required this.uploadBytes,
-  });
 }
 
 bool _isFloatTextureFormat(TextureFormat f) {
