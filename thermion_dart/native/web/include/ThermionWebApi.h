@@ -14,7 +14,6 @@ void Thermion_destroyCanvas(const char *canvasSelector);
 // "#thermion_canvas_0"). Called from Engine_create on the engine's render
 // thread; the canvas must have been transferred to that thread.
 EMSCRIPTEN_WEBGL_CONTEXT_HANDLE Thermion_createGLContext(const char *canvasSelector);
-EMSCRIPTEN_WEBGL_CONTEXT_HANDLE Thermion_getGLContext();
 
 // Returns a heap-allocated filament::backend::WebGPUPlatform subclass cast to void*.
 // Ownership transfers to Engine::create, which destroys it when the engine shuts down.
