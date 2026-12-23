@@ -596,7 +596,7 @@ jobs:
             test/runtime_material_${{ matrix.enabled && 'enabled' || 'disabled' }}_test.dart \
             test/material_package_test.dart \
             test/embedded_material_loading_test.dart \
-            test/webgl_context_attributes_browser_test.dart \
+            ${{ matrix.variant == 'main_thread' && 'test/webgl_context_attributes_browser_test.dart' || '' }} \
             ${{ matrix.enabled && 'test/runtime_material_metadata_test.dart test/runtime_material_diagnostics_test.dart' || '' }}
 
   webgpu-chrome-scene:

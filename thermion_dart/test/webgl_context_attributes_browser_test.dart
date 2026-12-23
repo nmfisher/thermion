@@ -4,11 +4,12 @@ library;
 // Browser coverage for #597: the requested WebGL2 context attributes reach the
 // real canvas context created by Engine_create.
 //
-// The attributes can only be read back from the main thread when the engine
-// creates the context on the calling thread (THERMION_WEB_MAIN_THREAD builds).
-// Worker builds transfer the canvas before Emscripten creates its context, and
-// the browser refuses getContext() on a transferred canvas, so those builds
-// skip (the CI runtime-materials-web main-thread leg exercises the assertions).
+// MAIN-THREAD WEB BUILDS ONLY (web_variant: main_thread). The attributes can
+// only be read back when the engine creates the context on the calling thread.
+// Worker builds transfer the canvas before Emscripten creates its context and
+// the browser refuses getContext() on a transferred canvas, so CI runs this
+// file only on the runtime-materials-web main-thread leg. Here a missing or
+// non-WebGL2 context is a failure, not a skip.
 import 'package:test/test.dart';
 import 'package:thermion_dart/src/filament/src/implementation/ffi_filament_app.dart';
 import 'package:thermion_dart/thermion_dart.dart';
@@ -25,17 +26,13 @@ web.HTMLCanvasElement _createCanvas(String id) {
   return canvas;
 }
 
-web.WebGLContextAttributes? _contextAttributes(web.HTMLCanvasElement canvas) {
-  final web.RenderingContext? context;
-  try {
-    context = canvas.getContext('webgl2');
-  } catch (_) {
-    // The canvas was transferred to the render worker; its context is created
-    // in the worker and cannot be inspected from the main thread.
-    return null;
-  }
-  if (context is! web.WebGL2RenderingContext) return null;
-  return context.getContextAttributes();
+web.WebGLContextAttributes _contextAttributes(web.HTMLCanvasElement canvas) {
+  // getContext() returns the context Engine_create already made on this canvas.
+  final context = canvas.getContext('webgl2');
+  expect(context, isA<web.WebGL2RenderingContext>(), reason: 'engine must create a WebGL2 context on the canvas');
+  final attrs = (context as web.WebGL2RenderingContext).getContextAttributes();
+  expect(attrs, isNotNull, reason: 'a live WebGL2 context reports its attributes');
+  return attrs!;
 }
 
 void _expectAttributes(web.WebGLContextAttributes attrs, WebGLContextAttributes expected) {
@@ -50,7 +47,7 @@ void _expectAttributes(web.WebGLContextAttributes attrs, WebGLContextAttributes 
 
 Future<web.HTMLCanvasElement> _createAppOnCanvas(String id, WebGLContextAttributes? attributes) async {
   final canvas = _createCanvas(id);
-  addTearDown(canvas.remove);
+  addTearDown(() => canvas.remove());
   await FFIFilamentApp.create(
     config: FFIFilamentConfig(
       loadResource: loadResourceBytes,
@@ -76,22 +73,12 @@ void main() {
       powerPreference: WebGLPowerPreference.lowPower,
     );
     final canvas = await _createAppOnCanvas('ctx_attrs_custom', attrs);
-    final actual = _contextAttributes(canvas);
-    if (actual == null) {
-      markTestSkipped('Worker engine transfers the canvas; attributes are inspected on the main-thread leg.');
-      return;
-    }
-    _expectAttributes(actual, attrs);
+    _expectAttributes(_contextAttributes(canvas), attrs);
   });
 
   test('omitting WebGLContextAttributes keeps the documented defaults', () async {
     const defaults = WebGLContextAttributes();
     final canvas = await _createAppOnCanvas('ctx_attrs_default', null);
-    final actual = _contextAttributes(canvas);
-    if (actual == null) {
-      markTestSkipped('Worker engine transfers the canvas; attributes are inspected on the main-thread leg.');
-      return;
-    }
-    _expectAttributes(actual, defaults);
+    _expectAttributes(_contextAttributes(canvas), defaults);
   });
 }
