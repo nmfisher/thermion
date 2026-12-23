@@ -4253,6 +4253,17 @@ external void Renderer_setClearOptionsJobThread(
 @ffi.Native<ffi.Void Function(ffi.Pointer<TRenderer>, ffi.Float)>(isLeaf: true)
 external void Renderer_setDisplayInfo(ffi.Pointer<TRenderer> tRenderer, double refreshRate);
 
+@ffi.Native<ffi.Void Function(ffi.Pointer<TJobThread>, ffi.Pointer<TRenderer>, ffi.Float, ffi.Uint32, VoidCallback)>(
+  isLeaf: true,
+)
+external void Renderer_setDisplayInfoJobThread(
+  ffi.Pointer<TJobThread> jobThread,
+  ffi.Pointer<TRenderer> tRenderer,
+  double refreshRate,
+  int requestId,
+  VoidCallback onComplete,
+);
+
 @ffi.Native<ffi.Void Function(ffi.Pointer<TRenderer>, ffi.Float, ffi.Float, ffi.Uint8, ffi.Uint8)>(isLeaf: true)
 external void Renderer_setFrameRateOptions(
   ffi.Pointer<TRenderer> tRenderer,
@@ -5820,6 +5831,21 @@ external ffi.Pointer<TColorGrading> View_getColorGrading(ffi.Pointer<TView> tVie
 @ffi.Native<ffi.Void Function(ffi.Pointer<TView>, ffi.Pointer<TDynamicResolutionOptions>)>(isLeaf: true)
 external void View_getDynamicResolutionOptions(ffi.Pointer<TView> tView, ffi.Pointer<TDynamicResolutionOptions> out);
 
+@ffi.Native<
+  ffi.Void Function(
+    ffi.Pointer<TJobThread>,
+    ffi.Pointer<TView>,
+    ffi.Pointer<TDynamicResolutionOptions>,
+    ffi.Pointer<ffi.NativeFunction<ffi.Void Function(ffi.Size)>>,
+  )
+>(isLeaf: true)
+external void View_getDynamicResolutionOptionsJobThread(
+  ffi.Pointer<TJobThread> jobThread,
+  ffi.Pointer<TView> tView,
+  ffi.Pointer<TDynamicResolutionOptions> out,
+  ffi.Pointer<ffi.NativeFunction<ffi.Void Function(ffi.Size)>> onComplete,
+);
+
 @ffi.Native<TFogOptions Function(ffi.Pointer<TView>)>(isLeaf: true)
 external TFogOptions View_getFogOptions(ffi.Pointer<TView> tView);
 
@@ -5878,6 +5904,19 @@ external bool View_isDitheringEnabled(ffi.Pointer<TView> tView);
 
 @ffi.Native<ffi.Bool Function(ffi.Pointer<TView>)>(isLeaf: true)
 external bool View_isScreenSpaceRefractionEnabled(ffi.Pointer<TView> tView);
+
+@ffi.Native<
+  ffi.Void Function(
+    ffi.Pointer<TJobThread>,
+    ffi.Pointer<TView>,
+    ffi.Pointer<ffi.NativeFunction<ffi.Void Function(ffi.Bool)>>,
+  )
+>(isLeaf: true)
+external void View_isScreenSpaceRefractionEnabledJobThread(
+  ffi.Pointer<TJobThread> jobThread,
+  ffi.Pointer<TView> tView,
+  ffi.Pointer<ffi.NativeFunction<ffi.Void Function(ffi.Bool)>> onComplete,
+);
 
 @ffi.Native<ffi.Bool Function(ffi.Pointer<TView>)>(isLeaf: true)
 external bool View_isStencilBufferEnabled(ffi.Pointer<TView> tView);
@@ -6018,8 +6057,31 @@ external void View_setDitheringEnabledJobThread(
 @ffi.Native<ffi.Void Function(ffi.Pointer<TView>, ffi.Float, ffi.Float)>(isLeaf: true)
 external void View_setDynamicLightingOptions(ffi.Pointer<TView> tView, double zLightNear, double zLightFar);
 
+@ffi.Native<
+  ffi.Void Function(ffi.Pointer<TJobThread>, ffi.Pointer<TView>, ffi.Float, ffi.Float, ffi.Uint32, VoidCallback)
+>(isLeaf: true)
+external void View_setDynamicLightingOptionsJobThread(
+  ffi.Pointer<TJobThread> jobThread,
+  ffi.Pointer<TView> tView,
+  double zLightNear,
+  double zLightFar,
+  int requestId,
+  VoidCallback onComplete,
+);
+
 @ffi.Native<ffi.Void Function(ffi.Pointer<TView>, TDynamicResolutionOptions)>(isLeaf: true)
 external void View_setDynamicResolutionOptions(ffi.Pointer<TView> tView, TDynamicResolutionOptions options);
+
+@ffi.Native<
+  ffi.Void Function(ffi.Pointer<TJobThread>, ffi.Pointer<TView>, TDynamicResolutionOptions, ffi.Uint32, VoidCallback)
+>(isLeaf: true)
+external void View_setDynamicResolutionOptionsJobThread(
+  ffi.Pointer<TJobThread> jobThread,
+  ffi.Pointer<TView> tView,
+  TDynamicResolutionOptions options,
+  int requestId,
+  VoidCallback onComplete,
+);
 
 @ffi.Native<ffi.Void Function(ffi.Pointer<TView>, TFogOptions)>(isLeaf: true)
 external void View_setFogOptions(ffi.Pointer<TView> tView, TFogOptions tFogOptions);
@@ -6184,6 +6246,17 @@ external void View_setSceneJobThread(
 
 @ffi.Native<ffi.Void Function(ffi.Pointer<TView>, ffi.Bool)>(isLeaf: true)
 external void View_setScreenSpaceRefractionEnabled(ffi.Pointer<TView> tView, bool enabled);
+
+@ffi.Native<ffi.Void Function(ffi.Pointer<TJobThread>, ffi.Pointer<TView>, ffi.Bool, ffi.Uint32, VoidCallback)>(
+  isLeaf: true,
+)
+external void View_setScreenSpaceRefractionEnabledJobThread(
+  ffi.Pointer<TJobThread> jobThread,
+  ffi.Pointer<TView> tView,
+  bool enabled,
+  int requestId,
+  VoidCallback onComplete,
+);
 
 @ffi.Native<ffi.Void Function(ffi.Pointer<TView>, ffi.Int)>(isLeaf: true)
 external void View_setShadowType(ffi.Pointer<TView> tView, int shadowType);

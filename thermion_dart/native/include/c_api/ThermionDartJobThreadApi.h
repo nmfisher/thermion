@@ -157,6 +157,7 @@ namespace thermion
             size_t outLength,
             uint32_t requestId,  VoidCallback onComplete);
         EMSCRIPTEN_KEEPALIVE void Renderer_getFrameInfoHistoryJobThread(TJobThread *jobThread, TRenderer *tRenderer, TFrameInfo *out, size_t capacity, void (*onComplete)(size_t));
+        EMSCRIPTEN_KEEPALIVE void Renderer_setDisplayInfoJobThread(TJobThread *jobThread, TRenderer *tRenderer, float refreshRate, uint32_t requestId, VoidCallback onComplete);
 
         EMSCRIPTEN_KEEPALIVE void Material_createInstanceJobThread(TJobThread *jobThread, TMaterial *tMaterial, void (*onComplete)(TMaterialInstance *));
         // Queues Material_compile for `variants` (a TUserVariantFilterBit mask)
@@ -231,6 +232,13 @@ namespace thermion
         EMSCRIPTEN_KEEPALIVE void View_setSoftShadowOptionsJobThread(TJobThread *jobThread, TView *tView, TSoftShadowOptions options, uint32_t requestId, VoidCallback onComplete);
         EMSCRIPTEN_KEEPALIVE void View_setVsmShadowOptionsJobThread(TJobThread *jobThread, TView *tView, TVsmShadowOptions options, uint32_t requestId, VoidCallback onComplete);
         EMSCRIPTEN_KEEPALIVE void View_setTransparentPickingEnabledJobThread(TJobThread *jobThread, TView *tView, bool enabled, uint32_t requestId, VoidCallback onComplete);
+        EMSCRIPTEN_KEEPALIVE void View_setDynamicLightingOptionsJobThread(TJobThread *jobThread, TView *tView, float zLightNear, float zLightFar, uint32_t requestId, VoidCallback onComplete);
+        EMSCRIPTEN_KEEPALIVE void View_setScreenSpaceRefractionEnabledJobThread(TJobThread *jobThread, TView *tView, bool enabled, uint32_t requestId, VoidCallback onComplete);
+        EMSCRIPTEN_KEEPALIVE void View_isScreenSpaceRefractionEnabledJobThread(TJobThread *jobThread, TView *tView, void (*onComplete)(bool));
+        EMSCRIPTEN_KEEPALIVE void View_setDynamicResolutionOptionsJobThread(TJobThread *jobThread, TView *tView, TDynamicResolutionOptions options, uint32_t requestId, VoidCallback onComplete);
+        // Writes the view's current dynamic resolution options into *out on the
+        // job thread, then calls onComplete once with the number of bytes written.
+        EMSCRIPTEN_KEEPALIVE void View_getDynamicResolutionOptionsJobThread(TJobThread *jobThread, TView *tView, TDynamicResolutionOptions *out, void (*onComplete)(size_t));
 
         EMSCRIPTEN_KEEPALIVE void SceneAsset_destroyJobThread(TJobThread *jobThread, TSceneAsset *tSceneAsset, uint32_t requestId,  VoidCallback onComplete);
         EMSCRIPTEN_KEEPALIVE void SceneAsset_createFromFilamentAssetJobThread(TJobThread *jobThread,
