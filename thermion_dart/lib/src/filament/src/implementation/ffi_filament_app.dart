@@ -1853,7 +1853,15 @@ class FFIFilamentApp extends FilamentApp<Pointer> {
     );
   }
 
-  //
+  /// Creates a procedural geometry asset.
+  ///
+  /// Vertex buffer slot 0 is always `POSITION` (`FLOAT3`). Optional attribute
+  /// slots are packed densely in order when present: `TANGENTS` (normalized
+  /// `SHORT4`, if `geometry.hasNormals`), `UV0` (`FLOAT2`, if
+  /// `geometry.hasUVs`), `UV1` (`FLOAT2`, if `geometry.hasUVs1`), `COLOR`
+  /// (`FLOAT4`, if `geometry.hasColors`), and `CUSTOM0` (`FLOAT4`, if
+  /// `geometry.hasAttribute0`). Setting `createDummy*: false` on [Geometry]
+  /// omits those slots and shifts subsequent buffer indices.
   @override
   Future<ThermionAsset> createGeometry(
     Geometry geometry, {
@@ -1864,12 +1872,12 @@ class FFIFilamentApp extends FilamentApp<Pointer> {
     final vertexBufferBuilder = FFIVertexBufferBuilder(engine, jobThreadHandle);
     vertexBufferBuilder.vertexCount(geometry.vertices.length ~/ 3);
 
-    // Calculate buffer count - always include UV0 and COLOR like the native C++
-    // code
+    // Calculate buffer count - only allocate optional attribute slots that are
+    // present (Geometry defaults createDummy* to true for ubershader callers).
     int bufferCount = 1; // Always have positions
-    Float32List? tangentQuaternions;
+    Int16List? tangentQuaternions;
 
-    if (geometry.normals.length > 0) {
+    if (geometry.hasNormals) {
       bufferCount++;
       // Generate tangent space quaternions using SurfaceOrientationBuilder
       final orientationBuilder = FFISurfaceOrientationBuilder();
@@ -1878,7 +1886,7 @@ class FFIFilamentApp extends FilamentApp<Pointer> {
       orientationBuilder.normals(geometry.normals);
 
       // Add UVs if available for better tangent generation
-      if (geometry.uvs.isNotEmpty) {
+      if (geometry.hasUVs) {
         orientationBuilder.uvs(geometry.uvs);
       }
 
@@ -1897,17 +1905,22 @@ class FFIFilamentApp extends FilamentApp<Pointer> {
       // Build the surface orientation
       final surfaceOrientation = await orientationBuilder.build();
 
-      // Extract quaternions in FLOAT4 format
+      // Extract quaternions in normalized SHORT4 format (8 bytes/vert vs 16 for FLOAT4)
       tangentQuaternions =
-          await surfaceOrientation.getQuats(QuaternionFormat.FLOAT4, geometry.vertices.length ~/ 3) as Float32List;
+          await surfaceOrientation.getQuats(QuaternionFormat.SHORT4, geometry.vertices.length ~/ 3) as Int16List;
 
       await surfaceOrientation.destroy();
     }
 
-    bufferCount++; // Always include UV0
-    bufferCount++; // Always include UV1 (ubershader requires two UV sets)
-    bufferCount++; // Always include COLOR
-
+    if (geometry.hasUVs) {
+      bufferCount++;
+    }
+    if (geometry.hasUVs1) {
+      bufferCount++;
+    }
+    if (geometry.hasColors) {
+      bufferCount++;
+    }
     if (geometry.hasAttribute0) {
       bufferCount++;
     }
@@ -1921,21 +1934,28 @@ class FFIFilamentApp extends FilamentApp<Pointer> {
 
     // Tangents attribute (if normals were provided)
     if (tangentQuaternions != null) {
-      vertexBufferBuilder.attribute(VertexAttribute.TANGENTS, currentBufferIndex, VertexAttributeType.FLOAT4);
+      vertexBufferBuilder.attribute(VertexAttribute.TANGENTS, currentBufferIndex, VertexAttributeType.SHORT4);
+      vertexBufferBuilder.normalized(VertexAttribute.TANGENTS);
       currentBufferIndex++;
     }
 
-    // UV0 attribute (always present like the native C++ code)
-    vertexBufferBuilder.attribute(VertexAttribute.UV0, currentBufferIndex, VertexAttributeType.FLOAT2);
-    currentBufferIndex++;
+    // UV0 attribute
+    if (geometry.hasUVs) {
+      vertexBufferBuilder.attribute(VertexAttribute.UV0, currentBufferIndex, VertexAttributeType.FLOAT2);
+      currentBufferIndex++;
+    }
 
-    // UV1 attribute (ubershader requires two UV sets)
-    vertexBufferBuilder.attribute(VertexAttribute.UV1, currentBufferIndex, VertexAttributeType.FLOAT2);
-    currentBufferIndex++;
+    // UV1 attribute
+    if (geometry.hasUVs1) {
+      vertexBufferBuilder.attribute(VertexAttribute.UV1, currentBufferIndex, VertexAttributeType.FLOAT2);
+      currentBufferIndex++;
+    }
 
-    // COLOR attribute (always present like the native C++ code)
-    vertexBufferBuilder.attribute(VertexAttribute.COLOR, currentBufferIndex, VertexAttributeType.FLOAT4);
-    currentBufferIndex++;
+    // COLOR attribute
+    if (geometry.hasColors) {
+      vertexBufferBuilder.attribute(VertexAttribute.COLOR, currentBufferIndex, VertexAttributeType.FLOAT4);
+      currentBufferIndex++;
+    }
 
     if (geometry.hasAttribute0) {
       vertexBufferBuilder.attribute(VertexAttribute.CUSTOM0, currentBufferIndex, VertexAttributeType.FLOAT4);
@@ -1955,22 +1975,22 @@ class FFIFilamentApp extends FilamentApp<Pointer> {
       currentBufferIndex++;
     }
 
-    // Set UV0 data (always present, use zeros if not provided)
-    if (geometry.uvs.length > 0) {
+    // Set UV0 data
+    if (geometry.hasUVs) {
       await vertexBuffer.setBufferAt(currentBufferIndex, geometry.uvs);
+      currentBufferIndex++;
     }
-    currentBufferIndex++;
 
-    // Set UV1 data (always present for ubershader compatibility)
-    if (geometry.uvs1.length > 0) {
+    // Set UV1 data
+    if (geometry.hasUVs1) {
       await vertexBuffer.setBufferAt(currentBufferIndex, geometry.uvs1);
+      currentBufferIndex++;
     }
-    currentBufferIndex++;
 
-    if (geometry.colors.length > 0) {
+    if (geometry.hasColors) {
       await vertexBuffer.setBufferAt(currentBufferIndex, geometry.colors);
+      currentBufferIndex++;
     }
-    currentBufferIndex++;
 
     if (geometry.hasAttribute0) {
       await vertexBuffer.setBufferAt(currentBufferIndex, geometry.attribute0);
