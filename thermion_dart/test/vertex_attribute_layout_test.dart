@@ -138,6 +138,11 @@ void main() async {
             c.expectedBufferCount,
             reason: '${c.name}: every declared buffer receives an upload',
           );
+          expect(
+            recorder.uploadCount,
+            c.expectedBufferCount,
+            reason: '${c.name}: each declared buffer is uploaded exactly once',
+          );
 
           final totalBytes = recorder.uploadBytesByBufferIndex.values.fold<int>(0, (sum, bytes) => sum + bytes);
           expect(totalBytes, c.expectedBytesPerVertex * 3, reason: '${c.name}: bytes/vertex');
@@ -177,6 +182,7 @@ void main() async {
         expect(recorder.bufferCount, 3);
         expect(recorder.attributes.length, 3);
         expect(recorder.uploadBytesByBufferIndex.length, 3);
+        expect(recorder.uploadCount, 3);
 
         expect(recorder.attributes[VertexAttribute.POSITION]!.bufferIndex, 0);
         expect(recorder.uploadBytesByBufferIndex[0], 12 * 3);

@@ -8,6 +8,7 @@ import 'ffi_buffer_object.dart';
 class VertexBufferCallRecorder {
   int? vertexCount;
   int? bufferCount;
+  int uploadCount = 0;
   final Map<VertexAttribute, ({int bufferIndex, VertexAttributeType type})> attributes = {};
   final Set<VertexAttribute> normalizedAttributes = {};
   final Map<int, int> uploadBytesByBufferIndex = {};
@@ -27,6 +28,7 @@ class VertexBufferCallRecorder {
   }
 
   void recordUpload(int bufferIndex, int byteLength) {
+    uploadCount++;
     uploadBytesByBufferIndex[bufferIndex] = byteLength;
   }
 }
