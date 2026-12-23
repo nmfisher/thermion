@@ -2375,6 +2375,21 @@ external ffi.Pointer<TMaterial> MaterialBuilder_build(
   ffi.Pointer<TEngine> tEngine,
 );
 
+@ffi.Native<
+  ffi.Void Function(
+    ffi.Pointer<TJobThread>,
+    ffi.Pointer<TMaterialBuilder>,
+    ffi.Pointer<TEngine>,
+    ffi.Pointer<ffi.NativeFunction<ffi.Void Function(ffi.Pointer<TMaterial>)>>,
+  )
+>(isLeaf: true)
+external void MaterialBuilder_buildJobThread(
+  ffi.Pointer<TJobThread> jobThread,
+  ffi.Pointer<TMaterialBuilder> tBuilder,
+  ffi.Pointer<TEngine> tEngine,
+  ffi.Pointer<ffi.NativeFunction<ffi.Void Function(ffi.Pointer<TMaterial>)>> onComplete,
+);
+
 @ffi.Native<ffi.Void Function(ffi.Pointer<TMaterialBuilder>, ffi.Pointer<ffi.Char>, ffi.Bool)>(isLeaf: true)
 external void MaterialBuilder_constantBool(
   ffi.Pointer<TMaterialBuilder> builder,

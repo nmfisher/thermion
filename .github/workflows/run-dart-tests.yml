@@ -147,6 +147,7 @@ jobs:
             test/dynamic_resolution_options_test.dart \
             test/view_dynamic_lighting_ssr_test.dart \
             test/display_info_test.dart \
+            test/material_builder_test.dart \
             test/transform_tests.dart \
             test/view_tests.dart \
             test/pcss_controls_render_test.dart \
@@ -197,6 +198,7 @@ jobs:
             test/dynamic_resolution_options_test.dart `
             test/view_dynamic_lighting_ssr_test.dart `
             test/display_info_test.dart `
+            test/material_builder_test.dart `
             test/transform_tests.dart `
             test/view_tests.dart `
             test/pcss_controls_render_test.dart `
@@ -316,6 +318,7 @@ jobs:
             test/dynamic_resolution_options_test.dart \
             test/view_dynamic_lighting_ssr_test.dart \
             test/display_info_test.dart \
+            test/material_builder_test.dart \
             test/transform_tests.dart \
             test/image_tests.dart \
             test/overlay_tests.dart \

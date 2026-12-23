@@ -379,12 +379,27 @@ class FFIMaterialBuilder implements MaterialBuilder {
       throw StateError('MaterialBuilder.package() must be called before build().');
     }
     try {
-      final materialPtr = await data.pass<Pointer<TMaterial>>((buffer) {
+      final materialPtr = await data.pass<Pointer<TMaterial>>((buffer) async {
+        // Same preflight as FilamentApp.createMaterial so a stale or
+        // malformed package fails with an actionable FormatException.
+        final actualVersion = Material_getPackageVersion(buffer.address, buffer.length).toInt();
+        if (actualVersion < 0) {
+          throw const FormatException('Invalid material package chunk layout or version metadata.');
+        }
+        final expectedVersion = _app.materialVersion;
+        if (actualVersion != expectedVersion) {
+          throw FormatException(
+            'Material format version $actualVersion is incompatible with expected '
+            'version $expectedVersion. Recompile using matc from the same Filament release as this application.',
+          );
+        }
         MaterialBuilder_package(ptr, buffer.address.cast(), buffer.length);
-        return MaterialBuilder_build(ptr, _app.engine);
+        return withPointerCallback<TMaterial>((cb) {
+          MaterialBuilder_buildJobThread(_app.jobThreadHandle, ptr, _app.engine, cb);
+        });
       });
       if (materialPtr == nullptr) {
-        throw Exception('Failed to build material with MaterialBuilder.');
+        throw StateError('Filament could not create the material.');
       }
       return FFIMaterial(materialPtr, _app);
     } finally {

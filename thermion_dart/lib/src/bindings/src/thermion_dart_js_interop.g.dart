@@ -1157,6 +1157,12 @@ extension type GeneratedBindings(NativeLibrary _) implements JSObject {
   external void _Mat4_destroy(Pointer<TMat4> matrix);
   external Pointer<Float64> _Mat4_getData(Pointer<TMat4> matrix);
   external Pointer<TMaterial> _MaterialBuilder_build(Pointer<TMaterialBuilder> builder, Pointer<TEngine> tEngine);
+  external void _MaterialBuilder_buildJobThread(
+    Pointer<TJobThread> jobThread,
+    Pointer<TMaterialBuilder> tBuilder,
+    Pointer<TEngine> tEngine,
+    Pointer<NativeFunction<void Function(PointerClass<TMaterial>)>> onComplete,
+  );
   external void _MaterialBuilder_constantBool(Pointer<TMaterialBuilder> builder, Pointer<Char> name, bool value);
   external void _MaterialBuilder_constantFloat(Pointer<TMaterialBuilder> builder, Pointer<Char> name, double value);
   external void _MaterialBuilder_constantInt(Pointer<TMaterialBuilder> builder, Pointer<Char> name, int value);
@@ -6222,6 +6228,21 @@ Pointer<Float64> Mat4_getData(Pointer<TMat4> matrix) {
 Pointer<TMaterial> MaterialBuilder_build(Pointer<TMaterialBuilder> builder, Pointer<TEngine> tEngine) {
   final result = GeneratedBindings.instance._MaterialBuilder_build(builder.cast(), tEngine.cast());
   return Pointer<TMaterial>(result);
+}
+
+void MaterialBuilder_buildJobThread(
+  Pointer<TJobThread> jobThread,
+  Pointer<TMaterialBuilder> tBuilder,
+  Pointer<TEngine> tEngine,
+  Pointer<NativeFunction<void Function(Pointer<TMaterial>)>> onComplete,
+) {
+  final result = GeneratedBindings.instance._MaterialBuilder_buildJobThread(
+    jobThread.cast(),
+    tBuilder.cast(),
+    tEngine.cast(),
+    onComplete.cast(),
+  );
+  return result;
 }
 
 void MaterialBuilder_constantBool(Pointer<TMaterialBuilder> builder, Pointer<Char> name, bool value) {

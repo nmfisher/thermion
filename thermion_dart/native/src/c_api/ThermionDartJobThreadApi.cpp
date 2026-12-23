@@ -1192,6 +1192,18 @@ extern "C"
     auto fut = rt->addTask(lambda);
   }
 
+  EMSCRIPTEN_KEEPALIVE void MaterialBuilder_buildJobThread(TJobThread *jobThread, TMaterialBuilder *tBuilder, TEngine *tEngine, void (*onComplete)(TMaterial *))
+  {
+    auto *rt = reinterpret_cast<JobThread*>(jobThread);
+    std::packaged_task<void()> lambda(
+        [=]() mutable
+        {
+          auto *material = MaterialBuilder_build(tBuilder, tEngine);
+          PROXY(onComplete(material));
+        });
+    auto fut = rt->addTask(lambda);
+  }
+
   EMSCRIPTEN_KEEPALIVE void ColorGradingBuilder_createJobThread(TJobThread *jobThread, void (*onComplete)(TColorGradingBuilder *))
   {
     auto *rt = reinterpret_cast<JobThread*>(jobThread);

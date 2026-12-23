@@ -52,6 +52,7 @@ hooks:
           - ../examples/assets/parallax.mat
           - ../examples/assets/proceduralquad.mat
           - ../examples/assets/solidcolor.mat
+          - ../examples/assets/test_constants.mat
           - ../examples/assets/viewspace.mat
         output: ../examples/assets/test_materials
         backends: all
