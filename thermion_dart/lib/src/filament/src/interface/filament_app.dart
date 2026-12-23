@@ -2,6 +2,55 @@ import 'package:thermion_dart/src/filament/src/interface/animation_manager.dart'
 import 'package:thermion_dart/src/filament/src/interface/scene.dart';
 import 'package:thermion_dart/thermion_dart.dart';
 
+/// GPU power preference hint passed when creating a WebGL2 context.
+enum WebGLPowerPreference {
+  /// Let the browser choose (`EM_WEBGL_POWER_PREFERENCE_DEFAULT`).
+  defaultPreference,
+
+  /// Prefer integrated/low-power GPU (`EM_WEBGL_POWER_PREFERENCE_LOW_POWER`).
+  lowPower,
+
+  /// Prefer discrete/high-performance GPU (`EM_WEBGL_POWER_PREFERENCE_HIGH_PERFORMANCE`).
+  highPerformance,
+}
+
+/// Optional WebGL2 default-backbuffer attributes used when creating the engine on web.
+class WebGLContextAttributes {
+  /// Whether the default backbuffer has an alpha channel.
+  ///
+  /// Set to `false` for opaque canvases to avoid browser DOM alpha-compositing.
+  final bool alpha;
+
+  /// Whether the default backbuffer has a depth buffer.
+  ///
+  /// When Filament post-processing is enabled, Filament renders into its own
+  /// offscreen HDR and depth targets and only blits to the default backbuffer,
+  /// so `false` avoids allocating unused backbuffer depth memory. Keep `true`
+  /// if post-processing is disabled (`view.setPostProcessing(false)`).
+  final bool depth;
+
+  /// Whether the default backbuffer has a stencil buffer.
+  final bool stencil;
+
+  /// Whether the default backbuffer is antialiased.
+  final bool antialias;
+
+  /// Whether the default backbuffer contents are preserved after present.
+  final bool preserveDrawingBuffer;
+
+  /// GPU power preference hint for WebGL2 context creation.
+  final WebGLPowerPreference powerPreference;
+
+  const WebGLContextAttributes({
+    this.alpha = true,
+    this.depth = true,
+    this.stencil = true,
+    this.antialias = false,
+    this.preserveDrawingBuffer = false,
+    this.powerPreference = WebGLPowerPreference.highPerformance,
+  });
+}
+
 class FilamentConfig<T, U> {
   final Backend backend;
   Future<Uint8List> Function(String)? loadResource;
@@ -11,6 +60,10 @@ class FilamentConfig<T, U> {
   final int stereoscopicEyeCount;
   final bool disableHandleUseAfterFreeCheck;
 
+  /// Optional WebGL2 context attributes applied before engine creation on web.
+  /// Ignored on native platforms.
+  final WebGLContextAttributes? webglContextAttributes;
+
   FilamentConfig({
     required this.backend,
     required this.loadResource,
@@ -19,6 +72,7 @@ class FilamentConfig<T, U> {
     this.sharedContext,
     this.stereoscopicEyeCount = 1,
     this.disableHandleUseAfterFreeCheck = false,
+    this.webglContextAttributes,
   });
 }
 

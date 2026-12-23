@@ -77,6 +77,7 @@ class FFIFilamentConfig extends FilamentConfig {
     super.platform = null,
     super.sharedContext = null,
     super.uberArchivePath = null,
+    super.webglContextAttributes = null,
   });
 }
 
@@ -228,6 +229,19 @@ class FFIFilamentApp extends FilamentApp<Pointer> {
 
     if (jobThreadHandle == nullptr) {
       throw Exception("Failed to create render thread");
+    }
+
+    if (FILAMENT_WASM && config.webglContextAttributes != null) {
+      final attrs = config.webglContextAttributes!;
+      Thermion_setGLContextAttributes(
+        jobThreadHandle,
+        attrs.alpha,
+        attrs.depth,
+        attrs.stencil,
+        attrs.antialias,
+        attrs.preserveDrawingBuffer,
+        attrs.powerPreference.index,
+      );
     }
 
     final engine = await withPointerCallback<TEngine>(

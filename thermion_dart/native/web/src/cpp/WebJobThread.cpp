@@ -26,6 +26,20 @@ const char* WebJobThread::currentCanvasSelector() {
     return _current ? _current->_canvasSelector.c_str() : nullptr;
 }
 
+void WebJobThread::setGLContextAttributes(const WebGLContextAttributesConfig& attributes) {
+    std::lock_guard<std::mutex> lock(_glContextAttributesMutex);
+    _glContextAttributes = attributes;
+}
+
+WebGLContextAttributesConfig WebJobThread::glContextAttributes() const {
+    std::lock_guard<std::mutex> lock(_glContextAttributesMutex);
+    return _glContextAttributes;
+}
+
+WebGLContextAttributesConfig WebJobThread::currentGLContextAttributes() {
+    return _current ? _current->glContextAttributes() : WebGLContextAttributesConfig{};
+}
+
 // The queues live until the WASM module is unloaded. A completion posted to the
 // browser must survive destruction of its originating JobThread. Wakeups
 // share the same lifetime so executing proxy closures never own a dying queue.

@@ -10,6 +10,20 @@ extern "C" {
 
 void Thermion_setCanvasElementSize(const char *name, int width, int height);
 void Thermion_destroyCanvas(const char *canvasSelector);
+// Configures the WebGL2 context attributes used by Engine_create on [jobThread].
+// powerPreference matches Emscripten's EM_WEBGL_POWER_PREFERENCE_* values:
+// 0 = default, 1 = low-power, 2 = high-performance.
+// Defaults per job thread: alpha=true, depth=true, stencil=true, antialias=false,
+// preserveDrawingBuffer=false, powerPreference=2 (high-performance).
+void Thermion_setGLContextAttributes(
+    TJobThread *jobThread,
+    bool alpha,
+    bool depth,
+    bool stencil,
+    bool antialias,
+    bool preserveDrawingBuffer,
+    int powerPreference);
+
 // Creates a WebGL2 context on the given canvas element (e.g.
 // "#thermion_canvas_0"). Called from Engine_create on the engine's render
 // thread; the canvas must have been transferred to that thread.
