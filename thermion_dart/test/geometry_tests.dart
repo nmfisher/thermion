@@ -150,6 +150,35 @@ void main() async {
     });
   });
 
+  test('default Geometry renders red with unlit ubershader material', () async {
+    await ViewerBuilder(testHelper, viewportDimensions: (width: 128, height: 128))
+        .setRenderTargetEnabled(true)
+        .setBackgroundColor(kBlue)
+        .setCameraLookAt(Vector3(0, 0, 0), focus: Vector3(0, 0, -1))
+        .execute((result) async {
+          final material = await FilamentApp.instance!.createUbershaderMaterialInstance(unlit: true);
+          await material.setParameterFloat4("baseColorFactor", 1.0, 0.0, 0.0, 1.0);
+          await material.setCullingMode(CullingMode.NONE);
+
+          // Defaults keep dummy UV0, UV1, and COLOR so ubershader renders red.
+          final geometry = Geometry(
+            Float32List.fromList([-1, -1, -5, 1, -1, -5, 0, 1, -5]),
+            Uint16List.fromList([0, 1, 2]),
+          );
+          final asset = await result.viewer.createGeometry(geometry, materialInstances: [material]);
+
+          final bytes = (await testHelper.capture(result.viewer.view, "geometry_default_ubershader_red")).values.single;
+          final px = bytes.buffer.asFloat32List(bytes.offsetInBytes, bytes.lengthInBytes ~/ 4);
+          final center = ((64 * 128) + 64) * 4;
+          expect(px[center], greaterThan(0.5));
+          expect(px[center + 1], closeTo(0.0, 0.05));
+          expect(px[center + 2], closeTo(0.0, 0.05));
+
+          await result.viewer.destroyAsset(asset);
+          await material.destroy();
+        });
+  });
+
   test('geometry with unlit (ubershader) material', () async {
     await ViewerBuilder(testHelper).execute((result) async {
       final materialInstance = await FilamentApp.instance!.createUbershaderMaterialInstance(unlit: true);

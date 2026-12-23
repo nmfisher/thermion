@@ -1853,7 +1853,15 @@ class FFIFilamentApp extends FilamentApp<Pointer> {
     );
   }
 
-  //
+  /// Creates a procedural geometry asset.
+  ///
+  /// Vertex buffer slot 0 is always `POSITION` (`FLOAT3`). Optional attribute
+  /// slots are packed densely in order when present: `TANGENTS` (normalized
+  /// `SHORT4`, if `geometry.hasNormals`), `UV0` (`FLOAT2`, if
+  /// `geometry.hasUVs`), `UV1` (`FLOAT2`, if `geometry.hasUVs1`), `COLOR`
+  /// (`FLOAT4`, if `geometry.hasColors`), and `CUSTOM0` (`FLOAT4`, if
+  /// `geometry.hasAttribute0`). Setting `createDummy*: false` on [Geometry]
+  /// omits those slots and shifts subsequent buffer indices.
   @override
   Future<ThermionAsset> createGeometry(
     Geometry geometry, {
