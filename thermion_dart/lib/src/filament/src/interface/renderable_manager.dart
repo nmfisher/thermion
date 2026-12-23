@@ -1,6 +1,18 @@
 import 'package:thermion_dart/src/filament/src/interface/native_handle.dart';
 import 'package:thermion_dart/thermion_dart.dart';
 
+/// Hints to Filament whether a renderable's geometry and bounding box change over time.
+enum GeometryType {
+  /// Dynamic geometry has no restriction on vertex or transform changes.
+  DYNAMIC,
+
+  /// Bounds are static, though vertex positions or transforms may still change within them.
+  STATIC_BOUNDS,
+
+  /// Both geometry and bounding box are static.
+  STATIC,
+}
+
 /// Manager for renderable components in Filament.
 ///
 /// RenderableManager is responsible for managing renderable entities - entities
@@ -433,6 +445,9 @@ abstract class RenderableBuilder {
   /// [primitiveIndex] The primitive index
   /// [enabled] True for global, false for local (default)
   void globalBlendOrderEnabled(int primitiveIndex, bool enabled);
+
+  /// Sets a hint indicating whether this renderable's geometry and bounds change over time.
+  void geometryType(GeometryType type);
 
   /// Specifies the number of draw instances of this renderable.
   ///

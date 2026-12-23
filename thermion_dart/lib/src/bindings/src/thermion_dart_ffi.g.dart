@@ -3574,6 +3574,9 @@ external void RenderableBuilder_geometryNonIndexed(
   int count,
 );
 
+@ffi.Native<ffi.Void Function(ffi.Pointer<TRenderableBuilder>, ffi.UnsignedInt)>(isLeaf: true)
+external void RenderableBuilder_geometryType(ffi.Pointer<TRenderableBuilder> builder, int type);
+
 @ffi.Native<ffi.Void Function(ffi.Pointer<TRenderableBuilder>, ffi.Size, ffi.Bool)>(isLeaf: true)
 external void RenderableBuilder_globalBlendOrderEnabled(
   ffi.Pointer<TRenderableBuilder> builder,
@@ -6683,6 +6686,12 @@ final class TFrameInfo extends ffi.Struct {
 
   @ffi.Int64()
   external int gpuFrameComplete;
+}
+
+sealed class TGeometryType {
+  static const TGEOMETRY_TYPE_DYNAMIC = 0;
+  static const TGEOMETRY_TYPE_STATIC_BOUNDS = 1;
+  static const TGEOMETRY_TYPE_STATIC = 2;
 }
 
 final class TGltfAnimationManager extends ffi.Opaque {}
