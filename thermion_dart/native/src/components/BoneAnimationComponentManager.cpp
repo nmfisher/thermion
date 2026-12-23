@@ -28,6 +28,7 @@ namespace thermion
     void BoneAnimationComponentManager::update(uint64_t frameTimeInNanos)
     {
         TRACE("Updating %d BoneAnimation components at frame time %d", getComponentCount(), frameTimeInNanos);
+        mSkinUploads = 0;
         for (auto it = begin(); it < end(); it++)
         {
             const auto &entity = getEntity(it);
@@ -173,6 +174,7 @@ namespace thermion
             if (updated)
             {
                 target->updateBoneMatrices();
+                mSkinUploads++;
             }
         }
     }

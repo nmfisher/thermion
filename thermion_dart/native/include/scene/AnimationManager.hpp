@@ -1,5 +1,7 @@
 #pragma once
 
+#include <atomic>
+#include <cstdint>
 #include <memory>
 #include <mutex>
 #include <vector>
@@ -152,6 +154,15 @@ namespace thermion
         
         /// @param asset
         void removeMorphAnimationComponent(utils::Entity entity);
+
+        /// Diagnostic: number of skin uploads (updateBoneMatrices calls)
+        /// issued by the most recent update(), across runtime bone
+        /// animations and glTF clip playback. Used by regression tests to
+        /// verify each skin is uploaded at most once per frame.
+        uint32_t getLastUpdateSkinUploadCount() const
+        {
+            return mLastUpdateSkinUploads.load(std::memory_order_relaxed);
+        }
             
 
     private:
@@ -165,5 +176,6 @@ namespace thermion
         // Owners add/remove them via addTickable/removeTickable.
         std::vector<TickableAnimationSystem *> mTickables;
         uint64_t mLastUpdateTime;
+        std::atomic<uint32_t> mLastUpdateSkinUploads{0};
     };
 }

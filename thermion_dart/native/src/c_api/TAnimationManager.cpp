@@ -33,6 +33,11 @@ extern "C"
         animationManager->update(frameTimeInNanos);
     }
 
+    EMSCRIPTEN_KEEPALIVE uint32_t AnimationManager_getLastUpdateSkinUploadCount(TAnimationManager *tAnimationManager) {
+        // Atomic read; no engine state is touched, so no API guard is needed.
+        return reinterpret_cast<AnimationManager *>(tAnimationManager)->getLastUpdateSkinUploadCount();
+    }
+
     EMSCRIPTEN_KEEPALIVE bool AnimationManager_addBoneAnimationComponent(TAnimationManager *tAnimationManager, TSceneAsset *tSceneAsset)
     {
         THERMION_ENGINE_API_GUARD;

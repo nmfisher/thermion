@@ -460,4 +460,12 @@ class FFIAnimationManager extends AnimationManager<Pointer<TAnimationManager>> {
       ),
     );
   }
+
+  /// Diagnostic for regression tests: the number of skin uploads
+  /// (updateBoneMatrices calls) issued by the most recent [update], across
+  /// runtime bone animations and glTF clip playback. Not part of the public
+  /// [AnimationManager] interface.
+  int getLastUpdateSkinUploadCount() {
+    return AnimationManager_getLastUpdateSkinUploadCount(animationManager);
+  }
 }

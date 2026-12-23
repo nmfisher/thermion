@@ -65,7 +65,11 @@ namespace thermion
             void removeAnimationComponent(SceneAsset *target);
             void update(uint64_t frameTimeInNanos); 
 
+            // Skin uploads (updateBoneMatrices calls) issued by the last update().
+            uint32_t skinUploadsLastUpdate() const { return mSkinUploads; }
+
         private:
+            uint32_t mSkinUploads = 0;
             filament::TransformManager &mTransformManager;
             filament::RenderableManager &mRenderableManager;
     };

@@ -387,10 +387,12 @@ namespace thermion
         }
         mMorphAnimationComponentManager->update(frameTimeInNanos);
         mBoneAnimationComponentManager->update(frameTimeInNanos);
+        uint32_t skinUploads = mBoneAnimationComponentManager->skinUploadsLastUpdate();
         for (auto *tickable : mTickables)
         {
-            tickable->finishFrame(*mBoneAnimationComponentManager);
+            skinUploads += tickable->finishFrame(*mBoneAnimationComponentManager);
         }
+        mLastUpdateSkinUploads.store(skinUploads, std::memory_order_relaxed);
         mLastUpdateTime = frameTimeInNanos;
     }
 

@@ -17,6 +17,10 @@ extern "C"
 
 	EMSCRIPTEN_KEEPALIVE void AnimationManager_update(TAnimationManager *tAnimationManager, uint64_t frameTimeInNanos);
 
+	// Diagnostic: skin uploads (updateBoneMatrices calls) issued by the most
+	// recent AnimationManager_update. Lock-free read of an atomic counter.
+	EMSCRIPTEN_KEEPALIVE uint32_t AnimationManager_getLastUpdateSkinUploadCount(TAnimationManager *tAnimationManager);
+
 	EMSCRIPTEN_KEEPALIVE void AnimationManager_addMorphAnimationComponent(TAnimationManager *tAnimationManager, EntityId entityId);
 	EMSCRIPTEN_KEEPALIVE void AnimationManager_removeMorphAnimationComponent(TAnimationManager *tAnimationManager, EntityId entityId);
 	EMSCRIPTEN_KEEPALIVE bool AnimationManager_addBoneAnimationComponent(TAnimationManager *tAnimationManager, TSceneAsset *tSceneAsset);

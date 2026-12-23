@@ -216,14 +216,17 @@ namespace thermion
         mLastUpdateTime = frameTimeInNanos;
     }
 
-    void GltfAnimationComponentManager::finishFrame(BoneAnimationComponentManager& bones) {
+    uint32_t GltfAnimationComponentManager::finishFrame(BoneAnimationComponentManager& bones) {
         std::lock_guard lock(mMutex);
+        uint32_t uploads = 0;
         for (auto entity : mPendingSkins) {
             if (!hasComponent(entity) || bones.updatedSkin(entity)) continue;
             auto& component = elementAt<0>(getInstance(entity));
             component.target->getAnimator()->updateBoneMatrices();
+            uploads++;
         }
         mPendingSkins.clear();
+        return uploads;
     }
 }
 

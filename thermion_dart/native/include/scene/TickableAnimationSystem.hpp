@@ -23,6 +23,7 @@ namespace thermion
         virtual void update(uint64_t frameTimeInNanos) = 0;
 
         // Finalize clip poses only after runtime bone overrides have run.
-        virtual void finishFrame(BoneAnimationComponentManager&) {}
+        // Returns the number of skin uploads (updateBoneMatrices calls) issued.
+        virtual uint32_t finishFrame(BoneAnimationComponentManager&) { return 0; }
     };
 }

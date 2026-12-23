@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:test/test.dart';
+import 'package:thermion_dart/src/filament/src/implementation/ffi_animation_manager.dart';
 import 'package:thermion_dart/thermion_dart.dart';
 import 'helpers.dart';
 
@@ -118,14 +119,19 @@ void main() async {
       await asset.playGltfAnimation(0);
       await animation.update(1);
       await asset.stopGltfAnimation(0);
-      final before = (await testHelper.capture(viewer.view, null)).values.first;
+      // UBYTE so the per-byte tolerance below is a per-channel difference.
+      Future<Uint8List> capture() async =>
+          (await testHelper.capture(viewer.view, null, pixelDataType: PixelDataType.UBYTE)).values.first;
+      final before = await capture();
       final local = transforms.getLocalTransform(joint);
       transforms.setTransform(joint, local..rotateY(pi / 4));
       await animation.update(2);
-      final idle = (await testHelper.capture(viewer.view, null)).values.first;
-      await animation.addGltfAnimationComponent(asset);
+      final idle = await capture();
+      // Public API: the returned future must not complete before the
+      // registration (and its manual skin updates) is active.
+      await asset.addAnimationComponent();
       await animation.update(3);
-      final refreshed = (await testHelper.capture(viewer.view, null)).values.first;
+      final refreshed = await capture();
       int changed(Uint8List a, Uint8List b) {
         var count = 0;
         for (var i = 0; i < a.length; ++i) {
@@ -136,6 +142,68 @@ void main() async {
 
       expect(changed(before, idle), lessThan(100));
       expect(changed(idle, refreshed), greaterThan(100));
+    });
+  });
+
+  test('each skin is uploaded at most once per animation update', () async {
+    await ViewerBuilder(testHelper).execute((result) async {
+      final viewer = result.viewer;
+      final asset = await viewer.loadGltf("${testHelper.assetsDir}/cube_with_morph_targets.glb", addToScene: true);
+      final am = viewer.app.animationManager as FFIAnimationManager;
+
+      var now = 1_000_000_000;
+      // Advance the animation clock and return the skin uploads it issued.
+      Future<int> tick({int ms = 16}) async {
+        now += ms * 1_000_000;
+        await am.update(now);
+        return am.getLastUpdateSkinUploadCount();
+      }
+
+      expect(await tick(), 0, reason: 'no animation registered');
+
+      // Active looping clip.
+      await asset.playGltfAnimation(0, loop: true);
+      expect(await tick(), 1, reason: 'active glTF clip');
+      expect(await tick(), 1, reason: 'active glTF clip');
+
+      // Clip + runtime bone override on the same skin: the override's upload
+      // must replace, not duplicate, the clip's.
+      const numFrames = 60;
+      final frames = <SkeletonTransform>[
+        for (var i = 0; i < numFrames; i++)
+          [
+            (
+              rotation: Quaternion.axisAngle(Vector3(0, 1, 0), (pi / 2) * i / (numFrames - 1)),
+              translation: Vector3.zero(),
+            ),
+          ],
+      ];
+      await asset.addBoneAnimation(
+        BoneAnimationData(["MyBone"], frames, frameLengthInMs: 1000.0 / 60.0, space: Space.Bone),
+        loop: true,
+      );
+      expect(await tick(), 1, reason: 'active clip + runtime bone override');
+      expect(await tick(), 1, reason: 'active clip + runtime bone override');
+
+      await am.removeBoneAnimationComponent(asset);
+      await asset.stopGltfAnimation(0);
+      expect(await tick(), 0, reason: 'clip stopped, override removed');
+
+      // Non-looping clip runs to completion, then goes idle.
+      final durationMs = ((await asset.getGltfAnimationDuration(0)) * 1000).ceil();
+      await asset.playGltfAnimation(0);
+      expect(await tick(), 1, reason: 'clip start');
+      expect(await tick(ms: durationMs + 100), 1, reason: 'clip completion frame');
+      expect(await tick(), 0, reason: 'idle after completion');
+      expect(await tick(), 0, reason: 'idle after completion');
+
+      // Explicit registration keeps refreshing the skin for manual joint edits.
+      await asset.addAnimationComponent();
+      expect(await tick(), 1, reason: 'explicit manual registration');
+      expect(await tick(), 1, reason: 'explicit manual registration');
+
+      await asset.removeAnimationComponent();
+      expect(await tick(), 0, reason: 'registration removed');
     });
   });
 
