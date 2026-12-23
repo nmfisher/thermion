@@ -68,7 +68,8 @@ void main() {
       alpha: false,
       depth: false,
       stencil: false,
-      antialias: false,
+      // Every field differs from the default so an ignored option fails.
+      antialias: true,
       preserveDrawingBuffer: true,
       powerPreference: WebGLPowerPreference.lowPower,
     );
