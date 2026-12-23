@@ -120,9 +120,6 @@ external void AnimationManager_getInverseBindMatrix(
   ffi.Pointer<ffi.Float> out,
 );
 
-@ffi.Native<ffi.Uint32 Function(ffi.Pointer<TAnimationManager>)>(isLeaf: true)
-external int AnimationManager_getLastUpdateSkinUploadCount(ffi.Pointer<TAnimationManager> tAnimationManager);
-
 @ffi.Native<
   ffi.Void Function(ffi.Pointer<TAnimationManager>, ffi.Pointer<TSceneAsset>, EntityId, ffi.Pointer<ffi.Char>, ffi.Int)
 >(isLeaf: true)

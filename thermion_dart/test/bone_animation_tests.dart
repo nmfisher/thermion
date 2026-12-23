@@ -1,9 +1,17 @@
 import 'dart:math';
 
 import 'package:test/test.dart';
-import 'package:thermion_dart/src/filament/src/implementation/ffi_animation_manager.dart';
+// Also re-exports the dart:ffi types used by the @Native hook below.
 import 'package:thermion_dart/thermion_dart.dart';
 import 'helpers.dart';
+
+// Test-only hook (native/include/testing/TTestHooks.h). It is deliberately
+// not in the generated bindings, so bind it here against the same code asset.
+@Native<Uint32 Function(Pointer<Void>)>(
+  symbol: 'AnimationManager_getLastUpdateSkinUploadCount',
+  assetId: 'package:thermion_dart/thermion_dart.dart',
+)
+external int _lastUpdateSkinUploadCount(Pointer<Void> animationManager);
 
 void main() async {
   final testHelper = TestHelper("bone_animation");
@@ -149,14 +157,15 @@ void main() async {
     await ViewerBuilder(testHelper).execute((result) async {
       final viewer = result.viewer;
       final asset = await viewer.loadGltf("${testHelper.assetsDir}/cube_with_morph_targets.glb", addToScene: true);
-      final am = viewer.app.animationManager as FFIAnimationManager;
+      final am = viewer.app.animationManager;
+      final amHandle = (am.getNativeHandle() as Pointer).cast<Void>();
 
       var now = 1_000_000_000;
       // Advance the animation clock and return the skin uploads it issued.
       Future<int> tick({int ms = 16}) async {
         now += ms * 1_000_000;
         await am.update(now);
-        return am.getLastUpdateSkinUploadCount();
+        return _lastUpdateSkinUploadCount(amHandle);
       }
 
       expect(await tick(), 0, reason: 'no animation registered');

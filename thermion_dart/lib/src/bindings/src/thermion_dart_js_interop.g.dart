@@ -81,7 +81,6 @@ extension type GeneratedBindings(NativeLibrary _) implements JSObject {
     int boneIndex,
     Pointer<Float32> out,
   );
-  external int _AnimationManager_getLastUpdateSkinUploadCount(Pointer<TAnimationManager> tAnimationManager);
   external void _AnimationManager_getMorphTargetName(
     Pointer<TAnimationManager> tAnimationManager,
     Pointer<TSceneAsset> sceneAsset,
@@ -3225,11 +3224,6 @@ void AnimationManager_getInverseBindMatrix(
     boneIndex,
     out,
   );
-  return result;
-}
-
-int AnimationManager_getLastUpdateSkinUploadCount(Pointer<TAnimationManager> tAnimationManager) {
-  final result = GeneratedBindings.instance._AnimationManager_getLastUpdateSkinUploadCount(tAnimationManager.cast());
   return result;
 }
 
