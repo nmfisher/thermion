@@ -130,6 +130,26 @@ void main() async {
     });
   });
 
+  test('createGeometry without dummy attributes succeeds', () async {
+    await ViewerBuilder(testHelper).setBackgroundColor(kBlue).execute((result) async {
+      final material = await testHelper.loadViewSpaceMaterial();
+      final geometry = Geometry(
+        Float32List.fromList([-1, -1, -5, 1, -1, -5, 0, 1, -5]),
+        Uint16List.fromList([0, 1, 2]),
+        createDummyColors: false,
+        createDummyUvs: false,
+        createDummyUvs1: false,
+      );
+      expect(geometry.hasUVs, isFalse);
+      expect(geometry.hasUVs1, isFalse);
+      expect(geometry.hasColors, isFalse);
+      final asset = await result.viewer.createGeometry(geometry, materialInstances: [material]);
+      expect(asset.getVertexBuffer()!.getVertexCount(), 3);
+      await result.viewer.destroyAsset(asset);
+      await material.destroy();
+    });
+  });
+
   test('geometry with unlit (ubershader) material', () async {
     await ViewerBuilder(testHelper).execute((result) async {
       final materialInstance = await FilamentApp.instance!.createUbershaderMaterialInstance(unlit: true);
