@@ -1659,6 +1659,13 @@ extension type GeneratedBindings(NativeLibrary _) implements JSObject {
     int requestId,
     VoidCallback onComplete,
   );
+  external void _RenderManager_renderWithResultJobThread(
+    Pointer<TJobThread> jobThread,
+    Pointer<TRenderManager> manager,
+    JSBigInt frameTimeInNanos,
+    int requestId,
+    Pointer<NativeFunction<void Function(int requestId, bool submitted)>> onComplete,
+  );
   external void _RenderManager_setMaterialOverride(
     Pointer<TRenderManager> tRenderManager,
     Pointer<TView> tView,
@@ -7268,6 +7275,23 @@ void RenderManager_renderViewJobThread(
     standalone,
     requestId,
     onComplete as Pointer<NativeFunction<VoidCallbackFunction>>,
+  );
+  return result;
+}
+
+void RenderManager_renderWithResultJobThread(
+  Pointer<TJobThread> jobThread,
+  Pointer<TRenderManager> manager,
+  BigInt frameTimeInNanos,
+  int requestId,
+  Pointer<NativeFunction<void Function(int requestId, bool submitted)>> onComplete,
+) {
+  final result = GeneratedBindings.instance._RenderManager_renderWithResultJobThread(
+    jobThread.cast(),
+    manager.cast(),
+    frameTimeInNanos.toJSBigInt,
+    requestId,
+    onComplete.cast(),
   );
   return result;
 }
@@ -15985,6 +16009,14 @@ extension NativeFunctionPointer36<T extends NativeType> on void Function() {
   Pointer<NativeFunction<void Function()>> addFunction() {
     return Pointer<NativeFunction<void Function()>>(
       NativeLibrary.instance.addFunction<void Function()>(this.toJS, 'v'),
+    ).cast();
+  }
+}
+
+extension NativeFunctionPointer51<T extends NativeType> on void Function(int requestId, bool submitted) {
+  Pointer<NativeFunction<void Function(int requestId, bool submitted)>> addFunction() {
+    return Pointer<NativeFunction<void Function(int requestId, bool submitted)>>(
+      NativeLibrary.instance.addFunction<void Function(int requestId, bool submitted)>(this.toJS, 'vii'),
     ).cast();
   }
 }

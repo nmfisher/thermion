@@ -53,12 +53,19 @@ class _FilamentResourceRollbackFailure implements Exception {
 /// one place so imported platform memory always outlives the Filament render
 /// target that refers to it.
 class NativeTextureSurfaceManager {
+  /// [isWindows] and [isLinux] default to the host platform. Tests on
+  /// another host pass their own predicates to drive the Windows deferred
+  /// render-target path without the Linux native texture marker.
   NativeTextureSurfaceManager({
     required NativeRenderingLifecycleController lifecycle,
     required NativeOptions Function() options,
     PlatformTextureDescriptorAllocator? allocator,
+    bool Function()? isWindows,
+    bool Function()? isLinux,
   }) : _lifecycle = lifecycle,
        _options = options,
+       _isWindows = isWindows ?? _hostIsWindows,
+       _isLinux = isLinux ?? _hostIsLinux,
        registry = NativePlatformTextureDescriptorRegistry(
          pauseRendering: lifecycle.pauseRendering,
          resumeRenderingIfReady: lifecycle.resumeRenderingIfReady,
@@ -72,12 +79,17 @@ class NativeTextureSurfaceManager {
 
   final NativeRenderingLifecycleController _lifecycle;
   final NativeOptions Function() _options;
+  final bool Function() _isWindows;
+  final bool Function() _isLinux;
   final NativePlatformTextureDescriptorRegistry registry;
+
+  static bool _hostIsWindows() => Platform.isWindows;
+  static bool _hostIsLinux() => Platform.isLinux;
 
   /// Linux can notify every registered external texture with one direct FFI
   /// call. Keep this presentation detail here, after the common Dart render
   /// future completes, rather than coupling it to frame scheduling.
-  late final void Function()? _markLinuxTextures = Platform.isLinux
+  late final void Function()? _markLinuxTextures = _isLinux()
       ? _createLinuxTextureMarker()
       : null;
 
@@ -86,8 +98,10 @@ class NativeTextureSurfaceManager {
   final _viewRenderTargets = <View, RenderTarget>{};
 
   // Windows keeps old render targets alive briefly while the native side
-  // blits into a pending replacement image.
-  final _deferredRenderTargets = <(RenderTarget, int)>[];
+  // blits into a pending replacement image. Each entry records its view so
+  // teardown can reap targets whose countdown a stopped render loop will
+  // never finish.
+  final _deferredRenderTargets = <(View, RenderTarget, int)>[];
 
   // A Linux descriptor may need to enter the widget tree before populate()
   // can publish its hardware texture. Staged resize waits on this future
@@ -116,7 +130,16 @@ class NativeTextureSurfaceManager {
 
   /// Notifies live descriptors and reaps render targets deferred by Windows
   /// resize operations.
-  Future<void> onFrameRendered() async {
+  ///
+  /// Both advance on submitted passes only. After a Windows resize the native
+  /// side blits the previous render target's image on the first submitted
+  /// pass and retires it on the second, so the countdown must stay in step
+  /// with publishing: running it on an unsubmitted pass destroys that
+  /// render target (and its imported image) before native code is done with
+  /// it.
+  Future<void> onFrameRendered(bool submitted) async {
+    if (!submitted) return;
+
     final markLinuxTextures = _markLinuxTextures;
     if (markLinuxTextures != null) {
       markLinuxTextures();
@@ -127,12 +150,12 @@ class NativeTextureSurfaceManager {
     if (_deferredRenderTargets.isEmpty) return;
 
     final ready = <RenderTarget>[];
-    final remaining = <(RenderTarget, int)>[];
-    for (final (renderTarget, frames) in _deferredRenderTargets) {
+    final remaining = <(View, RenderTarget, int)>[];
+    for (final (owner, renderTarget, frames) in _deferredRenderTargets) {
       if (frames <= 0) {
         ready.add(renderTarget);
       } else {
-        remaining.add((renderTarget, frames - 1));
+        remaining.add((owner, renderTarget, frames - 1));
       }
     }
     _deferredRenderTargets
@@ -437,8 +460,7 @@ class NativeTextureSurfaceManager {
     int height,
   ) async {
     final options = _options();
-    final useExternalImage =
-        Platform.isWindows || options.backend == Backend.VULKAN;
+    final useExternalImage = _isWindows() || options.backend == Backend.VULKAN;
     final app = FilamentApp.instance;
     if (app == null) {
       throw StateError('Cannot bind a texture after Filament shutdown');
@@ -484,7 +506,7 @@ class NativeTextureSurfaceManager {
     int width,
     int height,
   ) async {
-    if (Platform.isWindows) {
+    if (_isWindows()) {
       return _resizeWindows(texture, view, width, height);
     }
 
@@ -517,9 +539,18 @@ class NativeTextureSurfaceManager {
     return newTexture;
   }
 
+  /// Priming passes attempted before a staged resize is cancelled, and the
+  /// pause between two rejected passes.
+  static const _primingAttempts = 3;
+  static const _primingRetryDelay = Duration(milliseconds: 16);
+
   /// Waits for deferred platform binding, then renders the replacement once
   /// while the scheduler is paused. The widget continues to cover this
   /// texture with the previous descriptor until this future completes.
+  ///
+  /// Throws a [StateError] when no priming pass submitted a frame. The
+  /// texture then holds no valid image and must not be shown; the caller's
+  /// failure path cancels the staged resize and keeps the previous texture.
   Future<void> prepareForPresentation(PlatformTextureDescriptor texture) async {
     final binding = _replacementBindings[texture];
     if (binding == null) return;
@@ -532,10 +563,31 @@ class NativeTextureSurfaceManager {
         if (app == null) {
           throw StateError('Cannot prime a texture after Filament shutdown');
         }
-        await app.render();
+        if (!await _renderUntilSubmitted(app)) {
+          throw StateError(
+            'No render pass submitted a frame while priming the replacement '
+            'texture',
+          );
+        }
         await texture.markTextureFrameAvailable();
       }),
     );
+  }
+
+  /// Renders until one pass submits a frame, or [false] after
+  /// [_primingAttempts] rejected passes.
+  ///
+  /// Filament's beginFrame() rejects a pass it decides should be skipped,
+  /// typically one that follows the previous frame too closely, so each
+  /// retry waits about one display frame. A `null` result means the
+  /// [FilamentApp] does not report submission (web, test doubles); it is
+  /// accepted like a submitted pass.
+  static Future<bool> _renderUntilSubmitted(FilamentApp app) async {
+    for (var attempt = 1; ; attempt++) {
+      if (await app.render() != false) return true;
+      if (attempt >= _primingAttempts) return false;
+      await Future<void>.delayed(_primingRetryDelay);
+    }
   }
 
   /// The old descriptor remains registered until the first Flutter frame
@@ -619,7 +671,7 @@ class NativeTextureSurfaceManager {
 
     _viewRenderTargets[view] = renderTarget;
     if (existingRenderTarget != null) {
-      _deferredRenderTargets.add((existingRenderTarget, 5));
+      _deferredRenderTargets.add((view, existingRenderTarget, 5));
     }
 
     texture.hardwareId = externalImage;
@@ -631,16 +683,49 @@ class NativeTextureSurfaceManager {
   Future<void> destroyForView(View view) {
     return registry.serialized(
       () => _lifecycle.duringTextureMutation(() async {
+        final unregistersTextures = registry.descriptors.any(
+          (descriptor) => descriptor.boundView == view,
+        );
         await registry.destroyBindingsForView(
           view,
           beforeDescriptorDestroy: () => _destroyRenderTargetForView(view),
         );
+        if (unregistersTextures) {
+          await _destroyDeferredRenderTargetsForView(view);
+        }
         _replacementBindings.removeWhere(
           (descriptor, _) =>
               descriptor.boundView == view || descriptor.destroyed,
         );
       }),
     );
+  }
+
+  /// Reaps render targets whose countdown a render loop that stopped after a
+  /// Windows resize will never finish.
+  ///
+  /// Callers must have unregistered the view's Flutter textures first, as
+  /// [destroyForView] does: native code then drops its pending resize swap
+  /// and ignores frame notifications for the unregistered ID, and a retired
+  /// surface can no longer be blitted, so nothing reads these targets'
+  /// images again before Filament frees them.
+  Future<void> _destroyDeferredRenderTargetsForView(View view) async {
+    final reapable = _deferredRenderTargets
+        .where((entry) => entry.$1 == view)
+        .toList();
+    if (reapable.isEmpty) return;
+
+    _deferredRenderTargets.removeWhere((entry) => entry.$1 == view);
+    if (FilamentApp.instance == null) {
+      // The engine owns resources that survived until shutdown.
+      return;
+    }
+    for (final (_, renderTarget, _) in reapable) {
+      await _destroyRenderTargetBestEffort(
+        renderTarget,
+        'reaping a render target deferred by a resize',
+      );
+    }
   }
 
   Future<void> _destroyRenderTargetForView(View view) async {
