@@ -904,6 +904,21 @@ class FFIView extends View<Pointer<TView>> {
     return View_isTransparentPickingEnabled(getNativeHandle());
   }
 
+  @override
+  Future setDynamicLightingOptions(double zLightNear, double zLightFar) async {
+    View_setDynamicLightingOptions(getNativeHandle(), zLightNear, zLightFar);
+  }
+
+  @override
+  Future setScreenSpaceRefractionEnabled(bool enabled) async {
+    View_setScreenSpaceRefractionEnabled(getNativeHandle(), enabled);
+  }
+
+  @override
+  Future<bool> isScreenSpaceRefractionEnabled() async {
+    return View_isScreenSpaceRefractionEnabled(getNativeHandle());
+  }
+
   static Future<View> create(FFIFilamentApp app) async {
     final ptr = await withPointerCallback<TView>(
       (cb) => Engine_createViewJobThread(app.jobThreadHandle, app.engine, cb),

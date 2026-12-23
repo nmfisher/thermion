@@ -366,6 +366,9 @@ EMSCRIPTEN_KEEPALIVE void View_setFogOptions(TView *tView, TFogOptions tFogOptio
 EMSCRIPTEN_KEEPALIVE TFogOptions View_getFogOptions(TView *tView);
 EMSCRIPTEN_KEEPALIVE void View_setTransparentPickingEnabled(TView *tView, bool enabled);
 EMSCRIPTEN_KEEPALIVE bool View_isTransparentPickingEnabled(TView *tView);
+EMSCRIPTEN_KEEPALIVE void View_setDynamicLightingOptions(TView *tView, float zLightNear, float zLightFar);
+EMSCRIPTEN_KEEPALIVE void View_setScreenSpaceRefractionEnabled(TView *tView, bool enabled);
+EMSCRIPTEN_KEEPALIVE bool View_isScreenSpaceRefractionEnabled(TView *tView);
 
 typedef void (*PickCallback)(uint32_t requestId, EntityId entityId, float depth, float fragX, float fragY, float fragZ);
 EMSCRIPTEN_KEEPALIVE void View_pick(TView* tView, uint32_t requestId, uint32_t x, uint32_t y, PickCallback callback);

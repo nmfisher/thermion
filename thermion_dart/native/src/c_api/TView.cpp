@@ -892,6 +892,24 @@ namespace thermion
             return view->isTransparentPickingEnabled();
         }
 
+        EMSCRIPTEN_KEEPALIVE void View_setDynamicLightingOptions(TView* tView, float zLightNear, float zLightFar) {
+            THERMION_ENGINE_API_GUARD;
+            auto view = reinterpret_cast<View *>(tView);
+            view->setDynamicLightingOptions(zLightNear, zLightFar);
+        }
+
+        EMSCRIPTEN_KEEPALIVE void View_setScreenSpaceRefractionEnabled(TView* tView, bool enabled) {
+            THERMION_ENGINE_API_GUARD;
+            auto view = reinterpret_cast<View *>(tView);
+            view->setScreenSpaceRefractionEnabled(enabled);
+        }
+
+        EMSCRIPTEN_KEEPALIVE bool View_isScreenSpaceRefractionEnabled(TView* tView) {
+            THERMION_ENGINE_API_GUARD;
+            auto view = reinterpret_cast<View *>(tView);
+            return view->isScreenSpaceRefractionEnabled();
+        }
+
 #ifdef __cplusplus
     }
 }

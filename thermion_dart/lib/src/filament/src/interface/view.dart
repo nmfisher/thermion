@@ -906,4 +906,13 @@ abstract class View<T> extends NativeHandle<T> {
   ///
   /// Pass `null` to clear any registered override.
   Future setMaterialOverride(MaterialInstance? materialInstance);
+
+  /// Sets the near and far planes used for froxelized dynamic lighting.
+  Future setDynamicLightingOptions(double zLightNear, double zLightFar);
+
+  /// Enables or disables screen-space refraction for this view.
+  Future setScreenSpaceRefractionEnabled(bool enabled);
+
+  /// Returns whether screen-space refraction is enabled for this view.
+  Future<bool> isScreenSpaceRefractionEnabled();
 }
