@@ -176,6 +176,17 @@ abstract class RenderableManager<T> extends NativeHandle<T> {
   /// Returns whether fog is enabled for this renderable.
   bool getFogEnabled(ThermionEntity entity);
 
+  /// Returns the vertex attributes enabled on [primitiveIndex] of [entity].
+  Future<Set<VertexAttribute>> getEnabledAttributesAt(ThermionEntity entity, int primitiveIndex);
+
+  /// Returns vertex attributes required by [materialInstance] that are not
+  /// enabled on [primitiveIndex] of [entity].
+  Future<Set<VertexAttribute>> getMissingAttributes(
+    ThermionEntity entity,
+    int primitiveIndex,
+    MaterialInstance materialInstance,
+  );
+
   // ============================================================================
   // Light channels
   // ============================================================================

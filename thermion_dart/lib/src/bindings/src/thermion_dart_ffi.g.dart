@@ -2546,6 +2546,9 @@ external int MaterialCompiler_getPackageSize(ffi.Pointer<TMaterialCompilerPackag
 @ffi.Native<ffi.Uint8 Function()>(isLeaf: true)
 external int MaterialCompiler_isSupported();
 
+@ffi.Native<ffi.Uint32 Function(ffi.Pointer<TMaterialInstance>)>(isLeaf: true)
+external int MaterialInstance_getRequiredAttributes(ffi.Pointer<TMaterialInstance> materialInstance);
+
 @ffi.Native<ffi.UnsignedInt Function(ffi.Pointer<TMaterialInstance>)>(isLeaf: true)
 external int MaterialInstance_getTransparencyMode(ffi.Pointer<TMaterialInstance> materialInstance);
 
@@ -3665,6 +3668,13 @@ external int RenderableManager_getComponentCount(ffi.Pointer<TRenderableManager>
 
 @ffi.Native<ffi.Bool Function(ffi.Pointer<TRenderableManager>, EntityId)>(isLeaf: true)
 external bool RenderableManager_getCulling(ffi.Pointer<TRenderableManager> tRenderableManager, int entityId);
+
+@ffi.Native<ffi.Uint32 Function(ffi.Pointer<TRenderableManager>, EntityId, ffi.Size)>(isLeaf: true)
+external int RenderableManager_getEnabledAttributesAt(
+  ffi.Pointer<TRenderableManager> tRenderableManager,
+  int entityId,
+  int primitiveIndex,
+);
 
 @ffi.Native<ffi.Bool Function(ffi.Pointer<TRenderableManager>, EntityId)>(isLeaf: true)
 external bool RenderableManager_getFogEnabled(ffi.Pointer<TRenderableManager> tRenderableManager, int entityId);

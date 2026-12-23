@@ -1290,6 +1290,7 @@ extension type GeneratedBindings(NativeLibrary _) implements JSObject {
   /// When 0, MaterialCompiler_compileMaterialSource returns null and callers
   /// should fall back to precompiled .filamat packages.
   external int _MaterialCompiler_isSupported();
+  external int _MaterialInstance_getRequiredAttributes(Pointer<TMaterialInstance> materialInstance);
   external int _MaterialInstance_getTransparencyMode(Pointer<TMaterialInstance> materialInstance);
   external int _MaterialInstance_isStencilWriteEnabled(Pointer<TMaterialInstance> materialInstance);
   external void _MaterialInstance_setCullingMode(Pointer<TMaterialInstance> materialInstance, int culling);
@@ -1828,6 +1829,11 @@ extension type GeneratedBindings(NativeLibrary _) implements JSObject {
   );
   external size_t _RenderableManager_getComponentCount(Pointer<TRenderableManager> tRenderableManager);
   external int _RenderableManager_getCulling(Pointer<TRenderableManager> tRenderableManager, EntityId entityId);
+  external int _RenderableManager_getEnabledAttributesAt(
+    Pointer<TRenderableManager> tRenderableManager,
+    EntityId entityId,
+    size_t primitiveIndex,
+  );
   external int _RenderableManager_getFogEnabled(Pointer<TRenderableManager> tRenderableManager, EntityId entityId);
   external int _RenderableManager_getLayerMask(Pointer<TRenderableManager> tRenderableManager, EntityId entityId);
   external int _RenderableManager_getLightChannel(
@@ -6337,6 +6343,11 @@ int MaterialCompiler_isSupported() {
   return result;
 }
 
+int MaterialInstance_getRequiredAttributes(Pointer<TMaterialInstance> materialInstance) {
+  final result = GeneratedBindings.instance._MaterialInstance_getRequiredAttributes(materialInstance.cast());
+  return result;
+}
+
 int MaterialInstance_getTransparencyMode(Pointer<TMaterialInstance> materialInstance) {
   final result = GeneratedBindings.instance._MaterialInstance_getTransparencyMode(materialInstance.cast());
   return result;
@@ -7718,6 +7729,19 @@ Dartsize_t RenderableManager_getComponentCount(Pointer<TRenderableManager> tRend
 bool RenderableManager_getCulling(Pointer<TRenderableManager> tRenderableManager, DartEntityId entityId) {
   final result = GeneratedBindings.instance._RenderableManager_getCulling(tRenderableManager.cast(), entityId);
   return result == 1;
+}
+
+int RenderableManager_getEnabledAttributesAt(
+  Pointer<TRenderableManager> tRenderableManager,
+  DartEntityId entityId,
+  Dartsize_t primitiveIndex,
+) {
+  final result = GeneratedBindings.instance._RenderableManager_getEnabledAttributesAt(
+    tRenderableManager.cast(),
+    entityId,
+    primitiveIndex,
+  );
+  return result;
 }
 
 bool RenderableManager_getFogEnabled(Pointer<TRenderableManager> tRenderableManager, DartEntityId entityId) {

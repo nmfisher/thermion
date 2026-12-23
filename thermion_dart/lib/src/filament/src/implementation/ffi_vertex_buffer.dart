@@ -200,25 +200,7 @@ class FFIVertexBufferBuilder implements VertexBufferBuilder {
     return FFIVertexBuffer.callerOwned(vertexBufferPtr, _engine, _jobThreadHandle, storageMode: storageMode);
   }
 
-  int _vertexAttributeToInt(VertexAttribute attribute) {
-    return switch (attribute) {
-      VertexAttribute.POSITION => 0,
-      VertexAttribute.TANGENTS => 1,
-      VertexAttribute.COLOR => 2,
-      VertexAttribute.UV0 => 3,
-      VertexAttribute.UV1 => 4,
-      VertexAttribute.BONE_INDICES => 5,
-      VertexAttribute.BONE_WEIGHTS => 6,
-      VertexAttribute.CUSTOM0 => 8,
-      VertexAttribute.CUSTOM1 => 9,
-      VertexAttribute.CUSTOM2 => 10,
-      VertexAttribute.CUSTOM3 => 11,
-      VertexAttribute.CUSTOM4 => 12,
-      VertexAttribute.CUSTOM5 => 13,
-      VertexAttribute.CUSTOM6 => 14,
-      VertexAttribute.CUSTOM7 => 15,
-    };
-  }
+  int _vertexAttributeToInt(VertexAttribute attribute) => vertexAttributeToFilamentId(attribute);
 
   int _vertexAttributeTypeToInt(VertexAttributeType type) {
     return switch (type) {
@@ -250,6 +232,37 @@ class FFIVertexBufferBuilder implements VertexBufferBuilder {
       VertexAttributeType.HALF4 => 25, // TVERTEXATTRIBUTE_TYPE_HALF4
     };
   }
+}
+
+int vertexAttributeToFilamentId(VertexAttribute attribute) {
+  return switch (attribute) {
+    VertexAttribute.POSITION => 0,
+    VertexAttribute.TANGENTS => 1,
+    VertexAttribute.COLOR => 2,
+    VertexAttribute.UV0 => 3,
+    VertexAttribute.UV1 => 4,
+    VertexAttribute.BONE_INDICES => 5,
+    VertexAttribute.BONE_WEIGHTS => 6,
+    VertexAttribute.CUSTOM0 => 8,
+    VertexAttribute.CUSTOM1 => 9,
+    VertexAttribute.CUSTOM2 => 10,
+    VertexAttribute.CUSTOM3 => 11,
+    VertexAttribute.CUSTOM4 => 12,
+    VertexAttribute.CUSTOM5 => 13,
+    VertexAttribute.CUSTOM6 => 14,
+    VertexAttribute.CUSTOM7 => 15,
+  };
+}
+
+Set<VertexAttribute> vertexAttributesFromBitmask(int bitmask) {
+  final result = <VertexAttribute>{};
+  for (final attribute in VertexAttribute.values) {
+    final bit = 1 << vertexAttributeToFilamentId(attribute);
+    if ((bitmask & bit) != 0) {
+      result.add(attribute);
+    }
+  }
+  return result;
 }
 
 VertexBufferStorageMode vertexBufferStorageModeFromNative(int storageMode) {
