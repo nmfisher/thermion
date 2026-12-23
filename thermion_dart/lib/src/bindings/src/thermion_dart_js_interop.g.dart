@@ -2890,6 +2890,7 @@ extension type GeneratedBindings(NativeLibrary _) implements JSObject {
   external int _View_getVisibleRenderableCount(Pointer<TView> view);
   external void _View_getVsmShadowOptions(Pointer<TVsmShadowOptions> TVsmShadowOptions_out, Pointer<TView> tView);
   external int _View_isDitheringEnabled(Pointer<TView> tView);
+  external int _View_isScreenSpaceRefractionEnabled(Pointer<TView> tView);
   external int _View_isStencilBufferEnabled(Pointer<TView> tView);
   external int _View_isTransparentPickingEnabled(Pointer<TView> tView);
   external void _View_pick(Pointer<TView> tView, int requestId, int x, int y, PickCallback callback);
@@ -2968,6 +2969,7 @@ extension type GeneratedBindings(NativeLibrary _) implements JSObject {
     int requestId,
     VoidCallback onComplete,
   );
+  external void _View_setDynamicLightingOptions(Pointer<TView> tView, double zLightNear, double zLightFar);
   external void _View_setFogOptions(Pointer<TView> tView, Pointer<TFogOptions> tFogOptionsPtr);
   external void _View_setFogOptionsJobThread(
     Pointer<TJobThread> jobThread,
@@ -3060,6 +3062,7 @@ extension type GeneratedBindings(NativeLibrary _) implements JSObject {
     int requestId,
     VoidCallback onComplete,
   );
+  external void _View_setScreenSpaceRefractionEnabled(Pointer<TView> tView, bool enabled);
   external void _View_setShadowType(Pointer<TView> tView, int shadowType);
   external void _View_setShadowTypeJobThread(
     Pointer<TJobThread> jobThread,
@@ -10564,6 +10567,11 @@ bool View_isDitheringEnabled(Pointer<TView> tView) {
   return result == 1;
 }
 
+bool View_isScreenSpaceRefractionEnabled(Pointer<TView> tView) {
+  final result = GeneratedBindings.instance._View_isScreenSpaceRefractionEnabled(tView.cast());
+  return result == 1;
+}
+
 bool View_isStencilBufferEnabled(Pointer<TView> tView) {
   final result = GeneratedBindings.instance._View_isStencilBufferEnabled(tView.cast());
   return result == 1;
@@ -10787,6 +10795,11 @@ void View_setDitheringEnabledJobThread(
     requestId,
     onComplete as Pointer<NativeFunction<VoidCallbackFunction>>,
   );
+  return result;
+}
+
+void View_setDynamicLightingOptions(Pointer<TView> tView, double zLightNear, double zLightFar) {
+  final result = GeneratedBindings.instance._View_setDynamicLightingOptions(tView.cast(), zLightNear, zLightFar);
   return result;
 }
 
@@ -11035,6 +11048,11 @@ void View_setSceneJobThread(
     requestId,
     onComplete as Pointer<NativeFunction<VoidCallbackFunction>>,
   );
+  return result;
+}
+
+void View_setScreenSpaceRefractionEnabled(Pointer<TView> tView, bool enabled) {
+  final result = GeneratedBindings.instance._View_setScreenSpaceRefractionEnabled(tView.cast(), enabled);
   return result;
 }
 

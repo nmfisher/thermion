@@ -5817,6 +5817,9 @@ external TVsmShadowOptions View_getVsmShadowOptions(ffi.Pointer<TView> tView);
 external bool View_isDitheringEnabled(ffi.Pointer<TView> tView);
 
 @ffi.Native<ffi.Bool Function(ffi.Pointer<TView>)>(isLeaf: true)
+external bool View_isScreenSpaceRefractionEnabled(ffi.Pointer<TView> tView);
+
+@ffi.Native<ffi.Bool Function(ffi.Pointer<TView>)>(isLeaf: true)
 external bool View_isStencilBufferEnabled(ffi.Pointer<TView> tView);
 
 @ffi.Native<ffi.Bool Function(ffi.Pointer<TView>)>(isLeaf: true)
@@ -5951,6 +5954,9 @@ external void View_setDitheringEnabledJobThread(
   int requestId,
   VoidCallback onComplete,
 );
+
+@ffi.Native<ffi.Void Function(ffi.Pointer<TView>, ffi.Float, ffi.Float)>(isLeaf: true)
+external void View_setDynamicLightingOptions(ffi.Pointer<TView> tView, double zLightNear, double zLightFar);
 
 @ffi.Native<ffi.Void Function(ffi.Pointer<TView>, TFogOptions)>(isLeaf: true)
 external void View_setFogOptions(ffi.Pointer<TView> tView, TFogOptions tFogOptions);
@@ -6112,6 +6118,9 @@ external void View_setSceneJobThread(
   int requestId,
   VoidCallback onComplete,
 );
+
+@ffi.Native<ffi.Void Function(ffi.Pointer<TView>, ffi.Bool)>(isLeaf: true)
+external void View_setScreenSpaceRefractionEnabled(ffi.Pointer<TView> tView, bool enabled);
 
 @ffi.Native<ffi.Void Function(ffi.Pointer<TView>, ffi.Int)>(isLeaf: true)
 external void View_setShadowType(ffi.Pointer<TView> tView, int shadowType);
