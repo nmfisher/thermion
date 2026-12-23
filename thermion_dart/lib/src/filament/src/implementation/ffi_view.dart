@@ -906,47 +906,91 @@ class FFIView extends View<Pointer<TView>> {
 
   @override
   Future setDynamicLightingOptions(double zLightNear, double zLightFar) async {
-    View_setDynamicLightingOptions(getNativeHandle(), zLightNear, zLightFar);
+    await withVoidCallback(
+      (requestId, cb) => View_setDynamicLightingOptionsJobThread(
+        _app.jobThreadHandle,
+        getNativeHandle(),
+        zLightNear,
+        zLightFar,
+        requestId,
+        cb,
+      ),
+    );
   }
 
   @override
   Future setScreenSpaceRefractionEnabled(bool enabled) async {
-    View_setScreenSpaceRefractionEnabled(getNativeHandle(), enabled);
+    await withVoidCallback(
+      (requestId, cb) => View_setScreenSpaceRefractionEnabledJobThread(
+        _app.jobThreadHandle,
+        getNativeHandle(),
+        enabled,
+        requestId,
+        cb,
+      ),
+    );
   }
 
   @override
   Future<bool> isScreenSpaceRefractionEnabled() async {
-    return View_isScreenSpaceRefractionEnabled(getNativeHandle());
+    return withBoolCallback(
+      (cb) => View_isScreenSpaceRefractionEnabledJobThread(_app.jobThreadHandle, getNativeHandle(), cb),
+    );
   }
 
   @override
   Future setDynamicResolutionOptions(DynamicResolutionOptions options) async {
-    final cOptions = StructAllocator.create<TDynamicResolutionOptions>();
-    cOptions.minScaleX = options.minScaleX;
-    cOptions.minScaleY = options.minScaleY;
-    cOptions.maxScaleX = options.maxScaleX;
-    cOptions.maxScaleY = options.maxScaleY;
-    cOptions.sharpness = options.sharpness;
-    cOptions.enabled = options.enabled;
-    cOptions.homogeneousScaling = options.homogeneousScaling;
-    cOptions.quality = options.quality.index;
-    View_setDynamicResolutionOptions(getNativeHandle(), cOptions);
+    // Heap-allocate instead of StructAllocator.create: on web that is an
+    // unbalanced stackAlloc, leaking stack space on every call. The job
+    // thread entry point takes the struct by value, so the buffer can be
+    // released once the queued call has completed.
+    final cOptionsPtr = allocate<TDynamicResolutionOptions>(sizeOf<TDynamicResolutionOptions>());
+    try {
+      // Indexed access resolves to Pointer's [] natively and to the generated
+      // extension's [] on web, where Pointer has no `ref`.
+      final cOptions = cOptionsPtr[0];
+      cOptions.minScaleX = options.minScaleX;
+      cOptions.minScaleY = options.minScaleY;
+      cOptions.maxScaleX = options.maxScaleX;
+      cOptions.maxScaleY = options.maxScaleY;
+      cOptions.sharpness = options.sharpness;
+      cOptions.enabled = options.enabled;
+      cOptions.homogeneousScaling = options.homogeneousScaling;
+      cOptions.quality = options.quality.index;
+      await withVoidCallback(
+        (requestId, cb) =>
+            View_setDynamicResolutionOptionsJobThread(_app.jobThreadHandle, getNativeHandle(), cOptions, requestId, cb),
+      );
+    } finally {
+      free(cOptionsPtr);
+    }
   }
 
   @override
   Future<DynamicResolutionOptions> getDynamicResolutionOptions() async {
-    final out = StructAllocator.create<TDynamicResolutionOptions>();
-    View_getDynamicResolutionOptions(getNativeHandle(), out.address);
-    return DynamicResolutionOptions(
-      minScaleX: out.minScaleX,
-      minScaleY: out.minScaleY,
-      maxScaleX: out.maxScaleX,
-      maxScaleY: out.maxScaleY,
-      sharpness: out.sharpness,
-      enabled: out.enabled,
-      homogeneousScaling: out.homogeneousScaling,
-      quality: QualityLevel.values[out.quality],
-    );
+    // The struct is filled in on the job thread before the completion callback
+    // is dispatched, so it is complete once withSizeCallback returns.
+    final out = allocate<TDynamicResolutionOptions>(sizeOf<TDynamicResolutionOptions>());
+    try {
+      await withSizeCallback(
+        (callback) => View_getDynamicResolutionOptionsJobThread(_app.jobThreadHandle, getNativeHandle(), out, callback),
+      );
+      // Indexed access resolves to Pointer's [] natively and to the generated
+      // extension's [] on web, where Pointer has no `ref`.
+      final tOptions = out[0];
+      return DynamicResolutionOptions(
+        minScaleX: tOptions.minScaleX,
+        minScaleY: tOptions.minScaleY,
+        maxScaleX: tOptions.maxScaleX,
+        maxScaleY: tOptions.maxScaleY,
+        sharpness: tOptions.sharpness,
+        enabled: tOptions.enabled,
+        homogeneousScaling: tOptions.homogeneousScaling,
+        quality: QualityLevel.values[tOptions.quality],
+      );
+    } finally {
+      free(out);
+    }
   }
 
   static Future<View> create(FFIFilamentApp app) async {

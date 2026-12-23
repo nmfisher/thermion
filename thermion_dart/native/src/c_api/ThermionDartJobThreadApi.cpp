@@ -833,6 +833,18 @@ extern "C"
     auto fut = rt->addTask(lambda);
   }
 
+  EMSCRIPTEN_KEEPALIVE void Renderer_setDisplayInfoJobThread(TJobThread *jobThread, TRenderer *tRenderer, float refreshRate, uint32_t requestId, VoidCallback onComplete)
+  {
+    auto *rt = reinterpret_cast<JobThread*>(jobThread);
+    std::packaged_task<void()> lambda(
+        [=]
+        {
+          Renderer_setDisplayInfo(tRenderer, refreshRate);
+          PROXY(onComplete(requestId));
+        });
+    auto fut = rt->addTask(lambda);
+  }
+
   EMSCRIPTEN_KEEPALIVE bool Material_createBuiltInJobThread(TJobThread *jobThread, TEngine *engine, TBuiltInMaterial id, void (*onComplete)(TMaterial *))
   {
     const auto factory = builtInMaterialFactory(id);
@@ -1739,6 +1751,66 @@ extern "C"
         {
           View_setTransparentPickingEnabled(tView, enabled);
           PROXY(onComplete(requestId));
+        });
+    auto fut = rt->addTask(lambda);
+  }
+
+  EMSCRIPTEN_KEEPALIVE void View_setDynamicLightingOptionsJobThread(TJobThread *jobThread, TView *tView, float zLightNear, float zLightFar, uint32_t requestId, VoidCallback onComplete)
+  {
+    auto *rt = reinterpret_cast<JobThread*>(jobThread);
+    std::packaged_task<void()> lambda(
+        [=]
+        {
+          View_setDynamicLightingOptions(tView, zLightNear, zLightFar);
+          PROXY(onComplete(requestId));
+        });
+    auto fut = rt->addTask(lambda);
+  }
+
+  EMSCRIPTEN_KEEPALIVE void View_setScreenSpaceRefractionEnabledJobThread(TJobThread *jobThread, TView *tView, bool enabled, uint32_t requestId, VoidCallback onComplete)
+  {
+    auto *rt = reinterpret_cast<JobThread*>(jobThread);
+    std::packaged_task<void()> lambda(
+        [=]
+        {
+          View_setScreenSpaceRefractionEnabled(tView, enabled);
+          PROXY(onComplete(requestId));
+        });
+    auto fut = rt->addTask(lambda);
+  }
+
+  EMSCRIPTEN_KEEPALIVE void View_isScreenSpaceRefractionEnabledJobThread(TJobThread *jobThread, TView *tView, void (*onComplete)(bool))
+  {
+    auto *rt = reinterpret_cast<JobThread*>(jobThread);
+    std::packaged_task<void()> lambda(
+        [=]() mutable
+        {
+          bool result = View_isScreenSpaceRefractionEnabled(tView);
+          PROXY(onComplete(result));
+        });
+    auto fut = rt->addTask(lambda);
+  }
+
+  EMSCRIPTEN_KEEPALIVE void View_setDynamicResolutionOptionsJobThread(TJobThread *jobThread, TView *tView, TDynamicResolutionOptions options, uint32_t requestId, VoidCallback onComplete)
+  {
+    auto *rt = reinterpret_cast<JobThread*>(jobThread);
+    std::packaged_task<void()> lambda(
+        [=]
+        {
+          View_setDynamicResolutionOptions(tView, options);
+          PROXY(onComplete(requestId));
+        });
+    auto fut = rt->addTask(lambda);
+  }
+
+  EMSCRIPTEN_KEEPALIVE void View_getDynamicResolutionOptionsJobThread(TJobThread *jobThread, TView *tView, TDynamicResolutionOptions *out, void (*onComplete)(size_t))
+  {
+    auto *rt = reinterpret_cast<JobThread*>(jobThread);
+    std::packaged_task<void()> lambda(
+        [=]() mutable
+        {
+          View_getDynamicResolutionOptions(tView, out);
+          PROXY(onComplete(sizeof(TDynamicResolutionOptions)));
         });
     auto fut = rt->addTask(lambda);
   }

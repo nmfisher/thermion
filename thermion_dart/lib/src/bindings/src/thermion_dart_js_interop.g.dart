@@ -2127,6 +2127,13 @@ extension type GeneratedBindings(NativeLibrary _) implements JSObject {
     VoidCallback onComplete,
   );
   external void _Renderer_setDisplayInfo(Pointer<TRenderer> tRenderer, double refreshRate);
+  external void _Renderer_setDisplayInfoJobThread(
+    Pointer<TJobThread> jobThread,
+    Pointer<TRenderer> tRenderer,
+    double refreshRate,
+    int requestId,
+    VoidCallback onComplete,
+  );
   external void _Renderer_setFrameRateOptions(
     Pointer<TRenderer> tRenderer,
     double headRoomRatio,
@@ -2891,6 +2898,12 @@ extension type GeneratedBindings(NativeLibrary _) implements JSObject {
   external Pointer<TCamera> _View_getCamera(Pointer<TView> tView);
   external Pointer<TColorGrading> _View_getColorGrading(Pointer<TView> tView);
   external void _View_getDynamicResolutionOptions(Pointer<TView> tView, Pointer<TDynamicResolutionOptions> out);
+  external void _View_getDynamicResolutionOptionsJobThread(
+    Pointer<TJobThread> jobThread,
+    Pointer<TView> tView,
+    Pointer<TDynamicResolutionOptions> out,
+    Pointer<NativeFunction<void Function(size_t)>> onComplete,
+  );
   external void _View_getFogOptions(Pointer<TFogOptions> TFogOptions_out, Pointer<TView> tView);
   external int _View_getMotionVectorsEnabled(Pointer<TView> tView);
   external void _View_getMultiSampleAntiAliasingOptions(
@@ -2918,6 +2931,11 @@ extension type GeneratedBindings(NativeLibrary _) implements JSObject {
   external void _View_getVsmShadowOptions(Pointer<TVsmShadowOptions> TVsmShadowOptions_out, Pointer<TView> tView);
   external int _View_isDitheringEnabled(Pointer<TView> tView);
   external int _View_isScreenSpaceRefractionEnabled(Pointer<TView> tView);
+  external void _View_isScreenSpaceRefractionEnabledJobThread(
+    Pointer<TJobThread> jobThread,
+    Pointer<TView> tView,
+    Pointer<NativeFunction<void Function(bool)>> onComplete,
+  );
   external int _View_isStencilBufferEnabled(Pointer<TView> tView);
   external int _View_isTransparentPickingEnabled(Pointer<TView> tView);
   external void _View_pick(Pointer<TView> tView, int requestId, int x, int y, PickCallback callback);
@@ -2997,7 +3015,22 @@ extension type GeneratedBindings(NativeLibrary _) implements JSObject {
     VoidCallback onComplete,
   );
   external void _View_setDynamicLightingOptions(Pointer<TView> tView, double zLightNear, double zLightFar);
+  external void _View_setDynamicLightingOptionsJobThread(
+    Pointer<TJobThread> jobThread,
+    Pointer<TView> tView,
+    double zLightNear,
+    double zLightFar,
+    int requestId,
+    VoidCallback onComplete,
+  );
   external void _View_setDynamicResolutionOptions(Pointer<TView> tView, Pointer<TDynamicResolutionOptions> optionsPtr);
+  external void _View_setDynamicResolutionOptionsJobThread(
+    Pointer<TJobThread> jobThread,
+    Pointer<TView> tView,
+    Pointer<TDynamicResolutionOptions> optionsPtr,
+    int requestId,
+    VoidCallback onComplete,
+  );
   external void _View_setFogOptions(Pointer<TView> tView, Pointer<TFogOptions> tFogOptionsPtr);
   external void _View_setFogOptionsJobThread(
     Pointer<TJobThread> jobThread,
@@ -3091,6 +3124,13 @@ extension type GeneratedBindings(NativeLibrary _) implements JSObject {
     VoidCallback onComplete,
   );
   external void _View_setScreenSpaceRefractionEnabled(Pointer<TView> tView, bool enabled);
+  external void _View_setScreenSpaceRefractionEnabledJobThread(
+    Pointer<TJobThread> jobThread,
+    Pointer<TView> tView,
+    bool enabled,
+    int requestId,
+    VoidCallback onComplete,
+  );
   external void _View_setShadowType(Pointer<TView> tView, int shadowType);
   external void _View_setShadowTypeJobThread(
     Pointer<TJobThread> jobThread,
@@ -8513,6 +8553,23 @@ void Renderer_setDisplayInfo(Pointer<TRenderer> tRenderer, double refreshRate) {
   return result;
 }
 
+void Renderer_setDisplayInfoJobThread(
+  Pointer<TJobThread> jobThread,
+  Pointer<TRenderer> tRenderer,
+  double refreshRate,
+  int requestId,
+  DartVoidCallback onComplete,
+) {
+  final result = GeneratedBindings.instance._Renderer_setDisplayInfoJobThread(
+    jobThread.cast(),
+    tRenderer.cast(),
+    refreshRate,
+    requestId,
+    onComplete as Pointer<NativeFunction<VoidCallbackFunction>>,
+  );
+  return result;
+}
+
 void Renderer_setFrameRateOptions(
   Pointer<TRenderer> tRenderer,
   double headRoomRatio,
@@ -10600,6 +10657,21 @@ void View_getDynamicResolutionOptions(Pointer<TView> tView, Pointer<TDynamicReso
   return result;
 }
 
+void View_getDynamicResolutionOptionsJobThread(
+  Pointer<TJobThread> jobThread,
+  Pointer<TView> tView,
+  Pointer<TDynamicResolutionOptions> out,
+  Pointer<NativeFunction<void Function(size_t)>> onComplete,
+) {
+  final result = GeneratedBindings.instance._View_getDynamicResolutionOptionsJobThread(
+    jobThread.cast(),
+    tView.cast(),
+    out.cast(),
+    onComplete.cast(),
+  );
+  return result;
+}
+
 TFogOptions View_getFogOptions(Pointer<TView> tView) {
   final TFogOptions_out = TFogOptions.stackAlloc();
   final result = GeneratedBindings.instance._View_getFogOptions(TFogOptions_out.cast(), tView.cast());
@@ -10697,6 +10769,19 @@ bool View_isDitheringEnabled(Pointer<TView> tView) {
 bool View_isScreenSpaceRefractionEnabled(Pointer<TView> tView) {
   final result = GeneratedBindings.instance._View_isScreenSpaceRefractionEnabled(tView.cast());
   return result == 1;
+}
+
+void View_isScreenSpaceRefractionEnabledJobThread(
+  Pointer<TJobThread> jobThread,
+  Pointer<TView> tView,
+  Pointer<NativeFunction<void Function(bool)>> onComplete,
+) {
+  final result = GeneratedBindings.instance._View_isScreenSpaceRefractionEnabledJobThread(
+    jobThread.cast(),
+    tView.cast(),
+    onComplete.cast(),
+  );
+  return result;
 }
 
 bool View_isStencilBufferEnabled(Pointer<TView> tView) {
@@ -10930,9 +11015,46 @@ void View_setDynamicLightingOptions(Pointer<TView> tView, double zLightNear, dou
   return result;
 }
 
+void View_setDynamicLightingOptionsJobThread(
+  Pointer<TJobThread> jobThread,
+  Pointer<TView> tView,
+  double zLightNear,
+  double zLightFar,
+  int requestId,
+  DartVoidCallback onComplete,
+) {
+  final result = GeneratedBindings.instance._View_setDynamicLightingOptionsJobThread(
+    jobThread.cast(),
+    tView.cast(),
+    zLightNear,
+    zLightFar,
+    requestId,
+    onComplete as Pointer<NativeFunction<VoidCallbackFunction>>,
+  );
+  return result;
+}
+
 void View_setDynamicResolutionOptions(Pointer<TView> tView, TDynamicResolutionOptions options) {
   final optionsPtr = options.address;
   final result = GeneratedBindings.instance._View_setDynamicResolutionOptions(tView.cast(), optionsPtr.cast());
+  return result;
+}
+
+void View_setDynamicResolutionOptionsJobThread(
+  Pointer<TJobThread> jobThread,
+  Pointer<TView> tView,
+  TDynamicResolutionOptions options,
+  int requestId,
+  DartVoidCallback onComplete,
+) {
+  final optionsPtr = options.address;
+  final result = GeneratedBindings.instance._View_setDynamicResolutionOptionsJobThread(
+    jobThread.cast(),
+    tView.cast(),
+    optionsPtr.cast(),
+    requestId,
+    onComplete as Pointer<NativeFunction<VoidCallbackFunction>>,
+  );
   return result;
 }
 
@@ -11186,6 +11308,23 @@ void View_setSceneJobThread(
 
 void View_setScreenSpaceRefractionEnabled(Pointer<TView> tView, bool enabled) {
   final result = GeneratedBindings.instance._View_setScreenSpaceRefractionEnabled(tView.cast(), enabled);
+  return result;
+}
+
+void View_setScreenSpaceRefractionEnabledJobThread(
+  Pointer<TJobThread> jobThread,
+  Pointer<TView> tView,
+  bool enabled,
+  int requestId,
+  DartVoidCallback onComplete,
+) {
+  final result = GeneratedBindings.instance._View_setScreenSpaceRefractionEnabledJobThread(
+    jobThread.cast(),
+    tView.cast(),
+    enabled,
+    requestId,
+    onComplete as Pointer<NativeFunction<VoidCallbackFunction>>,
+  );
   return result;
 }
 

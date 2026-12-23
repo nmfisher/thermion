@@ -1335,7 +1335,9 @@ class FFIFilamentApp extends FilamentApp<Pointer> {
 
   @override
   Future<void> setDisplayInfo({required double refreshRate}) async {
-    Renderer_setDisplayInfo(renderer, refreshRate);
+    await withVoidCallback(
+      (requestId, cb) => Renderer_setDisplayInfoJobThread(jobThreadHandle, renderer, refreshRate, requestId, cb),
+    );
   }
 
   //
