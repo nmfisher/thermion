@@ -95,6 +95,13 @@ extern "C"
     // IndexBuffer; the VertexBuffer must have bufferCount(0) and no declared
     // attributes, and positions come from getVertexIndex() in the material.
     EMSCRIPTEN_KEEPALIVE void RenderableBuilder_geometryNonIndexed(TRenderableBuilder *builder, size_t primitiveIndex, uint8_t type, TVertexBuffer *vertices, size_t offset, size_t count);
+    typedef enum TGeometryType {
+        TGEOMETRY_TYPE_DYNAMIC = 0,
+        TGEOMETRY_TYPE_STATIC_BOUNDS = 1,
+        TGEOMETRY_TYPE_STATIC = 2
+    } TGeometryType;
+
+    EMSCRIPTEN_KEEPALIVE void RenderableBuilder_geometryType(TRenderableBuilder *builder, TGeometryType type);
     EMSCRIPTEN_KEEPALIVE void RenderableBuilder_priority(TRenderableBuilder *builder, uint8_t priority);
     EMSCRIPTEN_KEEPALIVE void RenderableBuilder_channel(TRenderableBuilder *builder, uint8_t channel);
     EMSCRIPTEN_KEEPALIVE void RenderableBuilder_culling(TRenderableBuilder *builder, bool enabled);

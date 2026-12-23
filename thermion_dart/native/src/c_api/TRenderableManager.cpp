@@ -583,6 +583,12 @@ namespace thermion
             builder->skinning(boneCount, boneTransforms);
         }
 
+        EMSCRIPTEN_KEEPALIVE void RenderableBuilder_geometryType(TRenderableBuilder *tBuilder, TGeometryType type) {
+            THERMION_ENGINE_API_GUARD;
+            auto *builder = reinterpret_cast<filament::RenderableManager::Builder*>(tBuilder);
+            builder->geometryType(static_cast<filament::RenderableManager::Builder::GeometryType>(type));
+        }
+
         EMSCRIPTEN_KEEPALIVE void RenderableBuilder_enableSkinningBuffers(TRenderableBuilder *tBuilder, bool enabled) {
             THERMION_ENGINE_API_GUARD;
             auto *builder = reinterpret_cast<filament::RenderableManager::Builder*>(tBuilder);

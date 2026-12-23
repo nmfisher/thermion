@@ -1766,6 +1766,7 @@ extension type GeneratedBindings(NativeLibrary _) implements JSObject {
     size_t offset,
     size_t count,
   );
+  external void _RenderableBuilder_geometryType(Pointer<TRenderableBuilder> builder, int type);
   external void _RenderableBuilder_globalBlendOrderEnabled(
     Pointer<TRenderableBuilder> builder,
     size_t primitiveIndex,
@@ -7550,6 +7551,11 @@ void RenderableBuilder_geometryNonIndexed(
   return result;
 }
 
+void RenderableBuilder_geometryType(Pointer<TRenderableBuilder> builder, int type) {
+  final result = GeneratedBindings.instance._RenderableBuilder_geometryType(builder.cast(), type);
+  return result;
+}
+
 void RenderableBuilder_globalBlendOrderEnabled(
   Pointer<TRenderableBuilder> builder,
   Dartsize_t primitiveIndex,
@@ -12918,6 +12924,12 @@ final class TFrameInfo extends Struct {
   static Pointer<TFrameInfo> stackAlloc() {
     return Pointer<TFrameInfo>(NativeLibrary.instance.stackAlloc<TFrameInfo>(64));
   }
+}
+
+sealed class TGeometryType {
+  static const TGEOMETRY_TYPE_DYNAMIC = 0;
+  static const TGEOMETRY_TYPE_STATIC_BOUNDS = 1;
+  static const TGEOMETRY_TYPE_STATIC = 2;
 }
 
 extension TGltfAnimationManagerExt on Pointer<TGltfAnimationManager> {

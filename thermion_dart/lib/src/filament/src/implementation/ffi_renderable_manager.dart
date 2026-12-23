@@ -633,6 +633,12 @@ class FFIRenderableBuilder implements RenderableBuilder {
   }
 
   @override
+  void geometryType(GeometryType type) {
+    _checkNotBuilt();
+    bindings.RenderableBuilder_geometryType(_builderPtr!, type.index);
+  }
+
+  @override
   void screenSpaceContactShadows(bool enabled) {
     _checkNotBuilt();
     bindings.RenderableBuilder_screenSpaceContactShadows(_builderPtr!, enabled);
