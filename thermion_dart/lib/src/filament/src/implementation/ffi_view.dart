@@ -958,13 +958,8 @@ class FFIView extends View<Pointer<TView>> {
       cOptions.homogeneousScaling = options.homogeneousScaling;
       cOptions.quality = options.quality.index;
       await withVoidCallback(
-        (requestId, cb) => View_setDynamicResolutionOptionsJobThread(
-          _app.jobThreadHandle,
-          getNativeHandle(),
-          cOptions,
-          requestId,
-          cb,
-        ),
+        (requestId, cb) =>
+            View_setDynamicResolutionOptionsJobThread(_app.jobThreadHandle, getNativeHandle(), cOptions, requestId, cb),
       );
     } finally {
       free(cOptionsPtr);
@@ -978,8 +973,7 @@ class FFIView extends View<Pointer<TView>> {
     final out = allocate<TDynamicResolutionOptions>(sizeOf<TDynamicResolutionOptions>());
     try {
       await withSizeCallback(
-        (callback) =>
-            View_getDynamicResolutionOptionsJobThread(_app.jobThreadHandle, getNativeHandle(), out, callback),
+        (callback) => View_getDynamicResolutionOptionsJobThread(_app.jobThreadHandle, getNativeHandle(), out, callback),
       );
       // Indexed access resolves to Pointer's [] natively and to the generated
       // extension's [] on web, where Pointer has no `ref`.
