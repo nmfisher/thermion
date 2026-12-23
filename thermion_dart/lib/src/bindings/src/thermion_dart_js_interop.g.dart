@@ -2582,8 +2582,18 @@ extension type GeneratedBindings(NativeLibrary _) implements JSObject {
   /// Compile-time feature bitmask of the loaded engine: bit 0 gltf, bit 1 ktx,
   /// bit 2 image_decoding, bit 3 runtime_materials (c_api/ThermionFeatures.h).
   external int _Thermion_getEnabledFeatures();
+  external EMSCRIPTEN_WEBGL_CONTEXT_HANDLE _Thermion_getGLContext();
   external Pointer<Char> _Thermion_getOffscreenCanvasSelector(Pointer<TJobThread> jobThread);
   external void _Thermion_setCanvasElementSize(Pointer<Char> name, int width, int height);
+  external void _Thermion_setGLContextAttributes(
+    Pointer<TJobThread> jobThread,
+    bool alpha,
+    bool depth,
+    bool stencil,
+    bool antialias,
+    bool preserveDrawingBuffer,
+    int powerPreference,
+  );
   external Pointer<TToneMapper> _ToneMapper_createACES(Pointer<TEngine> tEngine);
   external void _ToneMapper_createACESJobThread(
     Pointer<TJobThread> jobThread,
@@ -9677,6 +9687,11 @@ int Thermion_getEnabledFeatures() {
   return result;
 }
 
+DartEMSCRIPTEN_WEBGL_CONTEXT_HANDLE Thermion_getGLContext() {
+  final result = GeneratedBindings.instance._Thermion_getGLContext();
+  return result;
+}
+
 Pointer<Char> Thermion_getOffscreenCanvasSelector(Pointer<TJobThread> jobThread) {
   final result = GeneratedBindings.instance._Thermion_getOffscreenCanvasSelector(jobThread.cast());
   return Pointer<Char>(result);
@@ -9684,6 +9699,27 @@ Pointer<Char> Thermion_getOffscreenCanvasSelector(Pointer<TJobThread> jobThread)
 
 void Thermion_setCanvasElementSize(Pointer<Char> name, int width, int height) {
   final result = GeneratedBindings.instance._Thermion_setCanvasElementSize(name, width, height);
+  return result;
+}
+
+void Thermion_setGLContextAttributes(
+  Pointer<TJobThread> jobThread,
+  bool alpha,
+  bool depth,
+  bool stencil,
+  bool antialias,
+  bool preserveDrawingBuffer,
+  int powerPreference,
+) {
+  final result = GeneratedBindings.instance._Thermion_setGLContextAttributes(
+    jobThread.cast(),
+    alpha,
+    depth,
+    stencil,
+    antialias,
+    preserveDrawingBuffer,
+    powerPreference,
+  );
   return result;
 }
 

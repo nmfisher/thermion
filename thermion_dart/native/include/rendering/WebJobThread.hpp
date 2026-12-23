@@ -5,11 +5,23 @@
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <mutex>
 #include <string>
 #include <utility>
 #include <emscripten/threading.h>
 
 namespace thermion {
+
+struct WebGLContextAttributesConfig {
+    bool alpha = true;
+    bool depth = true;
+    bool stencil = true;
+    bool antialias = false;
+    bool preserveDrawingBuffer = false;
+    // Matches Emscripten's EM_WEBGL_POWER_PREFERENCE_*:
+    // 0 = default, 1 = low-power, 2 = high-performance.
+    int powerPreference = 2;
+};
 
 // An event-driven worker: commands run in yielding FIFO batches independently
 // of animation-frame drawing. Drawing can happen between batches, so a group
@@ -35,6 +47,12 @@ public:
     // when none was given). Valid for the thread's lifetime, readable from
     // any thread.
     const char* canvasSelector() const { return _canvasSelector.c_str(); }
+
+    // Per-thread WebGL2 context attributes used when Engine_create creates a
+    // WebGL2 context on this job thread.
+    void setGLContextAttributes(const WebGLContextAttributesConfig& attributes);
+    WebGLContextAttributesConfig glContextAttributes() const;
+    static WebGLContextAttributesConfig currentGLContextAttributes();
 
     // Posted callbacks outlive their worker and are serviced by browser events.
     void dispatchCallback(std::function<void()> callback) const;
@@ -98,6 +116,8 @@ private:
     std::atomic<bool> _stopping{false};
     // Dart frees its UTF8 buffer immediately after worker creation.
     std::string _canvasSelector;
+    mutable std::mutex _glContextAttributesMutex;
+    WebGLContextAttributesConfig _glContextAttributes;
     bool _creationFailed = false;
     // Worker that runs queued commands. Wakeups are posted to this thread.
     // In THERMION_WEB_MAIN_THREAD mode, this is the same thread as _caller.

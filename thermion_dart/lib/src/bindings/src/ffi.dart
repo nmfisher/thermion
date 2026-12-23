@@ -13,6 +13,16 @@ const FILAMENT_SINGLE_THREADED = false;
 const FILAMENT_WASM = false;
 bool get IS_WINDOWS => Platform.isWindows;
 
+void Thermion_setGLContextAttributes(
+  ffi.Pointer<TJobThread> jobThread,
+  bool alpha,
+  bool depth,
+  bool stencil,
+  bool antialias,
+  bool preserveDrawingBuffer,
+  int powerPreference,
+) {}
+
 Uint8List? readEmbeddedMaterial(String sectionName) => throw UnsupportedError('Wasm material sections require web.');
 
 Uint8List makeUint8List(int length) {

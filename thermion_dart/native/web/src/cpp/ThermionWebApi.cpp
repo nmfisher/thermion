@@ -29,13 +29,57 @@ using emscripten::val;
 
 namespace thermion {
 
+static EMSCRIPTEN_WEBGL_CONTEXT_HANDLE createGLContextWithAttributes(
+    const char *canvasSelector,
+    const WebGLContextAttributesConfig &config) {
+  std::cout << "Creating WebGL context for " << canvasSelector << std::endl;
+
+  EmscriptenWebGLContextAttributes attr;
+
+  emscripten_webgl_init_context_attributes(&attr);
+  attr.alpha = config.alpha ? EM_TRUE : EM_FALSE;
+  attr.depth = config.depth ? EM_TRUE : EM_FALSE;
+  attr.stencil = config.stencil ? EM_TRUE : EM_FALSE;
+  attr.antialias = config.antialias ? EM_TRUE : EM_FALSE;
+#ifdef THERMION_WEB_MAIN_THREAD
+  attr.explicitSwapControl = EM_FALSE;
+#else
+  attr.explicitSwapControl = EM_TRUE;
+#endif
+  attr.preserveDrawingBuffer = config.preserveDrawingBuffer ? EM_TRUE : EM_FALSE;
+  attr.powerPreference = static_cast<EM_WEBGL_POWER_PREFERENCE>(config.powerPreference);
+  attr.proxyContextToMainThread = EMSCRIPTEN_WEBGL_CONTEXT_PROXY_DISALLOW;
+  attr.enableExtensionsByDefault = EM_TRUE;
+  attr.renderViaOffscreenBackBuffer = EM_FALSE;
+  attr.majorVersion = 2;
+
+  const auto handle = emscripten_webgl_create_context(canvasSelector, &attr);
+
+  if(!handle) {
+    std::cout << "Failed to create WebGL context" << std::endl;
+    return handle;
+  }
+
+  std::cout << "Created WebGL context " << attr.majorVersion << "." << attr.minorVersion << std::endl;
+
+  auto success = emscripten_webgl_make_context_current(handle);
+  if(success != EMSCRIPTEN_RESULT_SUCCESS) {
+    std::cout << "Failed to make WebGL context current"<< std::endl;
+  } else {
+    std::cout << "Made WebGL context current"<< std::endl;
+    glClear(GL_COLOR_BUFFER_BIT);
+  }
+  std::cout << "Returning context" << std::endl;
+  return handle;
+}
+
 EMSCRIPTEN_WEBGL_CONTEXT_HANDLE createWebGLContextForCurrentJob() {
   const char* selector = WebJobThread::currentCanvasSelector();
   if (!selector) {
     std::cerr << "Web engine creation requires a WebJobThread job" << std::endl;
     return 0;
   }
-  return Thermion_createGLContext(selector);
+  return createGLContextWithAttributes(selector, WebJobThread::currentGLContextAttributes());
 }
 
 // ---------------------------------------------------------------------------
@@ -144,46 +188,31 @@ extern "C"
     }
   }
 
+  void EMSCRIPTEN_KEEPALIVE Thermion_setGLContextAttributes(
+      TJobThread *jobThread,
+      bool alpha,
+      bool depth,
+      bool stencil,
+      bool antialias,
+      bool preserveDrawingBuffer,
+      int powerPreference) {
+    auto *rt = reinterpret_cast<thermion::WebJobThread *>(jobThread);
+    if (!rt) {
+      std::cerr << "Thermion_setGLContextAttributes requires a job thread" << std::endl;
+      return;
+    }
+    thermion::WebGLContextAttributesConfig config;
+    config.alpha = alpha;
+    config.depth = depth;
+    config.stencil = stencil;
+    config.antialias = antialias;
+    config.preserveDrawingBuffer = preserveDrawingBuffer;
+    config.powerPreference = powerPreference;
+    rt->setGLContextAttributes(config);
+  }
+
   EMSCRIPTEN_WEBGL_CONTEXT_HANDLE EMSCRIPTEN_KEEPALIVE Thermion_createGLContext(const char *canvasSelector) {
-
-    std::cout << "Creating WebGL context for " << canvasSelector << std::endl;
-
-    EmscriptenWebGLContextAttributes attr;
-
-    emscripten_webgl_init_context_attributes(&attr);
-    attr.alpha = EM_TRUE;
-    attr.depth = EM_TRUE;
-    attr.stencil = EM_TRUE;
-    attr.antialias = EM_FALSE;
-#ifdef THERMION_WEB_MAIN_THREAD
-    attr.explicitSwapControl = EM_FALSE;
-#else
-    attr.explicitSwapControl = EM_TRUE;
-#endif
-    attr.preserveDrawingBuffer = EM_FALSE;
-    attr.proxyContextToMainThread = EMSCRIPTEN_WEBGL_CONTEXT_PROXY_DISALLOW;
-    attr.enableExtensionsByDefault = EM_TRUE;
-    attr.renderViaOffscreenBackBuffer = EM_FALSE;
-    attr.majorVersion = 2;
-
-    const auto handle = emscripten_webgl_create_context(canvasSelector, &attr);
-
-    if(!handle) {
-      std::cout << "Failed to create WebGL context" << std::endl;
-      return handle;
-    }
-
-    std::cout << "Created WebGL context " << attr.majorVersion << "." << attr.minorVersion << std::endl;
-
-    auto success = emscripten_webgl_make_context_current(handle);
-    if(success != EMSCRIPTEN_RESULT_SUCCESS) {
-      std::cout << "Failed to make WebGL context current"<< std::endl;
-    } else {
-      std::cout << "Made WebGL context current"<< std::endl;
-      glClear(GL_COLOR_BUFFER_BIT);
-    }
-    std::cout << "Returning context" << std::endl;
-    return handle;
+    return thermion::createGLContextWithAttributes(canvasSelector, thermion::WebGLContextAttributesConfig{});
   }
 
   EMSCRIPTEN_KEEPALIVE const char *Thermion_getOffscreenCanvasSelector(TJobThread *jobThread) {
