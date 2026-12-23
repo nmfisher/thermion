@@ -1156,6 +1156,16 @@ extension type GeneratedBindings(NativeLibrary _) implements JSObject {
   external Pointer<TMat4> _Mat4_create();
   external void _Mat4_destroy(Pointer<TMat4> matrix);
   external Pointer<Float64> _Mat4_getData(Pointer<TMat4> matrix);
+  external Pointer<TMaterial> _MaterialBuilder_build(Pointer<TMaterialBuilder> builder, Pointer<TEngine> tEngine);
+  external void _MaterialBuilder_constantBool(Pointer<TMaterialBuilder> builder, Pointer<Char> name, bool value);
+  external void _MaterialBuilder_constantFloat(Pointer<TMaterialBuilder> builder, Pointer<Char> name, double value);
+  external void _MaterialBuilder_constantInt(Pointer<TMaterialBuilder> builder, Pointer<Char> name, int value);
+  external Pointer<TMaterialBuilder> _MaterialBuilder_create();
+  external void _MaterialBuilder_destroy(Pointer<TMaterialBuilder> builder);
+  external void _MaterialBuilder_package(Pointer<TMaterialBuilder> builder, Pointer<Uint8> data, size_t length);
+  external void _MaterialBuilder_shadowSamplingQuality(Pointer<TMaterialBuilder> builder, int quality);
+  external void _MaterialBuilder_sphericalHarmonicsBandCount(Pointer<TMaterialBuilder> builder, size_t bandCount);
+  external void _MaterialBuilder_uboBatching(Pointer<TMaterialBuilder> builder, int mode);
 
   /// Compiles a full .mat material package source at runtime, using the same
   /// parser (matp) that backs the matc tool. Unlike
@@ -6146,6 +6156,56 @@ void Mat4_destroy(Pointer<TMat4> matrix) {
 Pointer<Float64> Mat4_getData(Pointer<TMat4> matrix) {
   final result = GeneratedBindings.instance._Mat4_getData(matrix.cast());
   return Pointer<Float64>(result);
+}
+
+Pointer<TMaterial> MaterialBuilder_build(Pointer<TMaterialBuilder> builder, Pointer<TEngine> tEngine) {
+  final result = GeneratedBindings.instance._MaterialBuilder_build(builder.cast(), tEngine.cast());
+  return Pointer<TMaterial>(result);
+}
+
+void MaterialBuilder_constantBool(Pointer<TMaterialBuilder> builder, Pointer<Char> name, bool value) {
+  final result = GeneratedBindings.instance._MaterialBuilder_constantBool(builder.cast(), name, value);
+  return result;
+}
+
+void MaterialBuilder_constantFloat(Pointer<TMaterialBuilder> builder, Pointer<Char> name, double value) {
+  final result = GeneratedBindings.instance._MaterialBuilder_constantFloat(builder.cast(), name, value);
+  return result;
+}
+
+void MaterialBuilder_constantInt(Pointer<TMaterialBuilder> builder, Pointer<Char> name, int value) {
+  final result = GeneratedBindings.instance._MaterialBuilder_constantInt(builder.cast(), name, value);
+  return result;
+}
+
+Pointer<TMaterialBuilder> MaterialBuilder_create() {
+  final result = GeneratedBindings.instance._MaterialBuilder_create();
+  return Pointer<TMaterialBuilder>(result);
+}
+
+void MaterialBuilder_destroy(Pointer<TMaterialBuilder> builder) {
+  final result = GeneratedBindings.instance._MaterialBuilder_destroy(builder.cast());
+  return result;
+}
+
+void MaterialBuilder_package(Pointer<TMaterialBuilder> builder, Pointer<Uint8> data, Dartsize_t length) {
+  final result = GeneratedBindings.instance._MaterialBuilder_package(builder.cast(), data, length);
+  return result;
+}
+
+void MaterialBuilder_shadowSamplingQuality(Pointer<TMaterialBuilder> builder, int quality) {
+  final result = GeneratedBindings.instance._MaterialBuilder_shadowSamplingQuality(builder.cast(), quality);
+  return result;
+}
+
+void MaterialBuilder_sphericalHarmonicsBandCount(Pointer<TMaterialBuilder> builder, Dartsize_t bandCount) {
+  final result = GeneratedBindings.instance._MaterialBuilder_sphericalHarmonicsBandCount(builder.cast(), bandCount);
+  return result;
+}
+
+void MaterialBuilder_uboBatching(Pointer<TMaterialBuilder> builder, int mode) {
+  final result = GeneratedBindings.instance._MaterialBuilder_uboBatching(builder.cast(), mode);
+  return result;
 }
 
 /// Compiles a full .mat material package source at runtime, using the same
@@ -13285,6 +13345,21 @@ final class TMaterial extends Struct {
   }
 }
 
+extension TMaterialBuilderExt on Pointer<TMaterialBuilder> {
+  TMaterialBuilder toDart() {
+    return TMaterialBuilder(this);
+  }
+}
+
+final class TMaterialBuilder extends Struct {
+  Pointer<TMaterialBuilder> get address => super.address.cast();
+  TMaterialBuilder(super.address);
+
+  static Pointer<TMaterialBuilder> stackAlloc() {
+    return Pointer<TMaterialBuilder>(NativeLibrary.instance.stackAlloc<TMaterialBuilder>(0));
+  }
+}
+
 extension TMaterialCompilerPackageExt on Pointer<TMaterialCompilerPackage> {
   TMaterialCompilerPackage toDart() {
     return TMaterialCompilerPackage(this);
@@ -14370,6 +14445,11 @@ final class TShadowOptions extends Struct {
   }
 }
 
+sealed class TShadowSamplingQuality {
+  static const TSHADOW_SAMPLING_QUALITY_HARD = 0;
+  static const TSHADOW_SAMPLING_QUALITY_LOW = 1;
+}
+
 extension TSkyboxExt on Pointer<TSkybox> {
   TSkybox toDart() {
     return TSkybox(this);
@@ -15202,6 +15282,11 @@ sealed class TTransparencyMode {
   static const TWO_PASSES_TWO_SIDES = 2;
 }
 
+sealed class TUboBatchingMode {
+  static const TUBO_BATCHING_MODE_DEFAULT = 0;
+  static const TUBO_BATCHING_MODE_DISABLED = 1;
+}
+
 sealed class TUserVariantFilterBit {
   static const USER_VARIANT_DIRECTIONAL_LIGHTING = 1;
   static const USER_VARIANT_DYNAMIC_LIGHTING = 2;
@@ -15784,6 +15869,9 @@ extension StructAllocator on Struct {
         return ptr.toDart() as T;
       case TMaterial:
         final ptr = TMaterial.stackAlloc();
+        return ptr.toDart() as T;
+      case TMaterialBuilder:
+        final ptr = TMaterialBuilder.stackAlloc();
         return ptr.toDart() as T;
       case TMaterialCompilerPackage:
         final ptr = TMaterialCompilerPackage.stackAlloc();

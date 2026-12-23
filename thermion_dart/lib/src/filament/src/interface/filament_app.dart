@@ -229,6 +229,10 @@ abstract class FilamentApp<T> {
   /// requirement. Other invalid packages can still cause a native Filament panic.
   Future<Material> createMaterial(Uint8List data);
 
+  /// Creates a [MaterialBuilder] for configuring `Material::Builder` options
+  /// (shadow sampling quality, SH band count, UBO batching, and specialization constants).
+  MaterialBuilder createMaterialBuilder();
+
   /// Whether the loaded native build supports compiling materials from
   /// source at runtime (the `runtime_materials` build flag; the same fact as
   /// `supports(ThermionFeature.runtimeMaterials)`, kept for compatibility).

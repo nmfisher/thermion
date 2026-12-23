@@ -267,3 +267,36 @@ abstract class MaterialInstance<T> extends NativeHandle<T> {
 
   Future destroy();
 }
+
+/// Shadow sampling quality for a [Material].
+enum ShadowSamplingQuality {
+  /// 2x2 PCF (faster).
+  hard,
+
+  /// 3x3 Gaussian PCF (softer, higher cost).
+  low,
+}
+
+/// UBO batching mode for a [Material].
+enum UboBatchingMode {
+  /// Follow the engine default setting.
+  defaultMode,
+
+  /// Disable UBO batching for this material.
+  disabled,
+}
+
+/// Builder for configuring Filament `Material::Builder` options such as
+/// shadow sampling quality, spherical harmonics band count, UBO batching,
+/// and compile-time specialization constants.
+abstract class MaterialBuilder {
+  MaterialBuilder package(Uint8List data);
+  MaterialBuilder shadowSamplingQuality(ShadowSamplingQuality quality);
+  MaterialBuilder sphericalHarmonicsBandCount(int bandCount);
+  MaterialBuilder uboBatching(UboBatchingMode mode);
+  MaterialBuilder constantBool(String name, bool value);
+  MaterialBuilder constantInt(String name, int value);
+  MaterialBuilder constantFloat(String name, double value);
+  Future<Material> build();
+  void dispose();
+}

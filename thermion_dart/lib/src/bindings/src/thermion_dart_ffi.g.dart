@@ -2369,6 +2369,47 @@ external void Mat4_destroy(ffi.Pointer<TMat4> matrix);
 @ffi.Native<ffi.Pointer<ffi.Double> Function(ffi.Pointer<TMat4>)>(isLeaf: true)
 external ffi.Pointer<ffi.Double> Mat4_getData(ffi.Pointer<TMat4> matrix);
 
+@ffi.Native<ffi.Pointer<TMaterial> Function(ffi.Pointer<TMaterialBuilder>, ffi.Pointer<TEngine>)>(isLeaf: true)
+external ffi.Pointer<TMaterial> MaterialBuilder_build(
+  ffi.Pointer<TMaterialBuilder> builder,
+  ffi.Pointer<TEngine> tEngine,
+);
+
+@ffi.Native<ffi.Void Function(ffi.Pointer<TMaterialBuilder>, ffi.Pointer<ffi.Char>, ffi.Bool)>(isLeaf: true)
+external void MaterialBuilder_constantBool(
+  ffi.Pointer<TMaterialBuilder> builder,
+  ffi.Pointer<ffi.Char> name,
+  bool value,
+);
+
+@ffi.Native<ffi.Void Function(ffi.Pointer<TMaterialBuilder>, ffi.Pointer<ffi.Char>, ffi.Float)>(isLeaf: true)
+external void MaterialBuilder_constantFloat(
+  ffi.Pointer<TMaterialBuilder> builder,
+  ffi.Pointer<ffi.Char> name,
+  double value,
+);
+
+@ffi.Native<ffi.Void Function(ffi.Pointer<TMaterialBuilder>, ffi.Pointer<ffi.Char>, ffi.Int32)>(isLeaf: true)
+external void MaterialBuilder_constantInt(ffi.Pointer<TMaterialBuilder> builder, ffi.Pointer<ffi.Char> name, int value);
+
+@ffi.Native<ffi.Pointer<TMaterialBuilder> Function()>(isLeaf: true)
+external ffi.Pointer<TMaterialBuilder> MaterialBuilder_create();
+
+@ffi.Native<ffi.Void Function(ffi.Pointer<TMaterialBuilder>)>(isLeaf: true)
+external void MaterialBuilder_destroy(ffi.Pointer<TMaterialBuilder> builder);
+
+@ffi.Native<ffi.Void Function(ffi.Pointer<TMaterialBuilder>, ffi.Pointer<ffi.Uint8>, ffi.Size)>(isLeaf: true)
+external void MaterialBuilder_package(ffi.Pointer<TMaterialBuilder> builder, ffi.Pointer<ffi.Uint8> data, int length);
+
+@ffi.Native<ffi.Void Function(ffi.Pointer<TMaterialBuilder>, ffi.UnsignedInt)>(isLeaf: true)
+external void MaterialBuilder_shadowSamplingQuality(ffi.Pointer<TMaterialBuilder> builder, int quality);
+
+@ffi.Native<ffi.Void Function(ffi.Pointer<TMaterialBuilder>, ffi.Size)>(isLeaf: true)
+external void MaterialBuilder_sphericalHarmonicsBandCount(ffi.Pointer<TMaterialBuilder> builder, int bandCount);
+
+@ffi.Native<ffi.Void Function(ffi.Pointer<TMaterialBuilder>, ffi.UnsignedInt)>(isLeaf: true)
+external void MaterialBuilder_uboBatching(ffi.Pointer<TMaterialBuilder> builder, int mode);
+
 /// Compiles a full .mat material package source at runtime, using the same
 /// parser (matp) that backs the matc tool. Unlike
 /// MaterialCompiler_compileMaterialSource, `matSource` is a complete .mat
@@ -6771,6 +6812,8 @@ final class TMat4 extends ffi.Opaque {}
 
 final class TMaterial extends ffi.Opaque {}
 
+final class TMaterialBuilder extends ffi.Opaque {}
+
 final class TMaterialCompilerPackage extends ffi.Opaque {}
 
 final class TMaterialInstance extends ffi.Opaque {}
@@ -7167,6 +7210,11 @@ final class TShadowOptions extends ffi.Struct {
   external double transformW;
 }
 
+sealed class TShadowSamplingQuality {
+  static const TSHADOW_SAMPLING_QUALITY_HARD = 0;
+  static const TSHADOW_SAMPLING_QUALITY_LOW = 1;
+}
+
 final class TSkybox extends ffi.Opaque {}
 
 /// Options for DPCF and PCSS Shadowing.
@@ -7479,6 +7527,11 @@ sealed class TTransparencyMode {
   /// first with back faces only, then with front faces; the culling
   /// mode is ignored. Can be combined with two-sided lighting
   static const TWO_PASSES_TWO_SIDES = 2;
+}
+
+sealed class TUboBatchingMode {
+  static const TUBO_BATCHING_MODE_DEFAULT = 0;
+  static const TUBO_BATCHING_MODE_DISABLED = 1;
 }
 
 sealed class TUserVariantFilterBit {

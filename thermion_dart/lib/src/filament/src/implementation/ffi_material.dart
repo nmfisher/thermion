@@ -1,5 +1,6 @@
 import 'ffi_filament_app.dart';
 import 'dart:async';
+import 'package:thermion_dart/src/bindings/heap_buffer.dart';
 import 'package:thermion_dart/src/filament/src/implementation/ffi_texture.dart';
 import 'package:thermion_dart/thermion_dart.dart';
 
@@ -299,5 +300,99 @@ extension TStencilFaceExt on StencilFace {
       StencilFace.BACK => TStencilFace.STENCIL_FACE_BACK,
       StencilFace.FRONT_AND_BACK => TStencilFace.STENCIL_FACE_FRONT_AND_BACK,
     };
+  }
+}
+
+class FFIMaterialBuilder implements MaterialBuilder {
+  final FFIFilamentApp _app;
+  Pointer<TMaterialBuilder>? _ptr;
+  Uint8List? _packageData;
+  bool _disposed = false;
+
+  FFIMaterialBuilder(this._app) : _ptr = MaterialBuilder_create();
+
+  Pointer<TMaterialBuilder> get _activePtr {
+    if (_disposed || _ptr == null || _ptr == nullptr) {
+      throw StateError('MaterialBuilder has already been built or disposed.');
+    }
+    return _ptr!;
+  }
+
+  @override
+  MaterialBuilder package(Uint8List data) {
+    if (data.isEmpty) {
+      throw const FormatException('Material package is empty.');
+    }
+    _activePtr;
+    _packageData = data;
+    return this;
+  }
+
+  @override
+  MaterialBuilder shadowSamplingQuality(ShadowSamplingQuality quality) {
+    MaterialBuilder_shadowSamplingQuality(_activePtr, quality.index);
+    return this;
+  }
+
+  @override
+  MaterialBuilder sphericalHarmonicsBandCount(int bandCount) {
+    MaterialBuilder_sphericalHarmonicsBandCount(_activePtr, bandCount);
+    return this;
+  }
+
+  @override
+  MaterialBuilder uboBatching(UboBatchingMode mode) {
+    MaterialBuilder_uboBatching(_activePtr, mode.index);
+    return this;
+  }
+
+  @override
+  MaterialBuilder constantBool(String name, bool value) {
+    _withParameterName(name, (ptr) => MaterialBuilder_constantBool(_activePtr, ptr, value));
+    return this;
+  }
+
+  @override
+  MaterialBuilder constantInt(String name, int value) {
+    _withParameterName(name, (ptr) => MaterialBuilder_constantInt(_activePtr, ptr, value));
+    return this;
+  }
+
+  @override
+  MaterialBuilder constantFloat(String name, double value) {
+    _withParameterName(name, (ptr) => MaterialBuilder_constantFloat(_activePtr, ptr, value));
+    return this;
+  }
+
+  @override
+  Future<Material> build() async {
+    final ptr = _activePtr;
+    final data = _packageData;
+    if (data == null || data.isEmpty) {
+      dispose();
+      throw StateError('MaterialBuilder.package() must be called before build().');
+    }
+    try {
+      final materialPtr = await data.pass<Pointer<TMaterial>>((buffer) {
+        MaterialBuilder_package(ptr, buffer.address.cast(), buffer.length);
+        return MaterialBuilder_build(ptr, _app.engine);
+      });
+      if (materialPtr == nullptr) {
+        throw Exception('Failed to build material with MaterialBuilder.');
+      }
+      return FFIMaterial(materialPtr, _app);
+    } finally {
+      dispose();
+    }
+  }
+
+  @override
+  void dispose() {
+    if (!_disposed && _ptr != null && _ptr != nullptr) {
+      MaterialBuilder_destroy(_ptr!);
+      _ptr = null;
+      _packageData = null;
+      _disposed = true;
+    }
   }
 }
