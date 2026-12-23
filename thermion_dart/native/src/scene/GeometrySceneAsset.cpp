@@ -100,6 +100,14 @@ namespace thermion
             ? rm.getAxisAlignedBoundingBox(ri)
             : filament::Box().set(_boundingBox.min, _boundingBox.max);
 
+        // Copy the owner's live culling/shadow flags rather than re-deriving
+        // them from the bounding box, so explicit setCulling /
+        // setCastShadows / setReceiveShadows calls on the owner are inherited
+        // by instances created afterwards.
+        bool culling = ri.isValid() ? rm.isCullingEnabled(ri) : !boundingBox.isEmpty();
+        bool castShadows = ri.isValid() ? rm.isShadowCaster(ri) : false;
+        bool receiveShadows = ri.isValid() ? rm.isShadowReceiver(ri) : false;
+
         std::unique_ptr<GeometrySceneAsset> instance = std::make_unique<GeometrySceneAsset>(
             _engine,
             _vertexBuffer,
@@ -111,6 +119,12 @@ namespace thermion
             _vertexBufferStorageMode,
             this);
         auto *raw = instance.get();
+        auto instanceRi = rm.getInstance(raw->_entity);
+        if (instanceRi.isValid()) {
+            rm.setCulling(instanceRi, culling);
+            rm.setCastShadows(instanceRi, castShadows);
+            rm.setReceiveShadows(instanceRi, receiveShadows);
+        }
         _instances.push_back(std::move(instance));
         return raw;
     }

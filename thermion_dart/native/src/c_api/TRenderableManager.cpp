@@ -330,6 +330,18 @@ namespace thermion
             renderableManager->setCulling(renderableInstance, enabled);
         }
 
+        EMSCRIPTEN_KEEPALIVE bool RenderableManager_getCulling(TRenderableManager *tRenderableManager, EntityId entityId) {
+            THERMION_ENGINE_API_GUARD;
+            auto *renderableManager = reinterpret_cast<filament::RenderableManager *>(tRenderableManager);
+            const auto &entity = utils::Entity::import(entityId);
+            auto renderableInstance = renderableManager->getInstance(entity);
+            if (!renderableInstance.isValid()) {
+                Log("Error: invalid renderable");
+                return false;
+            }
+            return renderableManager->isCullingEnabled(renderableInstance);
+        }
+
         // Fog
         EMSCRIPTEN_KEEPALIVE void RenderableManager_setFogEnabled(TRenderableManager *tRenderableManager, EntityId entityId, bool enabled) {
             THERMION_ENGINE_API_GUARD;

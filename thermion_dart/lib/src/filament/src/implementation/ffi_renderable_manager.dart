@@ -194,6 +194,11 @@ class FFIRenderableManager extends RenderableManager<Pointer<TRenderableManager>
   }
 
   @override
+  bool getCulling(ThermionEntity entity) {
+    return RenderableManager_getCulling(renderableManager, entity);
+  }
+
+  @override
   Future setFogEnabled(ThermionEntity entity, bool enabled) async {
     RenderableManager_setFogEnabled(renderableManager, entity, enabled);
   }
