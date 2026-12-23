@@ -489,6 +489,12 @@ abstract class FilamentApp<T> {
   /// cannot be represented exactly as an integer on web.
   Future<List<FrameTimingInfo>> getFrameInfoHistory({int count = 1});
 
+  /// Sets information about the display the renderer targets.
+  ///
+  /// [refreshRate] is in Hz (Filament defaults to `60.0`; pass `0.0` for
+  /// unpaced offscreen rendering).
+  Future<void> setDisplayInfo({required double refreshRate});
+
   //
   Future registerRequestFrameHook(Future Function() hook);
 

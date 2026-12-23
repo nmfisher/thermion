@@ -4196,6 +4196,9 @@ external void Renderer_setClearOptionsJobThread(
   VoidCallback onComplete,
 );
 
+@ffi.Native<ffi.Void Function(ffi.Pointer<TRenderer>, ffi.Float)>(isLeaf: true)
+external void Renderer_setDisplayInfo(ffi.Pointer<TRenderer> tRenderer, double refreshRate);
+
 @ffi.Native<ffi.Void Function(ffi.Pointer<TRenderer>, ffi.Float, ffi.Float, ffi.Uint8, ffi.Uint8)>(isLeaf: true)
 external void Renderer_setFrameRateOptions(
   ffi.Pointer<TRenderer> tRenderer,

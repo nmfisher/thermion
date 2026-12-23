@@ -2109,6 +2109,7 @@ extension type GeneratedBindings(NativeLibrary _) implements JSObject {
     int requestId,
     VoidCallback onComplete,
   );
+  external void _Renderer_setDisplayInfo(Pointer<TRenderer> tRenderer, double refreshRate);
   external void _Renderer_setFrameRateOptions(
     Pointer<TRenderer> tRenderer,
     double headRoomRatio,
@@ -8401,6 +8402,11 @@ void Renderer_setClearOptionsJobThread(
     requestId,
     onComplete as Pointer<NativeFunction<VoidCallbackFunction>>,
   );
+  return result;
+}
+
+void Renderer_setDisplayInfo(Pointer<TRenderer> tRenderer, double refreshRate) {
+  final result = GeneratedBindings.instance._Renderer_setDisplayInfo(tRenderer.cast(), refreshRate);
   return result;
 }
 
