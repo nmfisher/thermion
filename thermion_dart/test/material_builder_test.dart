@@ -51,10 +51,7 @@ void main() async {
       Uint8List.fromList([1, 2, 3]), // no metadata at all
     ]) {
       final builder = FilamentApp.instance!.createMaterialBuilder()..package(bytes);
-      await expectLater(
-        builder.build().timeout(const Duration(seconds: 5)),
-        throwsA(isA<FormatException>()),
-      );
+      await expectLater(builder.build().timeout(const Duration(seconds: 5)), throwsA(isA<FormatException>()));
       expect(() => builder.dispose(), returnsNormally);
     }
   });
@@ -79,13 +76,14 @@ void main() async {
     final bytes = await loadResourceBytes('${testHelper.materialAssetsDir}/test_constants.filamat');
 
     Future<Material> buildWithConstants({required bool enableFeature, required int mode, required double scale}) async {
-      final material = await (FilamentApp.instance!.createMaterialBuilder()
-            ..package(bytes)
-            ..constantBool('enableFeature', enableFeature)
-            ..constantInt('mode', mode)
-            ..constantFloat('scale', scale))
-          .build()
-          .timeout(const Duration(seconds: 5));
+      final material =
+          await (FilamentApp.instance!.createMaterialBuilder()
+                ..package(bytes)
+                ..constantBool('enableFeature', enableFeature)
+                ..constantInt('mode', mode)
+                ..constantFloat('scale', scale))
+              .build()
+              .timeout(const Duration(seconds: 5));
       addTearDown(material.destroy);
       return material;
     }
