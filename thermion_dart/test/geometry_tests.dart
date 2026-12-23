@@ -179,6 +179,48 @@ void main() async {
         });
   });
 
+  test('lit cube with SHORT4 tangents shades front face brighter than back', () async {
+    await ViewerBuilder(testHelper, viewportDimensions: (width: 128, height: 128))
+        .setRenderTargetEnabled(true)
+        .setBackgroundColor(kBlue)
+        .setCameraLookAt(Vector3(0, 0, 5), focus: Vector3(0, 0, 0))
+        .execute((result) async {
+          final material = await FilamentApp.instance!.createUbershaderMaterialInstance(unlit: false);
+          await material.setParameterFloat4("baseColorFactor", 1.0, 1.0, 1.0, 1.0);
+          final cube = await result.viewer.createGeometry(
+            GeometryUtils.cube(normals: true, uvs: true),
+            materialInstances: [material],
+          );
+
+          Future<double> centerLuminance(String name) async {
+            final bytes = (await testHelper.capture(result.viewer.view, name)).values.single;
+            final px = bytes.buffer.asFloat32List(bytes.offsetInBytes, bytes.lengthInBytes ~/ 4);
+            final i = ((64 * 128) + 64) * 4;
+            return (px[i] + px[i + 1] + px[i + 2]) / 3.0;
+          }
+
+          // Sun shining directly onto the +Z front face.
+          final frontLight = await result.viewer.addDirectLight(
+            DirectLight.sun(intensity: 100000, direction: Vector3(0, 0, -1), castShadows: false),
+          );
+          final frontLit = await centerLuminance("geometry_short4_tangents_front_lit");
+          await result.viewer.removeLight(frontLight);
+
+          // Sun shining from behind onto the -Z back face.
+          final backLight = await result.viewer.addDirectLight(
+            DirectLight.sun(intensity: 100000, direction: Vector3(0, 0, 1), castShadows: false),
+          );
+          final backLit = await centerLuminance("geometry_short4_tangents_back_lit");
+          await result.viewer.removeLight(backLight);
+
+          expect(frontLit, greaterThan(0.2));
+          expect(backLit, lessThan(frontLit * 0.25));
+
+          await result.viewer.destroyAsset(cube);
+          await material.destroy();
+        });
+  });
+
   test('geometry with unlit (ubershader) material', () async {
     await ViewerBuilder(testHelper).execute((result) async {
       final materialInstance = await FilamentApp.instance!.createUbershaderMaterialInstance(unlit: true);
