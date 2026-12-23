@@ -52,6 +52,10 @@ EMSCRIPTEN_KEEPALIVE void Renderer_setFrameRateOptions(
     uint8_t interval 
 );
 
+// Sets information about the display this renderer is presenting to.
+// refreshRate is in Hz (Filament defaults to 60.0f; use 0.0f for unpaced offscreen rendering).
+EMSCRIPTEN_KEEPALIVE void Renderer_setDisplayInfo(TRenderer *tRenderer, float refreshRate);
+
 // Returns Filament's reported upper bound for the frame timing history.
 EMSCRIPTEN_KEEPALIVE size_t Renderer_getMaxFrameHistorySize(TRenderer *tRenderer);
 

@@ -1316,6 +1316,11 @@ class FFIFilamentApp extends FilamentApp<Pointer> {
     return frame_info_history.getFrameInfoHistory(jobThreadHandle, renderer, count);
   }
 
+  @override
+  Future<void> setDisplayInfo({required double refreshRate}) async {
+    Renderer_setDisplayInfo(renderer, refreshRate);
+  }
+
   //
   @override
   void setTargetFramerate(int fps) {

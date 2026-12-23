@@ -85,6 +85,14 @@ EMSCRIPTEN_KEEPALIVE void Renderer_setFrameRateOptions(
     renderer->setFrameRateOptions(fro);
 }
 
+EMSCRIPTEN_KEEPALIVE void Renderer_setDisplayInfo(TRenderer *tRenderer, float refreshRate) {
+    THERMION_ENGINE_API_GUARD;
+    auto *renderer = reinterpret_cast<filament::Renderer *>(tRenderer);
+    filament::Renderer::DisplayInfo info;
+    info.refreshRate = refreshRate;
+    renderer->setDisplayInfo(info);
+}
+
 EMSCRIPTEN_KEEPALIVE size_t Renderer_getMaxFrameHistorySize(TRenderer *tRenderer) {
     THERMION_ENGINE_API_GUARD;
     auto *renderer = reinterpret_cast<filament::Renderer *>(tRenderer);
