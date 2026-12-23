@@ -3,6 +3,7 @@
 #include "rendering/JobThread.hpp"
 #include "rendering/WebJobThread.hpp"
 
+#include <atomic>
 #include <map>
 #include <mutex>
 #include <string>
@@ -144,10 +145,10 @@ extern "C"
     }
   }
 
-  static EMSCRIPTEN_WEBGL_CONTEXT_HANDLE _context;
+  static std::atomic<EMSCRIPTEN_WEBGL_CONTEXT_HANDLE> _lastContext{0};
 
   EMSCRIPTEN_WEBGL_CONTEXT_HANDLE EMSCRIPTEN_KEEPALIVE Thermion_getGLContext() {
-    return _context;
+    return _lastContext.load(std::memory_order_acquire);
   }
 
   EMSCRIPTEN_WEBGL_CONTEXT_HANDLE EMSCRIPTEN_KEEPALIVE Thermion_createGLContext(const char *canvasSelector) {
@@ -172,24 +173,26 @@ extern "C"
     attr.renderViaOffscreenBackBuffer = EM_FALSE;
     attr.majorVersion = 2;
 
-    _context = emscripten_webgl_create_context(canvasSelector, &attr);
+    const auto handle = emscripten_webgl_create_context(canvasSelector, &attr);
 
-    if(!_context) {
-      std::cout << "Failed to create WebGL context" << std::endl;  
-      return _context;
+    if(!handle) {
+      std::cout << "Failed to create WebGL context" << std::endl;
+      return handle;
     }
-    
+
+    _lastContext.store(handle, std::memory_order_release);
+
     std::cout << "Created WebGL context " << attr.majorVersion << "." << attr.minorVersion << std::endl;
 
-    auto success = emscripten_webgl_make_context_current(_context);
+    auto success = emscripten_webgl_make_context_current(handle);
     if(success != EMSCRIPTEN_RESULT_SUCCESS) {
       std::cout << "Failed to make WebGL context current"<< std::endl;
-    } else { 
+    } else {
       std::cout << "Made WebGL context current"<< std::endl;
       glClear(GL_COLOR_BUFFER_BIT);
     }
     std::cout << "Returning context" << std::endl;
-    return _context;
+    return handle;
   }
 
   EMSCRIPTEN_KEEPALIVE const char *Thermion_getOffscreenCanvasSelector(TJobThread *jobThread) {
