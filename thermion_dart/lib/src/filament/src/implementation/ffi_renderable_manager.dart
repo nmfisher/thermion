@@ -194,6 +194,15 @@ class FFIRenderableManager extends RenderableManager<Pointer<TRenderableManager>
   }
 
   @override
+  Future<bool> getCulling(ThermionEntity entity) {
+    // Read on the job thread: on web the engine API guard is a no-op, so a
+    // direct call could race worker-side component creation/destruction.
+    return withBoolCallback(
+      (cb) => RenderableManager_getCullingJobThread(app.jobThreadHandle, renderableManager, entity, cb),
+    );
+  }
+
+  @override
   Future setFogEnabled(ThermionEntity entity, bool enabled) async {
     RenderableManager_setFogEnabled(renderableManager, entity, enabled);
   }

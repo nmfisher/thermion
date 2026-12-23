@@ -179,6 +179,9 @@ abstract class RenderableManager<T> extends NativeHandle<T> {
   /// via the material).
   Future setCulling(ThermionEntity entity, bool enabled);
 
+  /// Returns whether frustum culling is enabled for [entity].
+  Future<bool> getCulling(ThermionEntity entity);
+
   /// Controls whether this renderable is affected by large-scale fog.
   ///
   /// [entity] The entity containing the renderable
