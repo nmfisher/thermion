@@ -1882,20 +1882,15 @@ class FFIFilamentApp extends FilamentApp<Pointer> {
     List<MaterialInstance>? materialInstances,
     bool addToScene = true,
   }) async {
-    // Build vertex buffer
+    final vertexCount = geometry.vertices.length ~/ 3;
     final vertexBufferBuilder = FFIVertexBufferBuilder(engine, jobThreadHandle);
-    vertexBufferBuilder.vertexCount(geometry.vertices.length ~/ 3);
+    vertexBufferBuilder.vertexCount(vertexCount);
 
-    // Calculate buffer count - only allocate optional attribute slots that are
-    // present (Geometry defaults createDummy* to true for ubershader callers).
-    int bufferCount = 1; // Always have positions
     Int16List? tangentQuaternions;
-
     if (geometry.hasNormals) {
-      bufferCount++;
       // Generate tangent space quaternions using SurfaceOrientationBuilder
       final orientationBuilder = FFISurfaceOrientationBuilder();
-      orientationBuilder.vertexCount(geometry.vertices.length ~/ 3);
+      orientationBuilder.vertexCount(vertexCount);
       orientationBuilder.positions(geometry.vertices);
       orientationBuilder.normals(geometry.normals);
 
@@ -1920,94 +1915,34 @@ class FFIFilamentApp extends FilamentApp<Pointer> {
       final surfaceOrientation = await orientationBuilder.build();
 
       // Extract quaternions in normalized SHORT4 format (8 bytes/vert vs 16 for FLOAT4)
-      tangentQuaternions =
-          await surfaceOrientation.getQuats(QuaternionFormat.SHORT4, geometry.vertices.length ~/ 3) as Int16List;
+      tangentQuaternions = await surfaceOrientation.getQuats(QuaternionFormat.SHORT4, vertexCount) as Int16List;
 
       await surfaceOrientation.destroy();
     }
 
-    if (geometry.hasUVs) {
-      bufferCount++;
-    }
-    if (geometry.hasUVs1) {
-      bufferCount++;
-    }
-    if (geometry.hasColors) {
-      bufferCount++;
-    }
-    if (geometry.hasAttribute0) {
-      bufferCount++;
-    }
-    vertexBufferBuilder.bufferCount(bufferCount);
+    // Single source of truth for buffer declarations, uploads, and tests.
+    final slots = <(VertexAttribute, VertexAttributeType, bool, TypedData)>[
+      (VertexAttribute.POSITION, VertexAttributeType.FLOAT3, false, geometry.vertices),
+      if (tangentQuaternions != null) (VertexAttribute.TANGENTS, VertexAttributeType.SHORT4, true, tangentQuaternions),
+      if (geometry.hasUVs) (VertexAttribute.UV0, VertexAttributeType.FLOAT2, false, geometry.uvs),
+      if (geometry.hasUVs1) (VertexAttribute.UV1, VertexAttributeType.FLOAT2, false, geometry.uvs1),
+      if (geometry.hasColors) (VertexAttribute.COLOR, VertexAttributeType.FLOAT4, false, geometry.colors),
+      if (geometry.hasAttribute0) (VertexAttribute.CUSTOM0, VertexAttributeType.FLOAT4, false, geometry.attribute0),
+    ];
 
-    // Position attribute (always present at buffer 0)
-    vertexBufferBuilder.attribute(VertexAttribute.POSITION, 0, VertexAttributeType.FLOAT3);
-
-    // Track current buffer index
-    int currentBufferIndex = 1;
-
-    // Tangents attribute (if normals were provided)
-    if (tangentQuaternions != null) {
-      vertexBufferBuilder.attribute(VertexAttribute.TANGENTS, currentBufferIndex, VertexAttributeType.SHORT4);
-      vertexBufferBuilder.normalized(VertexAttribute.TANGENTS);
-      currentBufferIndex++;
-    }
-
-    // UV0 attribute
-    if (geometry.hasUVs) {
-      vertexBufferBuilder.attribute(VertexAttribute.UV0, currentBufferIndex, VertexAttributeType.FLOAT2);
-      currentBufferIndex++;
-    }
-
-    // UV1 attribute
-    if (geometry.hasUVs1) {
-      vertexBufferBuilder.attribute(VertexAttribute.UV1, currentBufferIndex, VertexAttributeType.FLOAT2);
-      currentBufferIndex++;
-    }
-
-    // COLOR attribute
-    if (geometry.hasColors) {
-      vertexBufferBuilder.attribute(VertexAttribute.COLOR, currentBufferIndex, VertexAttributeType.FLOAT4);
-      currentBufferIndex++;
-    }
-
-    if (geometry.hasAttribute0) {
-      vertexBufferBuilder.attribute(VertexAttribute.CUSTOM0, currentBufferIndex, VertexAttributeType.FLOAT4);
+    vertexBufferBuilder.bufferCount(slots.length);
+    for (var i = 0; i < slots.length; i++) {
+      final (attr, type, normalized, _) = slots[i];
+      vertexBufferBuilder.attribute(attr, i, type);
+      if (normalized) {
+        vertexBufferBuilder.normalized(attr);
+      }
     }
 
     final vertexBuffer = await vertexBufferBuilder.build() as FFIVertexBuffer;
 
-    // Set vertex data - Position always at buffer 0
-    await vertexBuffer.setBufferAt(0, geometry.vertices);
-
-    // Reset buffer index for data population
-    currentBufferIndex = 1;
-
-    // Set tangent quaternion data (generated from normals)
-    if (tangentQuaternions != null) {
-      await vertexBuffer.setBufferAt(currentBufferIndex, tangentQuaternions);
-      currentBufferIndex++;
-    }
-
-    // Set UV0 data
-    if (geometry.hasUVs) {
-      await vertexBuffer.setBufferAt(currentBufferIndex, geometry.uvs);
-      currentBufferIndex++;
-    }
-
-    // Set UV1 data
-    if (geometry.hasUVs1) {
-      await vertexBuffer.setBufferAt(currentBufferIndex, geometry.uvs1);
-      currentBufferIndex++;
-    }
-
-    if (geometry.hasColors) {
-      await vertexBuffer.setBufferAt(currentBufferIndex, geometry.colors);
-      currentBufferIndex++;
-    }
-
-    if (geometry.hasAttribute0) {
-      await vertexBuffer.setBufferAt(currentBufferIndex, geometry.attribute0);
+    for (var i = 0; i < slots.length; i++) {
+      await vertexBuffer.setBufferAt(i, slots[i].$4);
     }
 
     // Build index buffer
