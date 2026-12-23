@@ -919,6 +919,36 @@ class FFIView extends View<Pointer<TView>> {
     return View_isScreenSpaceRefractionEnabled(getNativeHandle());
   }
 
+  @override
+  Future setDynamicResolutionOptions(DynamicResolutionOptions options) async {
+    final cOptions = StructAllocator.create<TDynamicResolutionOptions>();
+    cOptions.minScaleX = options.minScaleX;
+    cOptions.minScaleY = options.minScaleY;
+    cOptions.maxScaleX = options.maxScaleX;
+    cOptions.maxScaleY = options.maxScaleY;
+    cOptions.sharpness = options.sharpness;
+    cOptions.enabled = options.enabled;
+    cOptions.homogeneousScaling = options.homogeneousScaling;
+    cOptions.quality = options.quality.index;
+    View_setDynamicResolutionOptions(getNativeHandle(), cOptions);
+  }
+
+  @override
+  Future<DynamicResolutionOptions> getDynamicResolutionOptions() async {
+    final out = StructAllocator.create<TDynamicResolutionOptions>();
+    View_getDynamicResolutionOptions(getNativeHandle(), out.address);
+    return DynamicResolutionOptions(
+      minScaleX: out.minScaleX,
+      minScaleY: out.minScaleY,
+      maxScaleX: out.maxScaleX,
+      maxScaleY: out.maxScaleY,
+      sharpness: out.sharpness,
+      enabled: out.enabled,
+      homogeneousScaling: out.homogeneousScaling,
+      quality: QualityLevel.values[out.quality],
+    );
+  }
+
   static Future<View> create(FFIFilamentApp app) async {
     final ptr = await withPointerCallback<TView>(
       (cb) => Engine_createViewJobThread(app.jobThreadHandle, app.engine, cb),

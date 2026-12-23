@@ -5776,6 +5776,9 @@ external ffi.Pointer<TCamera> View_getCamera(ffi.Pointer<TView> tView);
 @ffi.Native<ffi.Pointer<TColorGrading> Function(ffi.Pointer<TView>)>(isLeaf: true)
 external ffi.Pointer<TColorGrading> View_getColorGrading(ffi.Pointer<TView> tView);
 
+@ffi.Native<ffi.Void Function(ffi.Pointer<TView>, ffi.Pointer<TDynamicResolutionOptions>)>(isLeaf: true)
+external void View_getDynamicResolutionOptions(ffi.Pointer<TView> tView, ffi.Pointer<TDynamicResolutionOptions> out);
+
 @ffi.Native<TFogOptions Function(ffi.Pointer<TView>)>(isLeaf: true)
 external TFogOptions View_getFogOptions(ffi.Pointer<TView> tView);
 
@@ -5973,6 +5976,9 @@ external void View_setDitheringEnabledJobThread(
 
 @ffi.Native<ffi.Void Function(ffi.Pointer<TView>, ffi.Float, ffi.Float)>(isLeaf: true)
 external void View_setDynamicLightingOptions(ffi.Pointer<TView> tView, double zLightNear, double zLightFar);
+
+@ffi.Native<ffi.Void Function(ffi.Pointer<TView>, TDynamicResolutionOptions)>(isLeaf: true)
+external void View_setDynamicResolutionOptions(ffi.Pointer<TView> tView, TDynamicResolutionOptions options);
 
 @ffi.Native<ffi.Void Function(ffi.Pointer<TView>, TFogOptions)>(isLeaf: true)
 external void View_setFogOptions(ffi.Pointer<TView> tView, TFogOptions tFogOptions);
@@ -6607,6 +6613,32 @@ sealed class TCullingMode {
 }
 
 final class TDebugRegistry extends ffi.Opaque {}
+
+final class TDynamicResolutionOptions extends ffi.Struct {
+  @ffi.Float()
+  external double minScaleX;
+
+  @ffi.Float()
+  external double minScaleY;
+
+  @ffi.Float()
+  external double maxScaleX;
+
+  @ffi.Float()
+  external double maxScaleY;
+
+  @ffi.Float()
+  external double sharpness;
+
+  @ffi.Bool()
+  external bool enabled;
+
+  @ffi.Bool()
+  external bool homogeneousScaling;
+
+  @ffi.UnsignedInt()
+  external int quality;
+}
 
 final class TEngine extends ffi.Opaque {}
 

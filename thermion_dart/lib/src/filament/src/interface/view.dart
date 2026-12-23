@@ -217,6 +217,58 @@ class AmbientOcclusionOptions {
   });
 }
 
+/// Dynamic resolution scaling and spatial upscaling options
+/// (`filament::View::DynamicResolutionOptions`).
+///
+/// Quality levels map to Filament's built-in upscalers:
+/// - [QualityLevel.LOW]: bilinear blit
+/// - [QualityLevel.MEDIUM]: Qualcomm Snapdragon Game Super Resolution (SGSR) 1.0
+/// - [QualityLevel.HIGH]: AMD FidelityFX FSR 1.0 (mobile)
+/// - [QualityLevel.ULTRA]: AMD FidelityFX FSR 1.0
+class DynamicResolutionOptions {
+  final double minScaleX;
+  final double minScaleY;
+  final double maxScaleX;
+  final double maxScaleY;
+  final double sharpness;
+  final bool enabled;
+  final bool homogeneousScaling;
+  final QualityLevel quality;
+
+  const DynamicResolutionOptions({
+    this.minScaleX = 0.5,
+    this.minScaleY = 0.5,
+    this.maxScaleX = 1.0,
+    this.maxScaleY = 1.0,
+    this.sharpness = 0.9,
+    this.enabled = false,
+    this.homogeneousScaling = false,
+    this.quality = QualityLevel.LOW,
+  });
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is DynamicResolutionOptions &&
+          minScaleX == other.minScaleX &&
+          minScaleY == other.minScaleY &&
+          maxScaleX == other.maxScaleX &&
+          maxScaleY == other.maxScaleY &&
+          sharpness == other.sharpness &&
+          enabled == other.enabled &&
+          homogeneousScaling == other.homogeneousScaling &&
+          quality == other.quality;
+
+  @override
+  int get hashCode =>
+      Object.hash(minScaleX, minScaleY, maxScaleX, maxScaleY, sharpness, enabled, homogeneousScaling, quality);
+
+  @override
+  String toString() =>
+      'DynamicResolutionOptions(minScale: ($minScaleX, $minScaleY), maxScale: ($maxScaleX, $maxScaleY), '
+      'sharpness: $sharpness, enabled: $enabled, homogeneousScaling: $homogeneousScaling, quality: $quality)';
+}
+
 enum BlendMode { opaque, transparent }
 
 /// How the bloom effect is applied. Mirrors `TBloomBlendMode`, which mirrors
@@ -915,4 +967,10 @@ abstract class View<T> extends NativeHandle<T> {
 
   /// Returns whether screen-space refraction is enabled for this view.
   Future<bool> isScreenSpaceRefractionEnabled();
+
+  /// Sets dynamic resolution and spatial upscaling options (SGSR 1.0 / AMD FSR 1.0).
+  Future setDynamicResolutionOptions(DynamicResolutionOptions options);
+
+  /// Gets the current dynamic resolution options from this view.
+  Future<DynamicResolutionOptions> getDynamicResolutionOptions();
 }

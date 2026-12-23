@@ -880,6 +880,36 @@ namespace thermion
             return tOptions;
         }
 
+        EMSCRIPTEN_KEEPALIVE void View_setDynamicResolutionOptions(TView *tView, TDynamicResolutionOptions options) {
+            THERMION_ENGINE_API_GUARD;
+            auto view = reinterpret_cast<View *>(tView);
+            auto drOpts = view->getDynamicResolutionOptions();
+            drOpts.minScale = {options.minScaleX, options.minScaleY};
+            drOpts.maxScale = {options.maxScaleX, options.maxScaleY};
+            drOpts.sharpness = options.sharpness;
+            drOpts.enabled = options.enabled;
+            drOpts.homogeneousScaling = options.homogeneousScaling;
+            drOpts.quality = static_cast<View::QualityLevel>(options.quality);
+            view->setDynamicResolutionOptions(drOpts);
+        }
+
+        EMSCRIPTEN_KEEPALIVE void View_getDynamicResolutionOptions(TView *tView, TDynamicResolutionOptions *out) {
+            THERMION_ENGINE_API_GUARD;
+            if (!out) {
+                return;
+            }
+            auto view = reinterpret_cast<View *>(tView);
+            auto drOpts = view->getDynamicResolutionOptions();
+            out->minScaleX = drOpts.minScale.x;
+            out->minScaleY = drOpts.minScale.y;
+            out->maxScaleX = drOpts.maxScale.x;
+            out->maxScaleY = drOpts.maxScale.y;
+            out->sharpness = drOpts.sharpness;
+            out->enabled = drOpts.enabled;
+            out->homogeneousScaling = drOpts.homogeneousScaling;
+            out->quality = static_cast<TQualityLevel>(drOpts.quality);
+        }
+
         EMSCRIPTEN_KEEPALIVE void View_setTransparentPickingEnabled(TView* tView, bool enabled) {
             THERMION_ENGINE_API_GUARD;
             auto view = reinterpret_cast<View *>(tView);
