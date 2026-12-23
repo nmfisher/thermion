@@ -8,11 +8,21 @@
 #include <math/vec4.h>
 #include <math/vec2.h>
 
+#include <deque>
+#include <string>
+
 #include "Log.hpp"
 #include "MathUtils.hpp"
 
 #include "ThermionFeatures.h"
 #include "c_api/TMaterialInstance.h"
+#include "c_api/TMaterialPackage.h"
+
+struct TMaterialBuilder {
+    filament::Material::Builder builder;
+    std::vector<uint8_t> packageData;
+    std::deque<std::string> constantNames;
+};
 
 // The Dart build hook compiles enabled materials on demand and places their
 // generated resgen headers on the compiler include path.
@@ -481,6 +491,81 @@ namespace thermion
                 nullptr,
                 [onComplete, userData](filament::Material *) { onComplete(userData); });
             return true;
+        }
+
+        EMSCRIPTEN_KEEPALIVE ::TMaterialBuilder *MaterialBuilder_create(void) {
+            return new ::TMaterialBuilder();
+        }
+
+        EMSCRIPTEN_KEEPALIVE void MaterialBuilder_destroy(::TMaterialBuilder *builder) {
+            delete builder;
+        }
+
+        EMSCRIPTEN_KEEPALIVE void MaterialBuilder_package(::TMaterialBuilder *builder, const uint8_t *data, size_t length) {
+            if (!builder || !data || length == 0) {
+                return;
+            }
+            builder->packageData.assign(data, data + length);
+            builder->builder.package(builder->packageData.data(), builder->packageData.size());
+        }
+
+        EMSCRIPTEN_KEEPALIVE void MaterialBuilder_shadowSamplingQuality(::TMaterialBuilder *builder, TShadowSamplingQuality quality) {
+            if (!builder) {
+                return;
+            }
+            builder->builder.shadowSamplingQuality(static_cast<filament::Material::Builder::ShadowSamplingQuality>(quality));
+        }
+
+        EMSCRIPTEN_KEEPALIVE void MaterialBuilder_sphericalHarmonicsBandCount(::TMaterialBuilder *builder, size_t bandCount) {
+            if (!builder) {
+                return;
+            }
+            builder->builder.sphericalHarmonicsBandCount(bandCount);
+        }
+
+        EMSCRIPTEN_KEEPALIVE void MaterialBuilder_uboBatching(::TMaterialBuilder *builder, TUboBatchingMode mode) {
+            if (!builder) {
+                return;
+            }
+            builder->builder.uboBatching(static_cast<filament::Material::UboBatchingMode>(mode));
+        }
+
+        EMSCRIPTEN_KEEPALIVE void MaterialBuilder_constantBool(::TMaterialBuilder *builder, const char *name, bool value) {
+            if (!builder || !name) {
+                return;
+            }
+            builder->constantNames.emplace_back(name);
+            builder->builder.constant(builder->constantNames.back().c_str(), value);
+        }
+
+        EMSCRIPTEN_KEEPALIVE void MaterialBuilder_constantInt(::TMaterialBuilder *builder, const char *name, int32_t value) {
+            if (!builder || !name) {
+                return;
+            }
+            builder->constantNames.emplace_back(name);
+            builder->builder.constant(builder->constantNames.back().c_str(), value);
+        }
+
+        EMSCRIPTEN_KEEPALIVE void MaterialBuilder_constantFloat(::TMaterialBuilder *builder, const char *name, float value) {
+            if (!builder || !name) {
+                return;
+            }
+            builder->constantNames.emplace_back(name);
+            builder->builder.constant(builder->constantNames.back().c_str(), value);
+        }
+
+        EMSCRIPTEN_KEEPALIVE TMaterial *MaterialBuilder_build(::TMaterialBuilder *builder, TEngine *tEngine) {
+            THERMION_ENGINE_API_GUARD;
+            if (!builder || !tEngine || builder->packageData.empty()) {
+                return nullptr;
+            }
+            if (Material_getPackageVersion(builder->packageData.data(), builder->packageData.size()) != Material_getSupportedVersion()) {
+                Log("Invalid material package layout or incompatible material version");
+                return nullptr;
+            }
+            auto *engine = reinterpret_cast<filament::Engine *>(tEngine);
+            auto *material = builder->builder.build(*engine);
+            return reinterpret_cast<TMaterial *>(material);
         }
 #ifdef __cplusplus
     }

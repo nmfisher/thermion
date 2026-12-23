@@ -800,6 +800,9 @@ class FFIFilamentApp extends FilamentApp<Pointer> {
   @override
   Future<Material> createMaterial(Uint8List data) => _createMaterial(data);
 
+  @override
+  MaterialBuilder createMaterialBuilder() => FFIMaterialBuilder(this);
+
   Future<FFIMaterial> _createMaterial(Uint8List data, {BuiltInMaterial? builtIn}) async {
     if (data.isEmpty) {
       throw const FormatException('Material package is empty.');
