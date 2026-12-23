@@ -3,7 +3,6 @@
 #include "rendering/JobThread.hpp"
 #include "rendering/WebJobThread.hpp"
 
-#include <atomic>
 #include <map>
 #include <mutex>
 #include <string>
@@ -145,12 +144,6 @@ extern "C"
     }
   }
 
-  static std::atomic<EMSCRIPTEN_WEBGL_CONTEXT_HANDLE> _lastContext{0};
-
-  EMSCRIPTEN_WEBGL_CONTEXT_HANDLE EMSCRIPTEN_KEEPALIVE Thermion_getGLContext() {
-    return _lastContext.load(std::memory_order_acquire);
-  }
-
   EMSCRIPTEN_WEBGL_CONTEXT_HANDLE EMSCRIPTEN_KEEPALIVE Thermion_createGLContext(const char *canvasSelector) {
 
     std::cout << "Creating WebGL context for " << canvasSelector << std::endl;
@@ -179,8 +172,6 @@ extern "C"
       std::cout << "Failed to create WebGL context" << std::endl;
       return handle;
     }
-
-    _lastContext.store(handle, std::memory_order_release);
 
     std::cout << "Created WebGL context " << attr.majorVersion << "." << attr.minorVersion << std::endl;
 
