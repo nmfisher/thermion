@@ -372,13 +372,19 @@ class FFIMaterialBuilder implements MaterialBuilder {
 
   @override
   Future<Material> build() async {
+    // Take ownership of the native builder synchronously (before the first
+    // await) so that dispose(), further configuration or a second build()
+    // issued while this build is pending cannot touch or free the pointer
+    // the queued job-thread task is still using.
     final ptr = _activePtr;
     final data = _packageData;
-    if (data == null || data.isEmpty) {
-      dispose();
-      throw StateError('MaterialBuilder.package() must be called before build().');
-    }
+    _ptr = null;
+    _packageData = null;
+    _disposed = true;
     try {
+      if (data == null || data.isEmpty) {
+        throw StateError('MaterialBuilder.package() must be called before build().');
+      }
       final materialPtr = await data.pass<Pointer<TMaterial>>((buffer) async {
         // Same preflight as FilamentApp.createMaterial so a stale or
         // malformed package fails with an actionable FormatException.
@@ -403,7 +409,7 @@ class FFIMaterialBuilder implements MaterialBuilder {
       }
       return FFIMaterial(materialPtr, _app);
     } finally {
-      dispose();
+      MaterialBuilder_destroy(ptr);
     }
   }
 
