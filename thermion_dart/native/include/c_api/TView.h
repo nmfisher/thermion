@@ -364,6 +364,21 @@ EMSCRIPTEN_KEEPALIVE TAmbientOcclusionOptions View_getAmbientOcclusionOptions(TV
 
 EMSCRIPTEN_KEEPALIVE void View_setFogOptions(TView *tView, TFogOptions tFogOptions);
 EMSCRIPTEN_KEEPALIVE TFogOptions View_getFogOptions(TView *tView);
+struct TDynamicResolutionOptions {
+    float minScaleX T_DEFAULT(0.5f);
+    float minScaleY T_DEFAULT(0.5f);
+    float maxScaleX T_DEFAULT(1.0f);
+    float maxScaleY T_DEFAULT(1.0f);
+    float sharpness T_DEFAULT(0.9f);
+    bool enabled T_DEFAULT(false);
+    bool homogeneousScaling T_DEFAULT(false);
+    TQualityLevel quality T_DEFAULT(LOW);
+};
+typedef struct TDynamicResolutionOptions TDynamicResolutionOptions;
+
+EMSCRIPTEN_KEEPALIVE void View_setDynamicResolutionOptions(TView *tView, TDynamicResolutionOptions options);
+EMSCRIPTEN_KEEPALIVE void View_getDynamicResolutionOptions(TView *tView, TDynamicResolutionOptions *out);
+
 EMSCRIPTEN_KEEPALIVE void View_setTransparentPickingEnabled(TView *tView, bool enabled);
 EMSCRIPTEN_KEEPALIVE bool View_isTransparentPickingEnabled(TView *tView);
 EMSCRIPTEN_KEEPALIVE void View_setDynamicLightingOptions(TView *tView, float zLightNear, float zLightFar);

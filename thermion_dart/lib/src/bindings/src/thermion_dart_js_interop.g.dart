@@ -2871,6 +2871,7 @@ extension type GeneratedBindings(NativeLibrary _) implements JSObject {
   );
   external Pointer<TCamera> _View_getCamera(Pointer<TView> tView);
   external Pointer<TColorGrading> _View_getColorGrading(Pointer<TView> tView);
+  external void _View_getDynamicResolutionOptions(Pointer<TView> tView, Pointer<TDynamicResolutionOptions> out);
   external void _View_getFogOptions(Pointer<TFogOptions> TFogOptions_out, Pointer<TView> tView);
   external int _View_getMotionVectorsEnabled(Pointer<TView> tView);
   external void _View_getMultiSampleAntiAliasingOptions(
@@ -2977,6 +2978,7 @@ extension type GeneratedBindings(NativeLibrary _) implements JSObject {
     VoidCallback onComplete,
   );
   external void _View_setDynamicLightingOptions(Pointer<TView> tView, double zLightNear, double zLightFar);
+  external void _View_setDynamicResolutionOptions(Pointer<TView> tView, Pointer<TDynamicResolutionOptions> optionsPtr);
   external void _View_setFogOptions(Pointer<TView> tView, Pointer<TFogOptions> tFogOptionsPtr);
   external void _View_setFogOptionsJobThread(
     Pointer<TJobThread> jobThread,
@@ -10503,6 +10505,11 @@ Pointer<TColorGrading> View_getColorGrading(Pointer<TView> tView) {
   return Pointer<TColorGrading>(result);
 }
 
+void View_getDynamicResolutionOptions(Pointer<TView> tView, Pointer<TDynamicResolutionOptions> out) {
+  final result = GeneratedBindings.instance._View_getDynamicResolutionOptions(tView.cast(), out.cast());
+  return result;
+}
+
 TFogOptions View_getFogOptions(Pointer<TView> tView) {
   final TFogOptions_out = TFogOptions.stackAlloc();
   final result = GeneratedBindings.instance._View_getFogOptions(TFogOptions_out.cast(), tView.cast());
@@ -10830,6 +10837,12 @@ void View_setDitheringEnabledJobThread(
 
 void View_setDynamicLightingOptions(Pointer<TView> tView, double zLightNear, double zLightFar) {
   final result = GeneratedBindings.instance._View_setDynamicLightingOptions(tView.cast(), zLightNear, zLightFar);
+  return result;
+}
+
+void View_setDynamicResolutionOptions(Pointer<TView> tView, TDynamicResolutionOptions options) {
+  final optionsPtr = options.address;
+  final result = GeneratedBindings.instance._View_setDynamicResolutionOptions(tView.cast(), optionsPtr.cast());
   return result;
 }
 
@@ -12479,6 +12492,170 @@ final class TDebugRegistry extends Struct {
 
   static Pointer<TDebugRegistry> stackAlloc() {
     return Pointer<TDebugRegistry>(NativeLibrary.instance.stackAlloc<TDebugRegistry>(0));
+  }
+}
+
+extension TDynamicResolutionOptionsExt on Pointer<TDynamicResolutionOptions> {
+  TDynamicResolutionOptions toDart() {
+    return TDynamicResolutionOptions(this);
+  }
+
+  TDynamicResolutionOptions operator [](int index) {
+    return TDynamicResolutionOptions(
+      Pointer<TDynamicResolutionOptions>(addr + index * TDynamicResolutionOptions.byteSize),
+    );
+  }
+}
+
+final class TDynamicResolutionOptions extends Struct {
+  Pointer<TDynamicResolutionOptions> get address => super.address.cast();
+  static const int byteSize = 28;
+  double get minScaleX {
+    final addr = Pointer<TDynamicResolutionOptions>(this.address.addr + 0);
+    if (addr.addr % 4 != 0) {
+      final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
+      return data.getFloat32(addr.addr, Endian.little);
+    }
+    final value = NativeLibrary.instance.getValue(addr, 'float').toDartDouble;
+    return value;
+  }
+
+  set minScaleX(double val) {
+    final addr = Pointer<TDynamicResolutionOptions>(this.address.addr + 0);
+    if (addr.addr % 4 != 0) {
+      final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
+      data.setFloat32(addr.addr, val, Endian.little);
+      return;
+    }
+    NativeLibrary.instance.setValue(addr, val.toJS, 'float');
+  }
+
+  double get minScaleY {
+    final addr = Pointer<TDynamicResolutionOptions>(this.address.addr + 4);
+    if (addr.addr % 4 != 0) {
+      final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
+      return data.getFloat32(addr.addr, Endian.little);
+    }
+    final value = NativeLibrary.instance.getValue(addr, 'float').toDartDouble;
+    return value;
+  }
+
+  set minScaleY(double val) {
+    final addr = Pointer<TDynamicResolutionOptions>(this.address.addr + 4);
+    if (addr.addr % 4 != 0) {
+      final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
+      data.setFloat32(addr.addr, val, Endian.little);
+      return;
+    }
+    NativeLibrary.instance.setValue(addr, val.toJS, 'float');
+  }
+
+  double get maxScaleX {
+    final addr = Pointer<TDynamicResolutionOptions>(this.address.addr + 8);
+    if (addr.addr % 4 != 0) {
+      final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
+      return data.getFloat32(addr.addr, Endian.little);
+    }
+    final value = NativeLibrary.instance.getValue(addr, 'float').toDartDouble;
+    return value;
+  }
+
+  set maxScaleX(double val) {
+    final addr = Pointer<TDynamicResolutionOptions>(this.address.addr + 8);
+    if (addr.addr % 4 != 0) {
+      final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
+      data.setFloat32(addr.addr, val, Endian.little);
+      return;
+    }
+    NativeLibrary.instance.setValue(addr, val.toJS, 'float');
+  }
+
+  double get maxScaleY {
+    final addr = Pointer<TDynamicResolutionOptions>(this.address.addr + 12);
+    if (addr.addr % 4 != 0) {
+      final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
+      return data.getFloat32(addr.addr, Endian.little);
+    }
+    final value = NativeLibrary.instance.getValue(addr, 'float').toDartDouble;
+    return value;
+  }
+
+  set maxScaleY(double val) {
+    final addr = Pointer<TDynamicResolutionOptions>(this.address.addr + 12);
+    if (addr.addr % 4 != 0) {
+      final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
+      data.setFloat32(addr.addr, val, Endian.little);
+      return;
+    }
+    NativeLibrary.instance.setValue(addr, val.toJS, 'float');
+  }
+
+  double get sharpness {
+    final addr = Pointer<TDynamicResolutionOptions>(this.address.addr + 16);
+    if (addr.addr % 4 != 0) {
+      final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
+      return data.getFloat32(addr.addr, Endian.little);
+    }
+    final value = NativeLibrary.instance.getValue(addr, 'float').toDartDouble;
+    return value;
+  }
+
+  set sharpness(double val) {
+    final addr = Pointer<TDynamicResolutionOptions>(this.address.addr + 16);
+    if (addr.addr % 4 != 0) {
+      final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
+      data.setFloat32(addr.addr, val, Endian.little);
+      return;
+    }
+    NativeLibrary.instance.setValue(addr, val.toJS, 'float');
+  }
+
+  bool get enabled {
+    final addr = Pointer<TDynamicResolutionOptions>(this.address.addr + 20);
+    final value = NativeLibrary.instance.getValue(addr, 'i8');
+    return value.toDartInt == 1;
+  }
+
+  set enabled(bool val) {
+    final addr = Pointer<TDynamicResolutionOptions>(this.address.addr + 20);
+    NativeLibrary.instance.setValue(addr, (val ? 1 : 0).toJS, 'i8');
+  }
+
+  bool get homogeneousScaling {
+    final addr = Pointer<TDynamicResolutionOptions>(this.address.addr + 21);
+    final value = NativeLibrary.instance.getValue(addr, 'i8');
+    return value.toDartInt == 1;
+  }
+
+  set homogeneousScaling(bool val) {
+    final addr = Pointer<TDynamicResolutionOptions>(this.address.addr + 21);
+    NativeLibrary.instance.setValue(addr, (val ? 1 : 0).toJS, 'i8');
+  }
+
+  int get quality {
+    final addr = Pointer<TDynamicResolutionOptions>(this.address.addr + 24);
+    if (addr.addr % 4 != 0) {
+      final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
+      return data.getInt32(addr.addr, Endian.little);
+    }
+    final value = NativeLibrary.instance.getValue(addr, 'i32').toDartInt;
+    return value;
+  }
+
+  set quality(int val) {
+    final addr = Pointer<TDynamicResolutionOptions>(this.address.addr + 24);
+    if (addr.addr % 4 != 0) {
+      final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
+      data.setInt32(addr.addr, val, Endian.little);
+      return;
+    }
+    NativeLibrary.instance.setValue(addr, val.toJS, 'i32');
+  }
+
+  TDynamicResolutionOptions(super.address);
+
+  static Pointer<TDynamicResolutionOptions> stackAlloc() {
+    return Pointer<TDynamicResolutionOptions>(NativeLibrary.instance.stackAlloc<TDynamicResolutionOptions>(28));
   }
 }
 
@@ -15721,6 +15898,7 @@ int sizeOf<T extends NativeType>() {
   if (T == TAmbientOcclusionOptions) return TAmbientOcclusionOptions.byteSize;
   if (T == TBloomOptions) return TBloomOptions.byteSize;
   if (T == TCaptureViewRequest) return TCaptureViewRequest.byteSize;
+  if (T == TDynamicResolutionOptions) return TDynamicResolutionOptions.byteSize;
   if (T == TFogOptions) return TFogOptions.byteSize;
   if (T == TFrameInfo) return TFrameInfo.byteSize;
   if (T == TGtao) return TGtao.byteSize;
@@ -15775,6 +15953,9 @@ extension StructAllocator on Struct {
         return ptr.toDart() as T;
       case TDebugRegistry:
         final ptr = TDebugRegistry.stackAlloc();
+        return ptr.toDart() as T;
+      case TDynamicResolutionOptions:
+        final ptr = TDynamicResolutionOptions.stackAlloc();
         return ptr.toDart() as T;
       case TEngine:
         final ptr = TEngine.stackAlloc();
