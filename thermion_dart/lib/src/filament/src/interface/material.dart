@@ -265,5 +265,8 @@ abstract class MaterialInstance<T> extends NativeHandle<T> {
   Future setTransparencyMode(TransparencyMode mode);
   Future<TransparencyMode> getTransparencyMode();
 
+  /// Returns the set of vertex attributes required by this material.
+  Future<Set<VertexAttribute>> getRequiredAttributes();
+
   Future destroy();
 }

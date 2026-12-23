@@ -29,6 +29,7 @@ extern "C"
 
     // Primitive management
     EMSCRIPTEN_KEEPALIVE size_t RenderableManager_getPrimitiveCount(TRenderableManager *tRenderableManager, EntityId entityId);
+    EMSCRIPTEN_KEEPALIVE uint32_t RenderableManager_getEnabledAttributesAt(TRenderableManager *tRenderableManager, EntityId entityId, size_t primitiveIndex);
 
     // Bounding box management
     EMSCRIPTEN_KEEPALIVE Aabb3 RenderableManager_getAxisAlignedBoundingBox(TRenderableManager *tRenderableManager, EntityId entityId);

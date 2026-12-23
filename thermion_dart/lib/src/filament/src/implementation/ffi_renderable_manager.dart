@@ -203,6 +203,24 @@ class FFIRenderableManager extends RenderableManager<Pointer<TRenderableManager>
     return RenderableManager_getFogEnabled(renderableManager, entity);
   }
 
+  @override
+  Future<Set<VertexAttribute>> getEnabledAttributesAt(ThermionEntity entity, int primitiveIndex) async {
+    return vertexAttributesFromBitmask(
+      RenderableManager_getEnabledAttributesAt(renderableManager, entity, primitiveIndex),
+    );
+  }
+
+  @override
+  Future<Set<VertexAttribute>> getMissingAttributes(
+    ThermionEntity entity,
+    int primitiveIndex,
+    MaterialInstance materialInstance,
+  ) async {
+    final requiredMask = MaterialInstance_getRequiredAttributes((materialInstance as FFIMaterialInstance).pointer);
+    final enabledMask = RenderableManager_getEnabledAttributesAt(renderableManager, entity, primitiveIndex);
+    return vertexAttributesFromBitmask(requiredMask & ~enabledMask);
+  }
+
   // ============================================================================
   // Light channels
   // ============================================================================

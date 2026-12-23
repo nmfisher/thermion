@@ -168,6 +168,17 @@ namespace thermion
             return renderableManager->getFogEnabled(renderableInstance);
         }
 
+        EMSCRIPTEN_KEEPALIVE uint32_t RenderableManager_getEnabledAttributesAt(TRenderableManager *tRenderableManager, EntityId entityId, size_t primitiveIndex) {
+            THERMION_ENGINE_API_GUARD;
+            auto *renderableManager = reinterpret_cast<filament::RenderableManager *>(tRenderableManager);
+            const auto &entity = utils::Entity::import(entityId);
+            auto renderableInstance = renderableManager->getInstance(entity);
+            if (!renderableInstance.isValid()) {
+                return 0;
+            }
+            return renderableManager->getEnabledAttributesAt(renderableInstance, primitiveIndex).getValue();
+        }
+
         EMSCRIPTEN_KEEPALIVE Aabb3 RenderableManager_getAabb(TRenderableManager *tRenderableManager, EntityId entityId) {
             THERMION_ENGINE_API_GUARD;
             auto *renderableManager = reinterpret_cast<filament::RenderableManager *>(tRenderableManager);

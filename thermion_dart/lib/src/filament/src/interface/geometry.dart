@@ -112,6 +112,16 @@ class Geometry {
   bool get hasColors => colors.isNotEmpty == true;
   bool get hasAttribute0 => attribute0.isNotEmpty == true;
 
+  /// Vertex attributes that will be declared when creating GPU buffers for this geometry.
+  Set<VertexAttribute> get vertexAttributes => {
+    VertexAttribute.POSITION,
+    if (hasNormals) VertexAttribute.TANGENTS,
+    if (hasUVs) VertexAttribute.UV0,
+    if (hasUVs1) VertexAttribute.UV1,
+    if (hasColors) VertexAttribute.COLOR,
+    if (hasAttribute0) VertexAttribute.CUSTOM0,
+  };
+
   void dispose() {
     vertices.free();
     normals.free();

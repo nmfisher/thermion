@@ -1,6 +1,7 @@
 import 'ffi_filament_app.dart';
 import 'dart:async';
 import 'package:thermion_dart/src/filament/src/implementation/ffi_texture.dart';
+import 'package:thermion_dart/src/filament/src/implementation/ffi_vertex_buffer.dart';
 import 'package:thermion_dart/thermion_dart.dart';
 
 /// Allocates [name] as a native UTF-8 string for the duration of one
@@ -215,6 +216,11 @@ class FFIMaterialInstance extends MaterialInstance<Pointer<TMaterialInstance>> {
   @override
   Future<bool> isStencilWriteEnabled() async {
     return MaterialInstance_isStencilWriteEnabled(pointer);
+  }
+
+  @override
+  Future<Set<VertexAttribute>> getRequiredAttributes() async {
+    return vertexAttributesFromBitmask(MaterialInstance_getRequiredAttributes(pointer));
   }
 
   @override

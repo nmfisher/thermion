@@ -395,6 +395,16 @@ namespace thermion
             reinterpret_cast<::filament::MaterialInstance *>(materialInstance)->setStencilWrite(enabled);
         }
 
+        EMSCRIPTEN_KEEPALIVE uint32_t MaterialInstance_getRequiredAttributes(TMaterialInstance *materialInstance)
+        {
+            THERMION_ENGINE_API_GUARD;
+            auto *instance = reinterpret_cast<::filament::MaterialInstance *>(materialInstance);
+            if (!instance) {
+                return 0;
+            }
+            return instance->getMaterial()->getRequiredAttributes().getValue();
+        }
+
         EMSCRIPTEN_KEEPALIVE void MaterialInstance_setCullingMode(TMaterialInstance *materialInstance, TCullingMode culling)
         {
             THERMION_ENGINE_API_GUARD;
