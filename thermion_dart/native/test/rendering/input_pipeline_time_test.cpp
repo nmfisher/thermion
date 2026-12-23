@@ -55,7 +55,10 @@ int main() {
 
     TransformPipeline_setEngine(&engineToken);
     Pipeline_registerMovementIntentExecutor(reinterpret_cast<TMovementIntentExecutor*>(&recorder));
+    recorder.last = 0;
+    const int callsBeforeUpdate = recorder.calls;
     thermion::plugin::UpdatePlugins(1'000'000);
+    check(recorder.calls == callsBeforeUpdate + 1, "A new engine must receive an automatic update");
     check(recorder.last == 16'666'666, "A new engine must not inherit an old frame timestamp");
     TransformPipeline_cleanup();
 }
