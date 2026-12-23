@@ -2582,7 +2582,6 @@ extension type GeneratedBindings(NativeLibrary _) implements JSObject {
   /// Compile-time feature bitmask of the loaded engine: bit 0 gltf, bit 1 ktx,
   /// bit 2 image_decoding, bit 3 runtime_materials (c_api/ThermionFeatures.h).
   external int _Thermion_getEnabledFeatures();
-  external EMSCRIPTEN_WEBGL_CONTEXT_HANDLE _Thermion_getGLContext();
   external Pointer<Char> _Thermion_getOffscreenCanvasSelector(Pointer<TJobThread> jobThread);
   external void _Thermion_setCanvasElementSize(Pointer<Char> name, int width, int height);
   external void _Thermion_setGLContextAttributes(
@@ -9684,11 +9683,6 @@ int Thermion_exportWebGPUDevice() {
 /// bit 2 image_decoding, bit 3 runtime_materials (c_api/ThermionFeatures.h).
 int Thermion_getEnabledFeatures() {
   final result = GeneratedBindings.instance._Thermion_getEnabledFeatures();
-  return result;
-}
-
-DartEMSCRIPTEN_WEBGL_CONTEXT_HANDLE Thermion_getGLContext() {
-  final result = GeneratedBindings.instance._Thermion_getGLContext();
   return result;
 }
 
