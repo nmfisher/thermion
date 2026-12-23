@@ -242,10 +242,19 @@ jobs:
           if len(libraries) != 1:
               raise SystemExit(f'Expected one built Thermion code asset, found: {libraries}')
           library = libraries.pop()
-          print(f'Running native regressions against {library}', flush=True)
+          # The Filament C++ headers come from the same artifact the build
+          # hook extracted (<cache>/lib/<version>/<platform>/<mode>/include).
+          # Without FILAMENT_TEST_INCLUDE_DIR the source-built regressions
+          # (input_pipeline_time_test, ...) are silently not created.
+          cache = pathlib.Path('thermion_dart/.dart_tool/thermion_dart/lib')
+          includes = sorted({p.parent.parent.resolve() for p in cache.glob('*/*/*/include/filament/Engine.h')})
+          if len(includes) != 1:
+              raise SystemExit(f'Expected one Filament include dir, found: {includes}')
+          print(f'Running native regressions against {library} (headers: {includes[0]})', flush=True)
           build = pathlib.Path(os.environ['RUNNER_TEMP'], 'engine-api-lock-tests')
           subprocess.run(['cmake', '-S', 'thermion_dart/native/test/rendering', '-B', str(build),
-                          '-DCMAKE_BUILD_TYPE=Debug', f'-DTHERMION_TEST_LIBRARY={library}'], check=True)
+                          '-DCMAKE_BUILD_TYPE=Debug', f'-DTHERMION_TEST_LIBRARY={library}',
+                          f'-DFILAMENT_TEST_INCLUDE_DIR={includes[0]}'], check=True)
           subprocess.run(['cmake', '--build', str(build), '--config', 'Debug', '--parallel', '2'], check=True)
           subprocess.run(['ctest', '--test-dir', str(build), '-C', 'Debug', '--output-on-failure'], check=True)
           PYTHON
