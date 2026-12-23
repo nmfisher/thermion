@@ -177,6 +177,10 @@ namespace thermion
         // with null if the package is absent or Filament cannot build the material.
         EMSCRIPTEN_KEEPALIVE bool Material_createBuiltInJobThread(TJobThread *jobThread, TEngine *engine, TBuiltInMaterial id, void (*onComplete)(TMaterial *));
         EMSCRIPTEN_KEEPALIVE void Material_createTranslationAxisMaterialJobThread(TJobThread *jobThread, TEngine *tEngine, void (*onComplete)(TMaterial *));
+        // Builds a Material from a configured TMaterialBuilder on the job
+        // thread and delivers it to onComplete (null if the builder has no
+        // package or the package is incompatible).
+        EMSCRIPTEN_KEEPALIVE void MaterialBuilder_buildJobThread(TJobThread *jobThread, TMaterialBuilder *tBuilder, TEngine *tEngine, void (*onComplete)(TMaterial *));
 
         EMSCRIPTEN_KEEPALIVE void ColorGradingBuilder_createJobThread(TJobThread *jobThread, void (*onComplete)(TColorGradingBuilder *));
         EMSCRIPTEN_KEEPALIVE void ColorGradingBuilder_buildJobThread(TJobThread *jobThread, TColorGradingBuilder *tBuilder, TEngine *tEngine, void (*onComplete)(TColorGrading *));
