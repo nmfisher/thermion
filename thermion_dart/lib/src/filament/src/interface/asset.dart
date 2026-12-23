@@ -462,10 +462,18 @@ abstract class ThermionAsset<T> extends NativeHandle<T> {
     throw UnimplementedError();
   }
 
-  // An [entity] will only be animatable after an animation component is
-  // attached. Any calls to
-  // [playAnimation]/[addBoneAnimation]/[setMorphAnimation] will have no visual
-  // effect until [addAnimationComponent] has been called on the instance.
+  // Explicitly registers this asset with the glTF animation system and
+  // requests a skin refresh (updateBoneMatrices) on every animation update,
+  // even when no glTF clip is playing. The returned future completes once the
+  // registration is active.
+  //
+  // [playGltfAnimation] registers the asset implicitly, but an implicit
+  // registration only refreshes the skin while a clip is playing (and once on
+  // the frame a clip completes). If you move joints directly (e.g. via
+  // [TransformManager.setTransform] on bone entities) after a clip has stopped,
+  // either call this method first, or call
+  // [AnimationManager.updateBoneMatrices] after each edit; otherwise the mesh
+  // will not follow the joints.
   Future addAnimationComponent() async {
     throw UnimplementedError();
   }

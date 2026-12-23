@@ -21,6 +21,11 @@ abstract class AnimationManager<T> extends NativeHandle<T> {
   // Adds a glTF animation component to [asset]. These are added at the asset
   // level (rather than entity) because the underlying animator drives the
   // entire FilamentInstance, rather than individual entities.
+  //
+  // An explicitly added component refreshes the skin (updateBoneMatrices) on
+  // every [update], even when no clip is playing, so direct joint edits stay
+  // visible. Components created implicitly by clip playback only refresh the
+  // skin while a clip is active. See [ThermionAsset.addAnimationComponent].
   // Returns true if successful, false otherwise
   Future<bool> addGltfAnimationComponent(ThermionAsset asset);
 
