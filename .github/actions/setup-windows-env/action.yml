@@ -40,5 +40,8 @@ runs:
     - name: Set up Flutter
       uses: subosito/flutter-action@v2
       with:
-        channel: master
+        # Pinned to the same stable release as the other jobs. Floating on
+        # `master` makes Windows CI depend on whatever Dart SDK landed that day.
+        flutter-version: '3.44.8'
+        channel: stable
         architecture: X64
