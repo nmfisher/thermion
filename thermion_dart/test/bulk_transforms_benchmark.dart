@@ -45,7 +45,7 @@ Future<void> main() async {
           packed[i * 16 + 13] = trial * 3.0 + 2;
         }
         clock.reset();
-        await tm.setTransforms(entities, packed);
+        await tm.setTransformsAsync(entities, packed);
         if (trial >= 2) samples['batch']!.add(clock.elapsedMicroseconds);
       }
       print('$count entities, median us ${samples.map((k, v) => MapEntry(k, (v..sort())[v.length ~/ 2]))}');

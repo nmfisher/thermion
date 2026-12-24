@@ -199,7 +199,7 @@ void main() {
   });
   tearDown(() => expect(allocations, isEmpty));
 
-  test('packed transform slices use the current heap through completion', () async {
+  test('packed transform slices use the current heap and are freed once submitted', () async {
     growOnAllocation = 2;
     export(
       '_TransformManager_setTransformsJobThread',
@@ -217,6 +217,14 @@ void main() {
       Float64List.sublistView(Float64List.fromList(List.generate(33, (i) => i.toDouble())), 1),
     );
     expect(allocations.length, 2);
+    // The native call snapshots its inputs, so the Wasm copies are released
+    // before the queued job completes.
+    await Future<void>.delayed(Duration.zero);
+    expect(allocations, isEmpty);
+    var completed = false;
+    result.then((_) => completed = true);
+    await Future<void>.delayed(Duration.zero);
+    expect(completed, isFalse);
     pending!();
     await result;
     expect(allocations, isEmpty);

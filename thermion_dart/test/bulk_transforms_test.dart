@@ -21,15 +21,15 @@ void main() {
       for (var i = 0; i < ids.length; ++i) {
         packed.setAll(16 * i, Matrix4.translationValues(i.toDouble(), 2, 3).storage);
       }
-      final pending = tm.setTransforms(ids, packed);
+      final pending = tm.setTransformsAsync(ids, packed);
       ids.fillRange(0, ids.length, 0);
       packed.fillRange(0, packed.length, 0);
       await pending;
       expect(tm.getLocalTransform(a).getTranslation(), Vector3(3, 2, 3));
       expect(tm.getLocalTransform(b).getTranslation(), Vector3(2, 2, 3));
       expect(tm.hasComponent(missing), isFalse);
-      await tm.setTransforms(Int32List(0), Float64List(0));
-      expect(() => tm.setTransforms(ids, Float64List(63)), throwsArgumentError);
+      await tm.setTransformsAsync(Int32List(0), Float64List(0));
+      expect(() => tm.setTransformsAsync(ids, Float64List(63)), throwsArgumentError);
     } finally {
       for (final entity in [a, b, missing]) {
         await app.destroyEntity(entity);

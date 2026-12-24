@@ -67,13 +67,35 @@ abstract class TransformManager<T> extends NativeHandle<T> {
   /// [transform] The local transform matrix (relative to parent)
   void setTransform(ThermionEntity entity, Matrix4 transform);
 
-  /// Submit a batch of local transforms in one render-thread job.
+  /// Submits a batch of local transforms as a single render-thread job.
+  ///
+  /// This is the batched equivalent of [setTransformAsync]: one queued job
+  /// instead of one per entity. [entities] and [matrices] are copied before
+  /// this method returns its Future, so both may be reused immediately.
   ///
   /// [matrices] contains exactly 16 column-major doubles per entity.
-  /// Inputs are copied before return and can immediately be reused. Missing
-  /// components are skipped and duplicate entities are applied in order.
-  /// Await completion before reading the transforms or destroying the entities.
-  Future<void> setTransforms(Int32List entities, Float64List matrices);
+  /// Missing transform components are skipped silently (as in
+  /// [setTransform]); duplicate entities are applied in order.
+  ///
+  /// **Intended use:** applying many transforms together, such as posing a
+  /// skeleton or moving a large set of instances each frame. The whole batch
+  /// runs in one job, so no other render-thread task interleaves between the
+  /// writes. For a handful of entities [setTransform] is cheaper.
+  ///
+  /// **Ordering:** this is asynchronous, whereas [setTransform] is
+  /// synchronous. If you mix them on the same entity, await this Future
+  /// first, otherwise a later [setTransform] can be overwritten when the
+  /// queued job runs. Await completion before reading the transforms back or
+  /// destroying the entities.
+  ///
+  /// **Cost:** every call snapshots the entire batch into native memory
+  /// (about 136 bytes per entity: 16 doubles plus an id and padding), plus
+  /// an additional copy into WebAssembly memory on web. At 10,000 entities
+  /// that is roughly 1.4 MB per call, or about 80 MB/s if submitted every
+  /// frame at 60 FPS. The engine lock is held while the batch is applied, so
+  /// very large batches can delay other engine operations. Do not queue a new
+  /// batch every frame without awaiting the previous one.
+  Future<void> setTransformsAsync(Int32List entities, Float64List matrices);
 
   /// Sets the local transform matrix on the render thread.
   ///
