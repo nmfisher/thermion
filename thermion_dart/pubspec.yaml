@@ -11,9 +11,9 @@ dependencies:
   vector_math: ^2.1.2
   plugin_platform_interface: ^2.0.0
   ffi: ^2.1.2
-  code_assets: ^1.0.0
-  hooks: ^1.0.0
-  native_toolchain_c: ^0.17.6
+  code_assets: ^2.2.0
+  hooks: ^2.0.0
+  native_toolchain_c: ^0.19.6
   archive: ^4.0.0
   web: ^1.0.0
   logging: ^1.2.0
