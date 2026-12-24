@@ -28,6 +28,11 @@ enable_testing()
 add_test(NAME scheduling COMMAND scheduling_test)
 set_tests_properties(scheduling PROPERTIES TIMEOUT 30)
 
+add_executable(morph_range_test morph_range_test.cpp)
+target_compile_features(morph_range_test PRIVATE cxx_std_17)
+target_include_directories(morph_range_test PRIVATE ../../include)
+add_test(NAME morph_ranges COMMAND morph_range_test)
+
 add_executable(worker_queue_test
     worker_queue_test.cpp
     ../../src/rendering/NativeJobThread.cpp)
