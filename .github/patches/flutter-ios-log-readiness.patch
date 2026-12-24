@@ -1,25 +1,25 @@
 Backport of Flutter c3ed85ef987759ee54a6bce275490cde2a238dc1
 https://github.com/flutter/flutter/pull/193142
 
-Wait for the simulator log stream before launching the app. Adapted to
-Flutter3.44.8: older source context, test imports, constructor and logger type.
+Wait for the simulator log stream before launching the app. Cherry-picked
+onto Flutter 3.50.4 (applies without modification from upstream).
 Includes the upstream regression tests. Remove when the pinned SDK contains
 this upstream fix.
 
 diff --git a/packages/flutter_tools/lib/src/ios/simulators.dart b/packages/flutter_tools/lib/src/ios/simulators.dart
-index 4af0bf2..08c1c7b 100644
+index 1971dda..243d67e 100644
 --- a/packages/flutter_tools/lib/src/ios/simulators.dart
 +++ b/packages/flutter_tools/lib/src/ios/simulators.dart
-@@ -384,7 +384,7 @@ class IOSSimulator extends Device {
+@@ -403,7 +403,7 @@ class IOSSimulator extends Device {
    @override
-   bool supportsRuntimeMode(BuildMode buildMode) => buildMode == BuildMode.debug;
+   Future<CpuArch> get cpuArch async => _cpuArch;
  
 -  final _logReaders = <IOSApp?, DeviceLogReader>{};
 +  final _logReaders = <IOSApp?, _IOSSimulatorLogReader>{};
    _IOSSimulatorDevicePortForwarder? _portForwarder;
  
    @override
-@@ -477,13 +477,25 @@ class IOSSimulator extends Device {
+@@ -496,13 +496,25 @@ class IOSSimulator extends Device {
  
      ProtocolDiscovery? vmServiceDiscovery;
      if (debuggingOptions.debuggingEnabled) {
@@ -46,7 +46,7 @@ index 4af0bf2..08c1c7b 100644
      }
  
      // Launch the updated application in the simulator.
-@@ -611,7 +623,7 @@ class IOSSimulator extends Device {
+@@ -630,7 +642,7 @@ class IOSSimulator extends Device {
    }
  
    @override
@@ -55,7 +55,7 @@ index 4af0bf2..08c1c7b 100644
      assert(!includePastLogs, 'Past log reading not supported on iOS simulators.');
      return _logReaders.putIfAbsent(app, () => _IOSSimulatorLogReader(this, app));
    }
-@@ -824,6 +836,14 @@ class _IOSSimulatorLogReader extends SharedIOSDeviceLogReader {
+@@ -857,6 +869,14 @@ class _IOSSimulatorLogReader extends SharedIOSDeviceLogReader {
      onCancel: _stop,
    );
  
@@ -70,7 +70,7 @@ index 4af0bf2..08c1c7b 100644
    @override
    @visibleForTesting
    StreamController<String> get linesController => _linesController;
-@@ -839,10 +859,18 @@ class _IOSSimulatorLogReader extends SharedIOSDeviceLogReader {
+@@ -872,10 +892,18 @@ class _IOSSimulatorLogReader extends SharedIOSDeviceLogReader {
    String get name => device.name;
  
    Future<void> _start() async {
@@ -90,7 +90,7 @@ index 4af0bf2..08c1c7b 100644
        _deviceProcess?.stderr.transform(utf8LineDecoder).listen(_onUnifiedLoggingLine);
      } else {
        // Fall back to syslog parsing.
-@@ -864,6 +892,9 @@ class _IOSSimulatorLogReader extends SharedIOSDeviceLogReader {
+@@ -897,6 +925,9 @@ class _IOSSimulatorLogReader extends SharedIOSDeviceLogReader {
      // cleanup in the callback.
      unawaited(
        _deviceProcess?.exitCode.whenComplete(() {
@@ -101,20 +101,18 @@ index 4af0bf2..08c1c7b 100644
            _linesController.close();
          }
 diff --git a/packages/flutter_tools/test/general.shard/ios/simulators_test.dart b/packages/flutter_tools/test/general.shard/ios/simulators_test.dart
-index 78d0c5c..bdb1bcd 100644
+index 3fa0711..ff1de3e 100644
 --- a/packages/flutter_tools/test/general.shard/ios/simulators_test.dart
 +++ b/packages/flutter_tools/test/general.shard/ios/simulators_test.dart
-@@ -2,6 +2,9 @@
- // Use of this source code is governed by a BSD-style license that can be
- // found in the LICENSE file.
+@@ -4,6 +4,7 @@
  
-+import 'dart:async';
-+
+ import 'dart:async';
+ 
 +import 'package:fake_async/fake_async.dart';
  import 'package:file/memory.dart';
+ import 'package:flutter_tools/src/base/common.dart';
  import 'package:flutter_tools/src/base/file_system.dart';
- import 'package:flutter_tools/src/base/io.dart';
-@@ -10,6 +13,7 @@ import 'package:flutter_tools/src/base/platform.dart';
+@@ -14,6 +15,7 @@ import 'package:flutter_tools/src/base/platform.dart';
  import 'package:flutter_tools/src/base/process.dart';
  import 'package:flutter_tools/src/base/version.dart';
  import 'package:flutter_tools/src/build_info.dart';
@@ -122,7 +120,7 @@ index 78d0c5c..bdb1bcd 100644
  import 'package:flutter_tools/src/devfs.dart';
  import 'package:flutter_tools/src/device.dart';
  import 'package:flutter_tools/src/device_port_forwarder.dart';
-@@ -24,7 +28,7 @@ import 'package:test/fake.dart';
+@@ -29,7 +31,7 @@ import 'package:test/fake.dart';
  import '../../src/common.dart';
  import '../../src/context.dart';
  import '../../src/fake_process_manager.dart';
@@ -131,16 +129,7 @@ index 78d0c5c..bdb1bcd 100644
  
  final Platform macosPlatform = FakePlatform(
    operatingSystem: 'macos',
-@@ -35,7 +39,7 @@ void main() {
-   late FakePlatform osx;
-   late FileSystemUtils fsUtils;
-   late MemoryFileSystem fileSystem;
--  final Logger logger = FakeLogger();
-+  final FakeLogger logger = FakeLogger();
- 
-   setUp(() {
-     osx = FakePlatform(environment: <String, String>{}, operatingSystem: 'macos');
-@@ -1496,6 +1500,182 @@ Dec 20 17:04:32 md32-11-vm1 Another App[88374]: Ignore this text''',
+@@ -1679,6 +1681,183 @@ Dec 20 17:04:32 md32-11-vm1 Another App[88374]: Ignore this text''',
          Xcode: () => xcode,
        },
      );
@@ -168,6 +157,7 @@ index 78d0c5c..bdb1bcd 100644
 +
 +      IOSSimulator buildDevice() => IOSSimulator(
 +        'x',
++        cpuArch: CpuArch.x64,
 +        name: 'iPhone SE',
 +        simulatorCategory: 'iOS 11.2',
 +        simControl: simControl,
@@ -323,7 +313,7 @@ index 78d0c5c..bdb1bcd 100644
    });
  
    group('IOSDevice.isSupportedForProject', () {
-@@ -1610,14 +1790,19 @@ class FakeIosProject extends Fake implements IosProject {
+@@ -1797,14 +1976,19 @@ class FakeIosProject extends Fake implements IosProject {
  }
  
  class FakeSimControl extends Fake implements SimControl {
@@ -343,7 +333,7 @@ index 78d0c5c..bdb1bcd 100644
      requests.add(LaunchRequest(appIdentifier, launchArgs));
      return RunResult(ProcessResult(0, 0, '', ''), <String>['test']);
    }
-@@ -1628,6 +1813,18 @@ class FakeSimControl extends Fake implements SimControl {
+@@ -1815,6 +1999,18 @@ class FakeSimControl extends Fake implements SimControl {
    }
  }
  
