@@ -2,6 +2,20 @@ import 'dart:async';
 import 'package:vector_math/vector_math_64.dart';
 import '../../../viewer/viewer.dart';
 import '../../input.dart';
+import 'frame_hook_registration.dart';
+
+/// A camera-local step. Steps are replayed in input order on the next frame.
+class _FlightStep {
+  /// A transform to multiply onto the camera's model matrix.
+  final Matrix4? transform;
+
+  /// Moves along the camera's local Z axis by this multiple of the camera's
+  /// distance from the origin at this point in the sequence.
+  final double zoom;
+
+  _FlightStep.transform(Matrix4 this.transform) : zoom = 0;
+  _FlightStep.zoom(this.zoom) : transform = null;
+}
 
 class FreeFlightInputHandlerDelegateV2 extends InputHandlerDelegate {
   final View view;
@@ -10,80 +24,115 @@ class FreeFlightInputHandlerDelegateV2 extends InputHandlerDelegate {
   final bool moveOnHover;
 
   final _heldKeys = <PhysicalKey>{};
-  Vector2 _rotation = Vector2.zero();
-  Vector3 _translation = Vector3.zero();
-  double _zoom = 0;
-  bool _applying = false;
+  final _steps = <_FlightStep>[];
+  late final FrameHookRegistration _frameHook;
+  Future<void>? _applying;
+  bool _disposed = false;
 
+  /// When [viewer] is supplied, pending input is discarded before [viewer]
+  /// destroys its cameras and [view], even if this delegate is not disposed.
   FreeFlightInputHandlerDelegateV2(
     this.view,
     this.app, {
+    ThermionViewer? viewer,
     this.sensitivity = const InputSensitivityOptions(),
     this.moveOnHover = false,
   }) {
-    app.registerRequestFrameHook(_handleFrame);
+    _frameHook = FrameHookRegistration(app, _handleFrame, viewer: viewer, onViewerDisposed: dispose);
+  }
+
+  bool get _hasWork => _heldKeys.isNotEmpty || _steps.isNotEmpty;
+
+  void _addTransform(Matrix4 transform) {
+    final last = _steps.isEmpty ? null : _steps.last.transform;
+    if (last != null) {
+      last.multiply(transform);
+    } else {
+      _steps.add(_FlightStep.transform(transform));
+    }
+  }
+
+  void _addTranslation(Vector3 translation) {
+    if (translation.length2 > 0) _addTransform(Matrix4.translation(translation));
+  }
+
+  void _addRotation(Vector2 rotation) {
+    if (rotation.length2 == 0) return;
+    final orientation =
+        Quaternion.axisAngle(Vector3(0, 1, 0), rotation.x) * Quaternion.axisAngle(Vector3(1, 0, 0), rotation.y);
+    _addTransform(Matrix4.compose(Vector3.zero(), orientation, Vector3.all(1)));
   }
 
   Future<void> _handleFrame() async {
-    if (_applying || (_heldKeys.isEmpty && _rotation.length2 == 0 && _translation.length2 == 0 && _zoom == 0)) return;
-
-    final translation = _translation;
-    final rotation = _rotation;
-    final zoom = _zoom;
-    _translation = Vector3.zero();
-    _rotation = Vector2.zero();
-    _zoom = 0;
-    for (final key in _heldKeys) {
-      switch (key) {
-        case PhysicalKey.w:
-          translation.z -= sensitivity.keySensitivity;
-        case PhysicalKey.s:
-          translation.z += sensitivity.keySensitivity;
-        case PhysicalKey.a:
-          translation.x -= sensitivity.keySensitivity;
-        case PhysicalKey.d:
-          translation.x += sensitivity.keySensitivity;
-        default:
-          break;
-      }
-    }
-
-    if (translation.length2 == 0 && rotation.length2 == 0 && zoom == 0) return;
-    _applying = true;
+    if (_applying != null || _disposed) return;
     try {
-      final Camera? camera = await view.getCamera();
-      if (camera == null) {
-        _heldKeys.clear();
-        _scaleDelta = null;
-        return;
+      final steps = List.of(_steps);
+      _steps.clear();
+      final keyTranslation = Vector3.zero();
+      for (final key in _heldKeys) {
+        switch (key) {
+          case PhysicalKey.w:
+            keyTranslation.z -= sensitivity.keySensitivity;
+          case PhysicalKey.s:
+            keyTranslation.z += sensitivity.keySensitivity;
+          case PhysicalKey.a:
+            keyTranslation.x -= sensitivity.keySensitivity;
+          case PhysicalKey.d:
+            keyTranslation.x += sensitivity.keySensitivity;
+          default:
+            break;
+        }
       }
-      final current = await camera.getModelMatrix();
-      translation.z += zoom * current.getTranslation().length;
-      final orientation =
-          Quaternion.axisAngle(Vector3(0, 1, 0), rotation.x) * Quaternion.axisAngle(Vector3(1, 0, 0), rotation.y);
-      await camera.setModelMatrix(current * Matrix4.compose(translation, orientation, Vector3.all(1)));
+      if (keyTranslation.length2 > 0) steps.add(_FlightStep.transform(Matrix4.translation(keyTranslation)));
+      if (steps.isEmpty) return;
+
+      final applying = _apply(steps);
+      _applying = applying;
+      try {
+        await applying;
+      } finally {
+        _applying = null;
+      }
     } finally {
-      _applying = false;
+      // Do not await: the app defers registration changes until hooks finish.
+      unawaited(_frameHook.update(_hasWork));
     }
+  }
+
+  Future<void> _apply(List<_FlightStep> steps) async {
+    final Camera? camera = await view.getCamera();
+    if (camera == null) {
+      _heldKeys.clear();
+      _scaleDelta = null;
+      return;
+    }
+    // Read and write the camera once, but apply each step in input order.
+    final matrix = await camera.getModelMatrix();
+    for (final step in steps) {
+      final transform = step.transform ?? Matrix4.translationValues(0, 0, step.zoom * matrix.getTranslation().length);
+      matrix.multiply(transform);
+    }
+    await camera.setModelMatrix(matrix);
   }
 
   double? _scaleDelta;
 
   @override
   Future<void> handle(List<InputEvent> events) async {
+    if (_disposed) return;
     for (final event in events) {
       switch (event) {
         case ScrollEvent(delta: final delta):
-          _translation.z += sensitivity.scrollWheelSensitivity * delta;
+          _addTranslation(Vector3(0, 0, sensitivity.scrollWheelSensitivity * delta));
         case MouseEvent(type: final type, button: _, localPosition: _, delta: final delta):
           switch (type) {
             case MouseEventType.hover:
               if (!moveOnHover) {
                 continue;
               }
-              _rotation += delta.scaled(sensitivity.mouseSensitivity);
+              _addRotation(delta.scaled(sensitivity.mouseSensitivity));
             case MouseEventType.move:
-              _rotation += delta.scaled(sensitivity.mouseSensitivity);
+              _addRotation(delta.scaled(sensitivity.mouseSensitivity));
             default:
               break;
           }
@@ -107,13 +156,16 @@ class FreeFlightInputHandlerDelegateV2 extends InputHandlerDelegate {
           scale: final scale,
         ):
           if (numPointers == 1) {
-            _translation += Vector3(
-              localFocalPointDelta!.$1 * sensitivity.touchSensitivity,
-              localFocalPointDelta.$2 * sensitivity.touchSensitivity,
-              0,
+            _addTranslation(
+              Vector3(
+                localFocalPointDelta!.$1 * sensitivity.touchSensitivity,
+                localFocalPointDelta.$2 * sensitivity.touchSensitivity,
+                0,
+              ),
             );
           } else {
-            _zoom += ((_scaleDelta ?? scale) - scale) * sensitivity.touchScaleSensitivity;
+            final zoom = ((_scaleDelta ?? scale) - scale) * sensitivity.touchScaleSensitivity;
+            if (zoom != 0) _steps.add(_FlightStep.zoom(zoom));
             _scaleDelta = scale;
           }
           break;
@@ -129,11 +181,18 @@ class FreeFlightInputHandlerDelegateV2 extends InputHandlerDelegate {
           break;
       }
     }
+    await _frameHook.update(_hasWork);
   }
 
+  /// Discards pending input, unregisters the frame hook and waits for any
+  /// camera update in progress. Viewer disposal does this automatically when
+  /// the delegate was created with a viewer.
   @override
   Future dispose() async {
-    await app.unregisterRequestFrameHook(_handleFrame);
+    _disposed = true;
     _heldKeys.clear();
+    _steps.clear();
+    await _frameHook.close();
+    await _applying;
   }
 }

@@ -43,6 +43,10 @@ class _MyHomePageState extends State<MyHomePage> {
 
   ThermionViewer? _thermionViewer;
 
+  // Create the input handler once per viewer and dispose it before the viewer.
+  // Creating handlers in build() would leave replaced handlers undisposed.
+  InputHandler? _inputHandler;
+
   Future _load() async {
     if (_thermionViewer != null) {
       throw Exception();
@@ -102,6 +106,10 @@ class _MyHomePageState extends State<MyHomePage> {
     // If you're not sure what you're doing, always set this to true.
     await _thermionViewer!.setPostProcessing(true);
 
+    _inputHandler = DelegateInputHandler.fixedOrbit(_thermionViewer!,
+        sensitivity:
+            const InputSensitivityOptions(scrollWheelSensitivity: 0.005));
+
     setState(() {});
   }
 
@@ -111,9 +119,12 @@ class _MyHomePageState extends State<MyHomePage> {
     // 2) remove all local references to the ThermionViewer
     // 3) call dispose on the ThermionViewer
     var viewer = _thermionViewer!;
+    var inputHandler = _inputHandler;
     _thermionViewer = null;
+    _inputHandler = null;
     setState(() {});
 
+    await inputHandler?.dispose();
     await viewer.dispose();
   }
 
@@ -157,13 +168,10 @@ class _MyHomePageState extends State<MyHomePage> {
     return Scaffold(
         backgroundColor: Colors.transparent,
         body: Stack(children: [
-          if (_thermionViewer != null)
+          if (_thermionViewer != null && _inputHandler != null)
             Positioned.fill(
                 child: ThermionListenerWidget(
-                    inputHandler: DelegateInputHandler.fixedOrbit(
-                        _thermionViewer!,
-                        sensitivity: InputSensitivityOptions(
-                            scrollWheelSensitivity: 0.005)),
+                    inputHandler: _inputHandler!,
                     child: ThermionWidget(
                       viewer: _thermionViewer!,
                     ))),

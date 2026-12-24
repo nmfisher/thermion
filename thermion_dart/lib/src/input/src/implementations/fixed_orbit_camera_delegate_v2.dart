@@ -3,12 +3,15 @@ import 'dart:math' as math;
 import 'package:vector_math/vector_math_64.dart';
 import '../../../viewer/viewer.dart';
 import '../../input.dart';
+import 'frame_hook_registration.dart';
 
 class OrbitInputHandlerDelegate extends InputHandlerDelegate {
   final View view;
 
   /// When supplied, apply accumulated input on the app's next frame.
   final FilamentApp? app;
+  late final FrameHookRegistration? _frameHook;
+  bool _disposed = false;
   final InputSensitivityOptions sensitivity;
   final Vector3 targetPoint;
   final double minZoomDistance;
@@ -32,9 +35,12 @@ class OrbitInputHandlerDelegate extends InputHandlerDelegate {
 
   final bool moveOnHover;
 
+  /// When [viewer] is supplied, pending input is discarded before [viewer]
+  /// destroys its cameras and [view], even if this delegate is not disposed.
   OrbitInputHandlerDelegate(
     this.view, {
     this.app,
+    ThermionViewer? viewer,
     this.sensitivity = const InputSensitivityOptions(),
     Vector3? targetPoint,
     this.minZoomDistance = 1.0,
@@ -44,8 +50,13 @@ class OrbitInputHandlerDelegate extends InputHandlerDelegate {
        _radius = (minZoomDistance + maxZoomDistance) / 2, // Initial default radius
        _azimuth = 0.0,
        _elevation = math.pi / 4 {
-    app?.registerRequestFrameHook(_applyPending);
+    final app = this.app;
+    _frameHook = app == null
+        ? null
+        : FrameHookRegistration(app, _applyPending, viewer: viewer, onViewerDisposed: dispose);
   }
+
+  bool get _hasPending => _pendingAzimuth != 0 || _pendingElevation != 0 || _pendingRadius != 0 || _pendingScale != 1.0;
 
   Future<void> _initializeFromCamera(Camera activeCamera) async {
     final currentModelMatrix = await activeCamera.getModelMatrix();
@@ -97,6 +108,7 @@ class OrbitInputHandlerDelegate extends InputHandlerDelegate {
 
   @override
   Future<void> handle(List<InputEvent> events) async {
+    if (_disposed) return;
     for (final event in events) {
       switch (event) {
         case ScrollEvent(delta: final scrollDelta):
@@ -176,14 +188,28 @@ class OrbitInputHandlerDelegate extends InputHandlerDelegate {
       }
     }
 
-    if (app == null) await _applyPending();
+    final frameHook = _frameHook;
+    if (frameHook == null) {
+      await _applyPending();
+    } else {
+      await frameHook.update(_hasPending);
+    }
   }
 
   Future<void> _applyPending() async {
+    try {
+      await _applyPendingOnce();
+    } finally {
+      // Do not await: the app defers registration changes until hooks finish.
+      unawaited(_frameHook?.update(_hasPending));
+    }
+  }
+
+  Future<void> _applyPendingOnce() async {
     while (_applying != null) {
       await _applying;
     }
-    if (_pendingAzimuth == 0 && _pendingElevation == 0 && _pendingRadius == 0 && _pendingScale == 1.0) return;
+    if (_disposed || !_hasPending) return;
 
     final update = _updateCamera(_pendingAzimuth, _pendingElevation, _pendingRadius, _pendingScale);
     _pendingAzimuth = _pendingElevation = _pendingRadius = 0;
@@ -242,9 +268,15 @@ class OrbitInputHandlerDelegate extends InputHandlerDelegate {
     await activeCamera.setModelMatrix(modelMatrix);
   }
 
+  /// Discards pending input, unregisters the frame hook and waits for any
+  /// camera update in progress. Viewer disposal does this automatically when
+  /// the delegate was created with a viewer.
   @override
   Future<void> dispose() async {
-    await app?.unregisterRequestFrameHook(_applyPending);
+    _disposed = true;
+    _pendingAzimuth = _pendingElevation = _pendingRadius = 0;
+    _pendingScale = 1.0;
+    await _frameHook?.close();
     await _applying;
   }
 }

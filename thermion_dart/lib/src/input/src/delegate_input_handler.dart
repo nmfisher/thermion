@@ -41,6 +41,7 @@ class DelegateInputHandler implements InputHandler {
       delegate: OrbitInputHandlerDelegate(
         viewer.view,
         app: viewer.app,
+        viewer: viewer,
         moveOnHover: moveOnHover,
         sensitivity: sensitivity,
         minZoomDistance: minimumDistance,
@@ -59,6 +60,7 @@ class DelegateInputHandler implements InputHandler {
     delegate: FreeFlightInputHandlerDelegateV2(
       viewer.view,
       viewer.app,
+      viewer: viewer,
       sensitivity: sensitivity,
       moveOnHover: moveOnHover,
     ),
