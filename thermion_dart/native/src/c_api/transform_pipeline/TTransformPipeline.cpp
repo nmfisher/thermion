@@ -9,6 +9,8 @@
 
 #include <utils/Entity.h>
 
+#include <cmath>
+
 extern "C" {
 
 using namespace thermion;
@@ -87,7 +89,12 @@ EMSCRIPTEN_KEEPALIVE void TransformPipeline_update(float deltaTime) {
     auto pipeline = getPipeline();
     if (pipeline) {
         TRACE("[C API] DELTA_TIME_DEBUG: Pipeline found, calling update with deltaTime=%.6f", deltaTime);
-        pipeline->updateManual(deltaTime);
+        // The C API takes seconds; the pipeline works in nanoseconds.
+        const double nanos = std::round(deltaTime * 1'000'000'000.0);
+        // Floating-point conversion to uint64_t is only defined in this range.
+        if (nanos >= 0 && nanos < 0x1p64) {
+            pipeline->update(static_cast<uint64_t>(nanos));
+        }
     } else {
         TRACE("[C API] DELTA_TIME_DEBUG: ERROR - getPipeline() returned null!");
     }

@@ -48,9 +48,11 @@ int main() {
     thermion::plugin::UpdatePlugins(2'010'000'000);
     check(recorder.last == 10'000'000, "Automatic frames must use timestamp differences");
     TransformPipeline_update(0.25f);
-    check(recorder.last == 250'000'000, "Manual step after an automatic frame must not underflow");
+    check(recorder.last == 250'000'000, "Manual step must use the supplied seconds");
     thermion::plugin::UpdatePlugins(9'000'000'000);
-    check(recorder.last == 16'666'666, "Resuming automatic updates must not count the manual interval again");
+    check(recorder.last == 6'990'000'000, "Automatic frames must be independent of manual steps");
+    thermion::plugin::UpdatePlugins(8'000'000'000);
+    check(recorder.last == 0, "A timestamp going backwards must not underflow");
     TransformPipeline_cleanup();
 
     TransformPipeline_setEngine(&engineToken);

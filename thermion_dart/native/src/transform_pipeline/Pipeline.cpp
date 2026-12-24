@@ -4,8 +4,6 @@
 #include "transform_pipeline/InputEventManager.hpp"
 #include "transform_pipeline/MovementIntentCalculator.hpp"
 
-#include <cmath>
-
 namespace thermion::plugin::input {
 
     // Global pipeline instance
@@ -22,42 +20,14 @@ namespace thermion::plugin::input {
         cleanup();
     }
 
-    void Pipeline::update(uint64_t frameTimeInNanos) {
-        TRACE("[Pipeline] update called with frame time: %llu nanoseconds", frameTimeInNanos);
+    void Pipeline::update(uint64_t deltaTimeInNanos) {
+        TRACE("[Pipeline] update called with delta time: %llu nanoseconds (%.6f seconds)", deltaTimeInNanos, deltaTimeInNanos / 1'000'000'000.0f);
 
         if (!mEventManager || !mCalculator || !mEngine) {
             TRACE("[Pipeline] No event manager, calculator, or engine available for update");
             return;
         }
 
-        // Calculate delta time in nanoseconds to maintain precision
-        uint64_t deltaTimeInNanos = 16'666'666; // Default to 16ms (60 FPS) in nanoseconds
-        if (mFirstUpdate) {
-            mLastFrameTime = frameTimeInNanos;
-            mFirstUpdate = false;
-            TRACE("[Pipeline] First update, initializing frame time tracking");
-        } else {
-            deltaTimeInNanos = frameTimeInNanos - mLastFrameTime;
-            mLastFrameTime = frameTimeInNanos;
-        }
-        TRACE("[Pipeline] Calculated delta time: %llu nanoseconds (%.6f seconds)", deltaTimeInNanos, deltaTimeInNanos / 1'000'000'000.0f);
-        TRACE("[Pipeline] DELTA_TIME_DEBUG: frame_time=%llu, delta_time=%llu", frameTimeInNanos, deltaTimeInNanos);
-        processInput(deltaTimeInNanos);
-    }
-
-    void Pipeline::updateManual(float deltaTimeInSeconds) {
-        if (!mEventManager || !mCalculator || !mEngine) return;
-        const double nanos = std::round(deltaTimeInSeconds * 1'000'000'000.0);
-        // Floating-point conversion to uint64_t is only defined in this range.
-        if (!(nanos >= 0 && nanos < 0x1p64)) return;
-
-        // The next automatic frame starts a fresh clock so it cannot count
-        // time already advanced by manual steps.
-        mFirstUpdate = true;
-        processInput(static_cast<uint64_t>(nanos));
-    }
-
-    void Pipeline::processInput(uint64_t deltaTimeInNanos) {
         // Process input events
         mEventManager->update();
         TRACE("[Pipeline] Event manager update completed");
@@ -114,7 +84,6 @@ namespace thermion::plugin::input {
         mMovementIntentExecutors.clear();
         mPipelineStages.clear();
         mEngine = nullptr;
-        mFirstUpdate = true;
 
         TRACE("[Pipeline] Cleanup completed");
     }
