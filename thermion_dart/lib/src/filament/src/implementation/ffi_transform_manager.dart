@@ -100,7 +100,7 @@ class FFITransformManager extends TransformManager<bindings.Pointer<bindings.TTr
   }
 
   @override
-  Future<void> setTransforms(Int32List entities, Float64List matrices) {
+  Future<void> setTransformsAsync(Int32List entities, Float64List matrices) {
     if (matrices.length != entities.length * 16) {
       throw ArgumentError.value(matrices.length, 'matrices.length', 'Expected 16 doubles per entity');
     }
