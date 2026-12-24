@@ -30,9 +30,7 @@ namespace thermion
     {
         int lengthInFrames;
         float frameLengthInMs = 0;
-        std::vector<float> frameData;
-        size_t weightsPerFrame = 0;
-        std::vector<MorphWeightRange> ranges;
+        PackedMorphWeights weights;
     };
 
 
