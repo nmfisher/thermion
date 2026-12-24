@@ -70,6 +70,7 @@ namespace thermion::plugin
             manager->cleanup();
         }
         registeredPlugins.clear();
+        registeredPluginNames.clear();
         TRACE("All plugins removed");
     }
 
