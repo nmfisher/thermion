@@ -63,6 +63,19 @@ if(THERMION_TEST_LIBRARY)
     set_tests_properties(engine_api_lock PROPERTIES TIMEOUT 90)
 endif()
 
+# The plugin registry test is built from source: Plugin.hpp includes Filament
+# headers, but nothing is linked against Filament or the Thermion library.
+if(FILAMENT_TEST_INCLUDE_DIR)
+    add_executable(plugin_registry_test
+        plugin_registry_test.cpp
+        ../../src/PluginRegistry.cpp)
+    target_compile_features(plugin_registry_test PRIVATE cxx_std_17)
+    target_include_directories(plugin_registry_test PRIVATE
+        ../../include "${FILAMENT_TEST_INCLUDE_DIR}")
+    add_test(NAME plugin_registry COMMAND plugin_registry_test)
+    set_tests_properties(plugin_registry PROPERTIES TIMEOUT 10)
+endif()
+
 # The manual input-pipeline regression is compiled from sources and must not
 # link the shared Thermion library. The test calls
 # thermion::plugin::UpdatePlugins (PluginRegistry.cpp), an ordinary C++ symbol

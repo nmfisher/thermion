@@ -87,6 +87,7 @@ namespace thermion::plugin
             manager->cleanup();
         }
         registeredPlugins.clear();
+        registeredPluginNames.clear();
         registeredLastFrameTimes.clear();
         TRACE("All plugins removed");
     }
