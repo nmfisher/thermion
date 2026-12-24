@@ -29,7 +29,8 @@ namespace thermion::plugin::input {
         ~Pipeline();
 
         // Plugin interface implementation
-        void update(uint64_t frameTimeInNanos) override;
+        // Advances the pipeline by the elapsed time (nanoseconds).
+        void update(uint64_t deltaTimeInNanos) override;
         const char* getName() const override;
         void cleanup() override;
 
@@ -61,8 +62,6 @@ namespace thermion::plugin::input {
         filament::Engine* mEngine = nullptr;
 
         // Frame time tracking for delta time calculation
-        uint64_t mLastFrameTime = 0;
-        bool mFirstUpdate = true;
     };
 
     // Global access to the pipeline instance

@@ -6,7 +6,8 @@
 namespace thermion::plugin {
 
     /**
-     * Update all registered plugin component managers.
+     * Update all registered plugin component managers. Each plugin is passed
+     * the time elapsed since its previous update.
      * @param frameTimeInNanos Start time (in nanoseconds) of current frame
      */
     void UpdatePlugins(uint64_t frameTimeInNanos);

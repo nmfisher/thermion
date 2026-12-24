@@ -17,9 +17,11 @@ namespace thermion::plugin {
 
         /**
          * Called once per frame from the main animation update loop.
-         * @param frameTimeInNanos Start time (in nanoseconds) of current frame
+         * @param deltaTimeInNanos Time elapsed (in nanoseconds) since this
+         * plugin's previous update. The first update after registration
+         * receives a nominal ~16.7ms step.
          */
-        virtual void update(uint64_t frameTimeInNanos) = 0;
+        virtual void update(uint64_t deltaTimeInNanos) = 0;
 
         /**
          * Returns a unique name for this component manager.

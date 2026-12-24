@@ -5,6 +5,7 @@
 #include <map>
 #include <functional>
 #include <string>
+#include <optional>
 
 #include "Log.hpp"
 
@@ -15,6 +16,11 @@ namespace thermion::plugin
     {
         std::vector<Plugin *> registeredPlugins;
         std::vector<std::string> registeredPluginNames;
+        // Timestamp of each plugin's previous update (parallel to
+        // registeredPlugins), used to derive the per-plugin elapsed time.
+        std::vector<std::optional<uint64_t>> registeredLastFrameTimes;
+        // Elapsed time passed to a plugin's first update after registration.
+        constexpr uint64_t kInitialDeltaInNanos = 16'666'666; // ~60 FPS
     }
 
     /**
@@ -34,6 +40,7 @@ namespace thermion::plugin
             if(registeredPluginNames[i] == name) {
                 registeredPluginNames.erase(registeredPluginNames.begin() + i);
                 registeredPlugins.erase(registeredPlugins.begin() + i);
+                registeredLastFrameTimes.erase(registeredLastFrameTimes.begin() + i);
                 Log("[PLUGIN] Erased existing plugin under name %s (%lu plugins remaining)", name.c_str(), registeredPlugins.size());    
                 break;
             }
@@ -41,6 +48,7 @@ namespace thermion::plugin
 
         registeredPlugins.push_back(instance);
         registeredPluginNames.push_back(name);
+        registeredLastFrameTimes.emplace_back();
 
         Log("[PLUGIN] Registered plugin: %s (%lu plugins total)", name.c_str(), registeredPlugins.size());
 
@@ -53,9 +61,18 @@ namespace thermion::plugin
      */
     void UpdatePlugins(uint64_t frameTimeInNanos)
     {
-        for (auto *manager : registeredPlugins)
+        for (size_t i = 0; i < registeredPlugins.size(); i++)
         {
-            manager->update(frameTimeInNanos);
+            // Plugins receive the elapsed time since their previous update,
+            // not the absolute frame timestamp.
+            auto &last = registeredLastFrameTimes[i];
+            uint64_t delta = kInitialDeltaInNanos;
+            if (last)
+            {
+                delta = frameTimeInNanos >= *last ? frameTimeInNanos - *last : 0;
+            }
+            last = frameTimeInNanos;
+            registeredPlugins[i]->update(delta);
         }
         TRACE("[PLUGIN] Updated %d plugins", registeredPlugins.size());
     }
@@ -71,6 +88,7 @@ namespace thermion::plugin
         }
         registeredPlugins.clear();
         registeredPluginNames.clear();
+        registeredLastFrameTimes.clear();
         TRACE("All plugins removed");
     }
 
