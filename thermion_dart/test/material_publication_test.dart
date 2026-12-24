@@ -255,33 +255,29 @@ void main() {
     expect(results.map((r) => r.compiled).toList()..sort(), [0, 1]);
   });
 
-  test(
-    'process interruption is recovered before a reverted source can be skipped',
-    () async {
-      final a = write('materials/a.mat', 'A original');
-      final b = write('materials/b.mat', 'B original');
-      Future<ProcessResult> worker([String? mode]) => Process.run(Platform.resolvedExecutable, [
-        'run',
-        'test/fixtures/material_transaction_worker.dart',
-        root.path,
-        if (mode != null) mode,
-      ]);
-      final initial = await worker();
-      expect(initial.exitCode, 0, reason: '${initial.stdout}\n${initial.stderr}');
-      a.writeAsStringSync('A abandoned');
-      b.writeAsStringSync('B abandoned');
-      final interrupted = await worker('interrupt');
-      expect(interrupted.exitCode, 75, reason: '${interrupted.stdout}\n${interrupted.stderr}');
-      expect(File(p.join(root.path, 'out', materialJournalName)).existsSync(), isTrue);
-      a.writeAsStringSync('A original');
-      b.writeAsStringSync('B original');
-      final recovered = await worker();
-      expect(recovered.exitCode, 0, reason: '${recovered.stdout}\n${recovered.stderr}');
-      expect(recovered.stdout, contains('compiled=0'));
-      expect(File(p.join(root.path, 'out/a.filamat')).readAsStringSync(), 'A original');
-      expect(File(p.join(root.path, 'out/b.filamat')).readAsStringSync(), 'B original');
-      expect(File(p.join(root.path, 'out', materialJournalName)).existsSync(), isFalse);
-    },
-    timeout: const Timeout(Duration(minutes: 2)),
-  );
+  test('process interruption is recovered before a reverted source can be skipped', () async {
+    final a = write('materials/a.mat', 'A original');
+    final b = write('materials/b.mat', 'B original');
+    Future<ProcessResult> worker([String? mode]) => Process.run(Platform.resolvedExecutable, [
+      'run',
+      'test/fixtures/material_transaction_worker.dart',
+      root.path,
+      if (mode != null) mode,
+    ]);
+    final initial = await worker();
+    expect(initial.exitCode, 0, reason: '${initial.stdout}\n${initial.stderr}');
+    a.writeAsStringSync('A abandoned');
+    b.writeAsStringSync('B abandoned');
+    final interrupted = await worker('interrupt');
+    expect(interrupted.exitCode, 75, reason: '${interrupted.stdout}\n${interrupted.stderr}');
+    expect(File(p.join(root.path, 'out', materialJournalName)).existsSync(), isTrue);
+    a.writeAsStringSync('A original');
+    b.writeAsStringSync('B original');
+    final recovered = await worker();
+    expect(recovered.exitCode, 0, reason: '${recovered.stdout}\n${recovered.stderr}');
+    expect(recovered.stdout, contains('compiled=0'));
+    expect(File(p.join(root.path, 'out/a.filamat')).readAsStringSync(), 'A original');
+    expect(File(p.join(root.path, 'out/b.filamat')).readAsStringSync(), 'B original');
+    expect(File(p.join(root.path, 'out', materialJournalName)).existsSync(), isFalse);
+  }, timeout: const Timeout(Duration(minutes: 2)));
 }
