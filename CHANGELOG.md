@@ -6,12 +6,16 @@ Earlier entries are consolidated. [Original detailed history](https://github.com
 
 ### Breaking changes
 
-- `thermion_flutter` now requires Flutter 3.50 or later (previously 3.44). The
-  build hook moved to `native_toolchain_c` 0.19 (`hooks` 2, `code_assets` 2.2),
-  which needs `meta ^1.19.0`; Flutter 3.44 pins `meta 1.18.0`, so
-  `thermion_flutter` cannot be resolved on it. Pure Dart users (`thermion_dart`
-  without Flutter) are unaffected by the Flutter version, but their own
-  `hooks`/`code_assets` constraints must allow the 2.x versions.
+- `thermion_flutter` now requires **Flutter 3.50 or later** (previously 3.44),
+  which ships **Dart 3.14**; its declared Dart minimum is `>=3.14.0` to match
+  (previously `>=3.12.0`). The Flutter minimum comes from the build hook moving
+  to `native_toolchain_c` 0.19 (`hooks` 2, `code_assets` 2.2), which needs
+  `meta ^1.19.0`; Flutter 3.44 pins `meta 1.18.0`, so `thermion_flutter` cannot
+  be resolved on it.
+- `thermion_dart` used without Flutter is unaffected by the Flutter version. Its
+  Dart minimum is unchanged at `>=3.10.0` (the new `hooks`, `code_assets` and
+  `native_toolchain_c` all require `>=3.10.0`), but the app's own `hooks` /
+  `code_assets` constraints must allow the 2.x versions.
 
 - `RenderableBuilder.instances(count)` now throws an `ArgumentError` for a count
   below 1, where Filament clamped 0 to 1 and a negative to the maximum.
