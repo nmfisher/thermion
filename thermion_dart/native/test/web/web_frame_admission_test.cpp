@@ -1,7 +1,10 @@
 #include "rendering/RenderManager.hpp"
 #include "Plugin.hpp"
 
+#include <filament/Material.h>
+#include <filament/MaterialInstance.h>
 #include <filament/RenderTarget.h>
+#include <filament/Scene.h>
 #include <filament/Texture.h>
 #include <algorithm>
 #include <chrono>
@@ -19,21 +22,39 @@ static void check(bool value, const char* message) {
 
 namespace test {
 // Use the actual Filament API types, with scripted implementations below.
+struct Material : filament::Material {};
+struct MaterialInstance : filament::MaterialInstance {
+    Material material;
+};
+struct RenderableManager : filament::RenderableManager {
+    explicit RenderableManager(const unsigned& collections) : collections(collections) {}
+    MaterialInstance original;
+    MaterialInstance overrideMaterial;
+    const filament::MaterialInstance* current = &original;
+    unsigned restores = 0;
+    const unsigned& collections;
+};
 struct Engine : filament::Engine {
     unsigned executions = 0;
     unsigned pumps = 0;
+    unsigned collections = 0;
+    RenderableManager renderables{collections};
 };
 struct SwapChain : filament::SwapChain {
     explicit SwapChain(std::vector<bool> results) : results(std::move(results)) {}
     std::vector<bool> results;
     size_t next = 0;
 };
-struct View : filament::View {};
+struct Scene : filament::Scene {};
+struct View : filament::View {
+    Scene* scene = nullptr;
+};
 struct Renderer : filament::Renderer {
     std::vector<std::pair<filament::SwapChain*, uint64_t>> attempts;
     std::vector<filament::SwapChain*> draws;
     std::vector<filament::SwapChain*> submissions;
     filament::SwapChain* active = nullptr;
+    unsigned standaloneDraws = 0;
     std::vector<std::pair<uint64_t, SkipFrameHint>> skips;
 };
 struct CountingPlugin final : thermion::plugin::Plugin {
@@ -73,17 +94,19 @@ void Renderer::endFrame() {
     renderer.submissions.push_back(renderer.active);
     renderer.active = nullptr;
 }
-void Renderer::renderStandaloneView(View const*) {}
+void Renderer::renderStandaloneView(View const*) {
+    ++static_cast<test::Renderer&>(*this).standaloneDraws;
+}
+void Engine::gc() { ++static_cast<test::Engine&>(*this).collections; }
 void Renderer::readPixels(uint32_t, uint32_t, uint32_t, uint32_t, backend::PixelBufferDescriptor&&) {}
 void Renderer::readPixels(RenderTarget*, uint32_t, uint32_t, uint32_t, uint32_t, backend::PixelBufferDescriptor&&) {}
 void Engine::execute() { ++static_cast<test::Engine&>(*this).executions; }
 void Engine::flush() {}
 void Engine::pumpMessageQueues() { ++static_cast<test::Engine&>(*this).pumps; }
 RenderableManager& Engine::getRenderableManager() noexcept {
-    static RenderableManager* stub = nullptr;
-    return *stub;
+    return static_cast<test::Engine&>(*this).renderables;
 }
-Scene* View::getScene() noexcept { return nullptr; }
+Scene* View::getScene() noexcept { return static_cast<test::View&>(*this).scene; }
 RenderTarget* View::getRenderTarget() const noexcept { return nullptr; }
 Texture* RenderTarget::getTexture(AttachmentPoint) const noexcept { return nullptr; }
 size_t Texture::getLevels() const noexcept { return 1; }
@@ -91,14 +114,30 @@ Texture::Sampler Texture::getTarget() const noexcept { return Sampler::SAMPLER_2
 Texture::InternalFormat Texture::getFormat() const noexcept { return InternalFormat::RGBA8; }
 bool Texture::isTextureFormatMipmappable(Engine const&, InternalFormat) noexcept { return false; }
 void Texture::generateMipmaps(Engine&) {}
-void Scene::forEach(utils::Invocable<void(utils::Entity)>&&) const noexcept {}
-bool RenderableManager::hasComponent(utils::Entity) const noexcept { return false; }
-RenderableManager::Instance RenderableManager::getInstance(utils::Entity) const noexcept { return {}; }
-size_t RenderableManager::getPrimitiveCount(Instance) const noexcept { return 0; }
-MaterialInstance* RenderableManager::getMaterialInstanceAt(Instance, size_t) const noexcept { return nullptr; }
-void RenderableManager::setMaterialInstanceAt(Instance, size_t, MaterialInstance const*) {}
+void Scene::forEach(utils::Invocable<void(utils::Entity)>&& visitor) const noexcept {
+    visitor(utils::Entity::import(1));
+}
+bool RenderableManager::hasComponent(utils::Entity) const noexcept { return true; }
+RenderableManager::Instance RenderableManager::getInstance(utils::Entity) const noexcept {
+    return Instance{1};
+}
+size_t RenderableManager::getPrimitiveCount(Instance) const noexcept { return 1; }
+MaterialInstance* RenderableManager::getMaterialInstanceAt(Instance, size_t) const noexcept {
+    return const_cast<MaterialInstance*>(static_cast<const test::RenderableManager&>(*this).current);
+}
+void RenderableManager::setMaterialInstanceAt(Instance, size_t, MaterialInstance const* material) {
+    auto& manager = static_cast<test::RenderableManager&>(*this);
+    if (material == &manager.original) {
+        check(manager.current == &manager.overrideMaterial, "original material was never overridden");
+        check(manager.collections == manager.restores, "collected before restoring the material");
+        ++manager.restores;
+    }
+    manager.current = material;
+}
 void RenderableManager::clearMaterialInstanceAt(Instance, size_t) {}
-Material const* MaterialInstance::getMaterial() const noexcept { return nullptr; }
+Material const* MaterialInstance::getMaterial() const noexcept {
+    return &static_cast<const test::MaterialInstance&>(*this).material;
+}
 const char* Material::getName() const noexcept { return ""; }
 }
 
@@ -110,7 +149,35 @@ namespace thermion {
 void AnimationManager::update(uint64_t) {}
 }
 
+static void checkStandaloneCollection() {
+    test::Engine engine;
+    test::Renderer renderer;
+    test::Scene scene;
+    test::View view;
+    view.scene = &scene;
+    thermion::RenderManager manager(&engine, &renderer);
+    auto& renderables = engine.renderables;
+    manager.setMaterialOverride(&view, &renderables.overrideMaterial);
+
+    for (unsigned draw = 1; draw <= 2; ++draw) {
+        manager.renderView(&view, true);
+        check(renderer.standaloneDraws == draw, "expected one standalone draw per call");
+        check(engine.collections == draw, "expected one collection per standalone draw");
+        check(renderables.current == &renderables.original, "standalone draw did not restore the material");
+        check(renderables.restores == draw, "standalone draw did not restore the material exactly once");
+    }
+
+    test::SwapChain chain({true});
+    check(renderer.beginFrame(&chain, 0), "test frame was rejected");
+    manager.renderView(&view, false);
+    check(renderables.current == &renderables.original && renderables.restores == 3,
+          "normal draw did not restore the material");
+    check(engine.collections == 2, "normal draw must leave collection to endFrame");
+    renderer.endFrame();
+}
+
 int main() {
+    checkStandaloneCollection();
     const uint64_t timestamp = std::chrono::duration_cast<std::chrono::nanoseconds>(
         std::chrono::steady_clock::now().time_since_epoch()).count();
     test::Engine other;
@@ -140,6 +207,7 @@ int main() {
             check(attempt.first == &chain && attempt.second == timestamp,
                   "retry changed swapchain or timestamp");
         }
+        check(engine.collections == 0, "normal frames must leave collection to endFrame");
         thermion::plugin::CleanupPlugins(&engine);
     };
     run({true}, true);
