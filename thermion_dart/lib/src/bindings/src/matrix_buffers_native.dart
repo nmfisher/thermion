@@ -1,6 +1,24 @@
 import 'dart:ffi' as ffi;
 import 'dart:typed_data' as typed_data;
+import 'ffi.dart' show withVoidCallback;
 import 'thermion_dart_ffi.g.dart';
+
+Future<void> submitTransforms(
+  ffi.Pointer<TJobThread> jobThread,
+  ffi.Pointer<TTransformManager> manager,
+  typed_data.Int32List entities,
+  typed_data.Float64List matrices,
+) => withVoidCallback((id, callback) {
+  TransformManager_setTransformsJobThread(
+    jobThread,
+    manager,
+    entities.address,
+    matrices.address,
+    entities.length,
+    id,
+    callback,
+  );
+});
 
 typed_data.Float64List nativeMatrixStorage(ffi.Pointer<TMat4> owner) => Mat4_getData(owner).asTypedList(16);
 
