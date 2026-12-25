@@ -1,7 +1,7 @@
 // Pure-Dart headless example: render an animated glTF frame-by-frame to PNGs,
-// using the accumulated-clock animationManager.update pattern.
+// using an absolute animationManager.update timestamp for each frame.
 //
-// Run with:  dart run dart_animation_render.dart [assets_dir] [frames]
+// Run with:  dart run dart-animation-render.dart [assets_dir] [frames]
 // (defaults: assets_dir=examples/assets, frames=10)
 //
 // Adapted from examples/dart/cli_headless/bin/render_demo.dart in the thermion
@@ -17,12 +17,11 @@ Future<void> main(List<String> argv) async {
   final frameCount = argv.length > 1 ? int.parse(argv[1]) : 10;
   const fps = 30;
   const width = 512, height = 512;
-  final assetUri = (String rel) => 'file://$assetsDir/$rel';
+  String assetPath(String rel) => '$assetsDir/$rel';
 
   await FFIFilamentApp.create(
     config: FFIFilamentConfig(
-      loadResource: (uri) async =>
-          io.File(uri.replaceAll('file://', '')).readAsBytes(),
+      loadResource: (path) => io.File(path).readAsBytes(),
     ),
   );
   final app = FilamentApp.instance!;
@@ -35,14 +34,17 @@ Future<void> main(List<String> argv) async {
   final camera = await viewer.getActiveCamera();
   await camera.setLensProjection(
       near: 0.1, far: 100.0, aspect: 1.0, focalLength: 28.0);
-  await camera.lookAt(Vector3(3, 2, 3), focus: Vector3(0, 0, 0));
+  await camera.lookAt(Vector3(4, 3, 4), focus: Vector3(0, 0, 0));
 
-  await viewer.loadIbl(assetUri('default_env_ibl.ktx'));
+  await viewer.loadIbl(assetPath('default_env_ibl.ktx'));
   await viewer.addDirectLight(DirectLight.sun(direction: Vector3(0, -1, -1)));
 
-  final asset = await viewer.loadGltf(assetUri('BusterDrone/scene.gltf'));
-  await asset.transformToUnitCube();
-  await asset.addAnimationComponent();
+  final root = await viewer.loadGltf(assetPath('cube_with_morph_targets.glb'));
+  final asset = await root.getInstance(0);
+  if (app.animationManager.getGltfAnimationCount(asset) == 0) {
+    throw StateError('Expected a glTF animation clip');
+  }
+  await app.animationManager.addGltfAnimationComponent(asset);
 
   final clipNames = await asset.getGltfAnimationNames();
   print('Clips: $clipNames');
@@ -54,16 +56,10 @@ Future<void> main(List<String> argv) async {
   // dispatched — but is meant for scrubbing to an exact time.)
   await asset.playGltfAnimation(0, loop: true, speed: 1.0);
 
-  // update() takes an ABSOLUTE monotonic clock (nanos), not a delta —
-  // accumulate one frame's worth per iteration. Starting at dtNanos (not 0)
-  // triggers the manager's first-call sentinel exactly once; the first update
-  // applies animation frame 0.
-  final dtNanos = (1e9 / fps).round();
-  var clockNanos = 0;
-
+  // Offline capture uses an absolute clock. Zero is the unset start time.
   final outDir = io.Directory('anim_frames')..createSync(recursive: true);
   for (var i = 0; i < frameCount; i++) {
-    clockNanos += dtNanos;
+    final clockNanos = 1 + (i * 1e9 / fps).round();
     await app.animationManager.update(clockNanos);
 
     final result = await app.capture(

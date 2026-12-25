@@ -1,7 +1,7 @@
 ---
 name: thermion-shadows
 description: >
-  Enable and configure shadows in Thermion. Covers the three switches that all
+  Enable and configure shadows in Thermion. Covers the settings that
   must be on (view-level setShadowsEnabled, a shadow-casting light, and a
   shadow-receiving surface), shadow types (PCF, VSM, DPCF, PCSS), per-light
   castShadows and ShadowOptions via the LightManager (map size, cascades and
@@ -14,23 +14,24 @@ description: >
   shadow bias, shadow acne, contact shadows, ground shadow, drop shadow.
 ---
 
-Shadows in Thermion need **three things switched on** — miss any one and you
-get no shadows:
-
-1. Shadows enabled on the view,
-2. a light that **casts** shadows,
-3. a surface that **receives** shadows.
+Check the view, light, caster and receiver independently. Place the occluder
+between the key light and a visible patch of ground. Choose a lit receiving
+material, then lower ambient fill until the direct-light shadow is legible.
 
 The minimal working setup (a floating cube over a ground plane):
 
 ```dart
 // A ground plane to receive shadows (there is no dedicated ground-shadow API —
 // you add receiving geometry):
-final ground = await viewer.createGeometry(GeometryUtils.plane(width: 10, height: 10));
+final matte = await viewer.app.createUbershaderMaterial();
+await matte.setMetallicFactor(0);
+final ground = await viewer.createGeometry(GeometryUtils.plane(width: 10, height: 10),
+    materialInstances: [matte.materialInstance]);
 await ground.setReceiveShadows(true);
 
 final cube = await viewer.loadGltf('assets/cube.glb');
-await cube.setTransform(Matrix4.translation(Vector3(0, 0.5, 0)));
+await cube.setTransform(Matrix4.translation(Vector3(0, 1.1, 0)));
+await cube.setCastShadows(true);
 
 // A shadow-casting sun:
 await viewer.addDirectLight(
@@ -42,13 +43,14 @@ await viewer.setShadowsEnabled(true);
 await viewer.setShadowType(ShadowType.PCF);
 ```
 
-## The three switches live at different levels
+## Resolution and range
 
-| Level | API | Default |
-|---|---|---|
-| View | `viewer.setShadowsEnabled(bool)` / `viewer.setShadowType(...)` | disabled |
-| Light | `DirectLight(castShadows:)` or `lightManager.setShadowCaster(entity, true)` | `false` (sun constructor: `true`) |
-| Renderable | `asset.setCastShadows(bool)` / `asset.setReceiveShadows(bool)` | cast: on, receive: on for geometry |
+Start with PCF and one shadow-casting key. The sun and spot constructors
+enable casting by default. Turn it off for fill lights. Tighten `shadowFar`
+and near/far camera bounds before increasing resolution. Doubling the map
+side quadruples texels per map. Add directional cascades for long views
+only after testing shimmer in a slow pan. Check the nearest contact point,
+the cascade transition and the far cutoff. Compare GPU time on target.
 
 ## Shadow types
 
@@ -115,7 +117,7 @@ Shadow direction follows the light: move the sun and the shadows follow.
 await viewer.setLightDirection(sunEntity, Vector3(-0.5, -1, -0.2));
 ```
 
-Softer shadow edges: increase the sun's angular radius.
+For a soft-shadow filter test a larger angular radius and inspect the penumbra.
 
 ```dart
 viewer.app.lightManager.setSunAngularRadius(sunEntity, 2.0); // degrees
@@ -131,7 +133,7 @@ viewer.app.lightManager.setSunAngularRadius(sunEntity, 2.0); // degrees
   **Peter-panning** (detached shadows): biases too high — lower them.
 - Pixelated shadow edges: higher `mapSize`, more cascades, or switch
   PCF → DPCF/PCSS.
-- Cascade count vs splits: N cascades take exactly N−1 split positions.
+- Cascade count vs splits: provide at least N−1 increasing split fractions for N cascades.
 - Directional/sun lights support cascades; point/spot lights do not.
 
 ## References

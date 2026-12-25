@@ -1,47 +1,73 @@
 # Thermion agent skills
 
-Installable [agent skills](https://code.claude.com/docs/en/skills) that teach AI
-assistants to write correct [Thermion](https://thermion.dev) code — the calls,
-parameter names, and footguns that aren't guessable from a generic 3D API.
+Give a coding agent working Dart and Flutter examples, Filament material recipes
+and a way to measure rendering quality on the devices your app supports.
 
-Each skill is self-contained: inline snippets plus bundled runnable examples,
-covering the **Flutter** (`thermion_flutter`) and **pure Dart** (`thermion_dart`,
-including headless/offscreen rendering) surfaces equally.
+## Install in an application
 
-## Install
+From the application root, set `THERMION` to a checkout matching your dependency.
+Copy complete directories, including `references/`. For Codex use the project’s
+`.agents/skills`. For Claude Code use `.claude/skills`. Other agents can read
+the same `SKILL.md` files and relative references.
 
-Copy the skill directories you want into your project's `.claude/skills/` (or
-your agent harness's equivalent):
-
-```bash
-cp -r path/to/thermion/skills/thermion-lighting  your_project/.claude/skills/
-cp -r path/to/thermion/skills/thermion-animation your_project/.claude/skills/
-# ...or all of them:
-cp -r path/to/thermion/skills/. your_project/.claude/skills/
+```sh
+THERMION=/path/to/thermion
+DEST=.agents/skills
+mkdir -p "$DEST"
+cp -R "$THERMION"/skills/thermion-* "$DEST/"
 ```
 
-Each skill directory contains a `SKILL.md` (the instructions your agent reads)
-and a `references/` folder with complete example programs.
+For a smaller install copy only the directories you need. A product viewer
+benefits from materials, lighting, camera input, animation and performance.
+Keep project-specific overrides separately so you can refresh the copies
+after an upgrade. Start a new agent session and ask it to use the installed
+skill by name. Inspect the first result for the right package version, asset
+paths and target backend.
 
-## Skills
+## Give the agent a concrete brief
 
-| Skill | Use it for |
+> Use thermion-materials, thermion-animation and thermion-performance. Build a
+> six-second looping metallic paint turntable. Keep a smooth clear coat over
+> stable flakes. Show the same frame with flakes disabled and enabled. Target
+> 60 fps on the available phone and provide a cheaper 30 fps fallback. Report
+> the tested device, backend, physical resolution, p50 and p95 GPU times,
+> missed frames, visual compromises and any hardware you could not test.
+
+For a new effect, first establish a neutral reference frame, then test the
+surface under motion. Use the [eight shader recipes](thermion-materials/references/shader-recipes.md)
+and [GPU timing helper](thermion-performance/references/frame-samples.dart).
+Preview at the target size and compare the same camera and animation timestamps.
+Keep shader compilation, visual inspection and sustained performance measurements
+separate in the report.
+
+## Skill directory
+
+| Skill | When to use it |
 |---|---|
-| `thermion-getting-started` | First scene: viewer creation (ViewerWidget / `createViewer` / headless `FFIFilamentApp`), glTF + IBL + skybox + sun, camera, dispose lifecycle |
-| `thermion-loading-gltf` | Loading glTF/GLB, `loadGltf` parameters, entity queries, bounding boxes, GPU instancing, cleanup, visibility layers |
-| `thermion-transforms-hierarchy` | Positioning and moving objects — everything is `Matrix4` (there are no `setPosition`/`setRotation` helpers), scene-graph parenting, local vs world transforms |
-| `thermion-lighting` | `DirectLight` sun/point/spot, light color & intensity units, IBL, skybox, background color/image |
-| `thermion-shadows` | Enabling shadows, shadow types (PCF/VSM/DPCF/PCSS), per-light and per-renderable cast/receive, `ShadowOptions` and cascades |
-| `thermion-animation` | glTF animation playback, the `animationManager.update` clock, morph targets, bone/skeletal animation — and the `setGltfAnimationTime` thread-safety trap |
-| `thermion-materials` | PBR ubershader (metallic/roughness/emissive/clearcoat/…), unlit & wireframe, parameter setters, textures, swapping materials on assets |
-| `thermion-geometry` | Procedural geometry without glTF: `GeometryUtils` primitives, custom vertex/index buffers, `createGeometry` |
-| `thermion-camera-input` | Camera `lookAt`/projection/exposure, orbit & free-flight controls, input handlers and sensitivity |
-| `thermion-picking-selection` | Click/tap picking via `View.pick`, stencil-pixel highlight outlines, gizmos |
-| `thermion-post-processing` | Post-processing toggle, anti-aliasing, bloom, color grading & tone mappers, fog, ambient occlusion |
-| `thermion-headless-capture` | Pure-Dart offscreen rendering: headless swapchain, rendering to PNG, render loops |
+| [Getting started](thermion-getting-started/SKILL.md) | Viewer ownership, Flutter bootstrap, pure Dart setup, optional build helpers |
+| [Materials](thermion-materials/SKILL.md) | PBR, texture upload, custom .mat compilation, layered paint and effect recipes |
+| [Performance](thermion-performance/SKILL.md) | GPU timing, device budgets, instancing, dynamic resolution and fallbacks |
+| [Animation](thermion-animation/SKILL.md) | Clip blending, procedural motion, shaders, bone poses, morphs and frame export |
+| [Lighting](thermion-lighting/SKILL.md) | Shape, exposure, key and fill, environment lighting and backgrounds |
+| [Shadows](thermion-shadows/SKILL.md) | Casters, receivers, shadow filters, bias, range and cascades |
+| [Post-processing](thermion-post-processing/SKILL.md) | AA, bloom, tone mapping, color grading, fog and AO |
+| [Camera and input](thermion-camera-input/SKILL.md) | Product framing, lenses, orbit and flight controls |
+| [Loading glTF](thermion-loading-gltf/SKILL.md) | Resource paths, instances, bounds, visibility and teardown |
+| [Geometry](thermion-geometry/SKILL.md) | Primitives, vertex attributes, winding, silhouette and bounds |
+| [Transforms and hierarchy](thermion-transforms-hierarchy/SKILL.md) | Local and world matrices, pivot control, batching and parenting |
+| [Picking and selection](thermion-picking-selection/SKILL.md) | High-DPI coordinates, asynchronous hits, highlights and gizmos |
+| [Headless capture](thermion-headless-capture/SKILL.md) | Offscreen targets, PNG output and reproducible comparisons |
 
-## Version
+## Version and examples
 
-These skills reflect the Thermion API on the `develop` branch as of **August
-2026**. The API evolves — for the latest reference see [thermion.dev](https://thermion.dev)
-and the `examples/` directories in the [thermion repository](https://github.com/nmfisher/thermion).
+Reviewed against Thermion Dart 0.8.0 on [develop at 0c6a74192](https://github.com/nmfisher/thermion/tree/0c6a74192)
+with Filament 1.81.0. Check the resolved package, its `filamentVersion` and the
+app's build flags when upgrading. Recompile custom materials with the matching
+tool release. The headless examples use an internal FFI import that may move.
+
+Copy the chosen Dart file into a package with `thermion_dart`. Pass the path
+to the checkout’s `examples/assets` directory as indicated in the file header.
+The layered-paint renderer takes a compiled package and an IBL instead. For
+Flutter examples use `thermion_flutter` and `material_ui` and declare the listed
+assets, including nested directories. The skills do not bundle the example
+models, environment textures, platform engines or Filament tools.
