@@ -118,6 +118,10 @@ namespace thermion
         // Main-thread web mode renders explicitly and does not start a loop.
         void startFrameLoop();
         void stopFrameLoop();
+
+        /// Count ticks that actually submitted a frame. Read on the engine thread.
+        /// Filament frame IDs also advance on skipped refreshes.
+        uint32_t renderedTickCount() const { return mRenderedTicks; }
 #endif
 
         /// Web worker mode: called by this manager's browser animation callback.
@@ -155,6 +159,7 @@ namespace thermion
         void stopCapturePump();
         // Accessed only on the engine's thread.
         long mCapturePumpTimer = -1;
+        uint32_t mRenderedTicks = 0;
 #endif
 #if defined(__EMSCRIPTEN__) && !defined(THERMION_WEB_MAIN_THREAD)
         static bool onAnimationFrame(double timestamp, void* manager);

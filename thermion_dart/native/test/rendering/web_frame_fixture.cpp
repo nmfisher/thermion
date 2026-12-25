@@ -73,14 +73,11 @@ EMSCRIPTEN_KEEPALIVE void WebTest_attachScene(TJobThread *jobThread, filament::E
     });
 }
 
-EMSCRIPTEN_KEEPALIVE void WebTest_frameId(TJobThread *jobThread, filament::Engine* engine,
-        filament::Renderer* renderer, void (*done)(uint32_t)) {
+EMSCRIPTEN_KEEPALIVE void WebTest_renderedTicks(TJobThread *jobThread, RenderManager* manager,
+        void (*done)(uint32_t)) {
     auto* rt = reinterpret_cast<JobThread*>(jobThread);
     rt->addDetachedTask([=] {
-        uint32_t latest = 0;
-        for (const auto& frame : renderer->getFrameInfoHistory()) {
-            latest = std::max(latest, frame.frameId);
-        }
+        const auto latest = manager->renderedTickCount();
         rt->dispatchCallback([=] { done(latest); });
     });
 }

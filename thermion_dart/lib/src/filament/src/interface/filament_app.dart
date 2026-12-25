@@ -2,6 +2,22 @@ import 'package:thermion_dart/src/filament/src/interface/animation_manager.dart'
 import 'package:thermion_dart/src/filament/src/interface/scene.dart';
 import 'package:thermion_dart/thermion_dart.dart';
 
+/// How Filament should handle transient caches and pending work on a skipped frame.
+/// The order mirrors filament::Renderer::SkipFrameHint.
+enum SkipFrameHint {
+  /// Age unused caches gradually while continuing asynchronous work.
+  idle,
+
+  /// Keep caches warm when pacing below the display refresh rate.
+  spurious,
+
+  /// Keep caches warm and defer background work while the GPU catches up.
+  displayStuffed,
+
+  /// Request non-blocking eviction of unused caches, e.g. on memory pressure.
+  reclaimMemory,
+}
+
 /// GPU power preference hint passed when creating a WebGL2 context.
 enum WebGLPowerPreference {
   /// Let the browser choose (`EM_WEBGL_POWER_PREFERENCE_DEFAULT`).
@@ -519,6 +535,14 @@ abstract class FilamentApp<T> {
   /// This method returns immediately without requesting or waiting for a frame;
   /// [frameTimeInNanos] is ignored.
   Future render({int? frameTimeInNanos});
+
+  /// Notify Filament that a manually driven loop skipped a frame.
+  ///
+  /// Call between frames in place of [render]. This does not pause the
+  /// automatic render loop. The web worker already handles its own FPS
+  /// limit and pause transitions. Pass a steady-clock VSYNC timestamp in
+  /// nanoseconds when available. Completion does not wait for the GPU.
+  Future<void> skipFrame({SkipFrameHint hint = SkipFrameHint.idle, int frameTimeInNanos = 0});
 
   /// Caps the continuous-render framerate to [fps].
   ///

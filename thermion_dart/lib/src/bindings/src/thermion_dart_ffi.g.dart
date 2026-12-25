@@ -4303,6 +4303,18 @@ external void Renderer_setFrameRateOptions(
   int interval,
 );
 
+@ffi.Native<
+  ffi.Void Function(ffi.Pointer<TJobThread>, ffi.Pointer<TRenderer>, ffi.Uint64, ffi.Uint8, ffi.Uint32, VoidCallback)
+>(isLeaf: true)
+external void Renderer_skipFrameJobThread(
+  ffi.Pointer<TJobThread> jobThread,
+  ffi.Pointer<TRenderer> tRenderer,
+  int frameTimeInNanos,
+  int hint,
+  int requestId,
+  VoidCallback onComplete,
+);
+
 @ffi.Native<ffi.Void Function(ffi.Pointer<TSceneAsset>, ffi.Pointer<TScene>)>(isLeaf: true)
 external void SceneAsset_addToScene(ffi.Pointer<TSceneAsset> tSceneAsset, ffi.Pointer<TScene> tScene);
 

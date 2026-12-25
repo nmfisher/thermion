@@ -1317,6 +1317,14 @@ class FFIFilamentApp extends FilamentApp<Pointer> {
     await renderManager.render(frameTimeInNanos: frameTimeInNanos);
   }
 
+  @override
+  Future<void> skipFrame({SkipFrameHint hint = SkipFrameHint.idle, int frameTimeInNanos = 0}) async {
+    await withVoidCallback(
+      (requestId, cb) =>
+          Renderer_skipFrameJobThread(jobThreadHandle, renderer, frameTimeInNanos.toBigInt, hint.index, requestId, cb),
+    );
+  }
+
   int _targetFramerate = 0;
 
   /// The render-loop cap requested through [setTargetFramerate]. Zero means
