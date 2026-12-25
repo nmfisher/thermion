@@ -5952,6 +5952,9 @@ external void View_isScreenSpaceRefractionEnabledJobThread(
 external bool View_isStencilBufferEnabled(ffi.Pointer<TView> tView);
 
 @ffi.Native<ffi.Bool Function(ffi.Pointer<TView>)>(isLeaf: true)
+external bool View_isTighterShadowCasterCullingEnabled(ffi.Pointer<TView> tView);
+
+@ffi.Native<ffi.Bool Function(ffi.Pointer<TView>)>(isLeaf: true)
 external bool View_isTransparentPickingEnabled(ffi.Pointer<TView> tView);
 
 @ffi.Native<ffi.Void Function(ffi.Pointer<TView>, ffi.Uint32, ffi.Uint32, ffi.Uint32, PickCallback)>(isLeaf: true)
@@ -6354,6 +6357,20 @@ external void View_setTemporalAntiAliasingOptionsJobThread(
   ffi.Pointer<TJobThread> jobThread,
   ffi.Pointer<TView> tView,
   TTemporalAntiAliasingOptions options,
+  int requestId,
+  VoidCallback onComplete,
+);
+
+@ffi.Native<ffi.Void Function(ffi.Pointer<TView>, ffi.Bool)>(isLeaf: true)
+external void View_setTighterShadowCasterCullingEnabled(ffi.Pointer<TView> tView, bool enabled);
+
+@ffi.Native<ffi.Void Function(ffi.Pointer<TJobThread>, ffi.Pointer<TView>, ffi.Bool, ffi.Uint32, VoidCallback)>(
+  isLeaf: true,
+)
+external void View_setTighterShadowCasterCullingEnabledJobThread(
+  ffi.Pointer<TJobThread> jobThread,
+  ffi.Pointer<TView> tView,
+  bool enabled,
   int requestId,
   VoidCallback onComplete,
 );

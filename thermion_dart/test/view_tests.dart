@@ -936,6 +936,19 @@ void main() async {
     });
   });
 
+  test('tighter directional shadow culling is opt-in and reversible', () async {
+    await ViewerBuilder(testHelper).execute((result) async {
+      final view = result.viewer.view;
+      final originalType = await view.getShadowType();
+      expect(view.isTighterShadowCasterCullingEnabled(), isFalse);
+      await view.setTighterShadowCasterCullingEnabled(true);
+      expect(view.isTighterShadowCasterCullingEnabled(), isTrue);
+      expect(await view.getShadowType(), originalType);
+      await view.setTighterShadowCasterCullingEnabled(false);
+      expect(view.isTighterShadowCasterCullingEnabled(), isFalse);
+    });
+  });
+
   test('ShadowType get/set functionality', () async {
     await ViewerBuilder(testHelper).setRenderTargetEnabled(true).execute((result) async {
       // Test default shadow type (should be PCF)

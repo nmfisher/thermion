@@ -151,6 +151,8 @@ EMSCRIPTEN_KEEPALIVE TRenderTarget *View_getRenderTarget(TView* tView);
 EMSCRIPTEN_KEEPALIVE void View_setFrustumCullingEnabled(TView* tView, bool enabled);
 EMSCRIPTEN_KEEPALIVE void View_setPostProcessing(TView* tView, bool enabled);
 EMSCRIPTEN_KEEPALIVE void View_setShadowsEnabled(TView* tView, bool enabled);
+EMSCRIPTEN_KEEPALIVE void View_setTighterShadowCasterCullingEnabled(TView *tView, bool enabled);
+EMSCRIPTEN_KEEPALIVE bool View_isTighterShadowCasterCullingEnabled(TView *tView);
 EMSCRIPTEN_KEEPALIVE void View_setShadowType(TView* tView, int shadowType);
 EMSCRIPTEN_KEEPALIVE int View_getShadowType(TView* tView);
 
