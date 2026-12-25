@@ -134,7 +134,16 @@ foreach (_variableName ${_variableNames})
     message(STATUS "${_variableName}=${${_variableName}}")
 endforeach()
 
-target_link_directories(${PLUGIN_NAME} PRIVATE "${runner_BINARY_DIR}/../../../native_assets/windows/")
+# flutter_assemble runs the Dart hook after configure. It stages the MSVC
+# import library in the consuming project, separate from the bundled DLL.
+get_filename_component(_import_dir
+  "${PROJECT_BUILD_DIR}/../.dart_tool/thermion_dart/windows" ABSOLUTE)
+thermion_escape_for_generator(_import_dir_gen "${_import_dir}")
+target_link_directories(${PLUGIN_NAME} PRIVATE
+  "${_import_dir_gen}"
+  # Older thermion_dart versions staged both files as native assets.
+  "${runner_BINARY_DIR}/../../../native_assets/windows/"
+)
 
 target_link_libraries(${PLUGIN_NAME} PRIVATE 
  flutter
@@ -149,7 +158,6 @@ add_dependencies(${PLUGIN_NAME} flutter_assemble)
 
 set(thermion_flutter_bundled_libraries
   "${runner_BINARY_DIR}/../../../native_assets/windows/thermion_dart.dll"
-  "${runner_BINARY_DIR}/../../../native_assets/windows/thermion_dart.lib"
   PARENT_SCOPE
 )
 
