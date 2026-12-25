@@ -15337,7 +15337,7 @@ extension TTemporalAntiAliasingOptionsExt on Pointer<TTemporalAntiAliasingOption
 
 final class TTemporalAntiAliasingOptions extends Struct {
   Pointer<TTemporalAntiAliasingOptions> get address => super.address.cast();
-  static const int byteSize = 24;
+  static const int byteSize = 28;
 
   /// history feedback, between 0 (maximum temporal AA) and 1 (no temporal AA).
   double get feedback {
@@ -15461,7 +15461,8 @@ final class TTemporalAntiAliasingOptions extends Struct {
   }
 
   /// filament::TemporalAntiAliasingOptions::JitterPattern (0 = RGSS_X4,
-  /// 1 = UNIFORM_HELIX_X4, 2 = HALTON_23_X8, 3 = HALTON_23_X16, 4 = HALTON_23_X32).
+  /// 1 = UNIFORM_HELIX_X4, 2 = HALTON_23_X8, 3 = HALTON_23_X16, 4 = HALTON_23_X32,
+  /// 5 = HALTON_23_SCALED).
   int get jitterPattern {
     final addr = Pointer<TTemporalAntiAliasingOptions>(this.address.addr + 19);
     final value = NativeLibrary.instance.getValue(addr, 'i8').toDartInt;
@@ -15485,10 +15486,31 @@ final class TTemporalAntiAliasingOptions extends Struct {
     NativeLibrary.instance.setValue(addr, (val ? 1 : 0).toJS, 'i8');
   }
 
+  /// Temporal upscaling factor, 1.0 for native resolution.
+  double get upscaling {
+    final addr = Pointer<TTemporalAntiAliasingOptions>(this.address.addr + 24);
+    if (addr.addr % 4 != 0) {
+      final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
+      return data.getFloat32(addr.addr, Endian.little);
+    }
+    final value = NativeLibrary.instance.getValue(addr, 'float').toDartDouble;
+    return value;
+  }
+
+  set upscaling(double val) {
+    final addr = Pointer<TTemporalAntiAliasingOptions>(this.address.addr + 24);
+    if (addr.addr % 4 != 0) {
+      final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
+      data.setFloat32(addr.addr, val, Endian.little);
+      return;
+    }
+    NativeLibrary.instance.setValue(addr, val.toJS, 'float');
+  }
+
   TTemporalAntiAliasingOptions(super.address);
 
   static Pointer<TTemporalAntiAliasingOptions> stackAlloc() {
-    return Pointer<TTemporalAntiAliasingOptions>(NativeLibrary.instance.stackAlloc<TTemporalAntiAliasingOptions>(24));
+    return Pointer<TTemporalAntiAliasingOptions>(NativeLibrary.instance.stackAlloc<TTemporalAntiAliasingOptions>(28));
   }
 }
 
