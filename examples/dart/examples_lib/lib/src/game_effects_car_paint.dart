@@ -5,9 +5,7 @@ import 'package:thermion_dart/thermion_dart.dart';
 import 'game_effects_interaction_shared.dart';
 import 'game_effects_shared.dart';
 
-/// Sculpted aerodynamic automotive speedform shell with a crisp central hood
-/// crease, flared fenders, and compound curves designed to showcase flip-flop
-/// chameleon pigments and clear-coat studio light strips.
+/// A domed paint sample with rolled edges, twin fenders and a raised spine.
 Geometry _automotiveSpeedform({int segX = 96, int segZ = 128}) {
   final vertCount = (segX + 1) * (segZ + 1);
   final vertices = Float32List(vertCount * 3);
@@ -16,19 +14,17 @@ Geometry _automotiveSpeedform({int segX = 96, int segZ = 128}) {
   final indices = <int>[];
 
   Vector3 eval(double u, double v) {
-    final s = (u - 0.5) * 2.0; // -1..1 across width
-    final z = (v - 0.5) * 2.25; // -1.125..1.125 along length
-    final noseTaper = math.sqrt(math.max(1.0 - (v * 2.0 - 1.0) * (v * 2.0 - 1.0) * 0.88, 0.04));
-    final waist = 1.0 - 0.16 * math.exp(-math.pow((v - 0.48) * 3.8, 2));
-    final halfW = 0.58 * noseTaper * waist;
-    final x = s * halfW;
-
-    // Arching Le-Mans cockpit/fender profile + central sculpted spine crease!
-    final longArch = math.sin(v * math.pi) * (0.42 + 0.16 * math.sin(v * math.pi * 2.0 - 0.6));
-    final crossDoming = math.sqrt(math.max(1.0 - s * s * 0.92, 0.02));
-    final fenderFlare = 0.09 * math.exp(-math.pow((s.abs() - 0.68) * 4.5, 2)) * math.sin(v * math.pi);
-    final spineCrease = 0.038 * math.exp(-s.abs() * 7.5) * math.sin(v * math.pi);
-    final y = longArch * crossDoming + fenderFlare + spineCrease;
+    final s = math.sin((u - 0.5) * math.pi);
+    final t = math.sin((v - 0.5) * math.pi);
+    final s2 = s * s;
+    final t2 = t * t;
+    final x = 0.64 * s * math.sqrt(1 - 0.45 * t2);
+    final z = 1.28 * t * math.sqrt(1 - 0.45 * s2);
+    final dome = math.sqrt((1 - s2 * s2 * s2) * (1 - t2 * t2));
+    final cabin = 0.25 * math.exp(-4.5 * (t + 0.28) * (t + 0.28)) * (1 - s2);
+    final fenders = 0.12 * math.exp(-32 * (s2 - 0.55) * (s2 - 0.55));
+    final spine = 0.035 * math.exp(-24 * s2);
+    final y = dome * (0.32 - 0.08 * t + cabin + fenders + spine);
     return Vector3(x, y, z);
   }
 
@@ -38,10 +34,12 @@ Geometry _automotiveSpeedform({int segX = 96, int segZ = 128}) {
     for (var i = 0; i <= segX; i++) {
       final u = i / segX;
       final p = eval(u, v);
-      final pu = eval((u + eps).clamp(0.0, 1.0), v) - eval((u - eps).clamp(0.0, 1.0), v);
-      final pv = eval(u, (v + eps).clamp(0.0, 1.0)) - eval(u, (v - eps).clamp(0.0, 1.0));
+      final pu = eval((u + eps).clamp(0.0, 1.0), v) -
+          eval((u - eps).clamp(0.0, 1.0), v);
+      final pv = eval(u, (v + eps).clamp(0.0, 1.0)) -
+          eval(u, (v - eps).clamp(0.0, 1.0));
       final n = pv.cross(pu);
-      if (n.length2 > 1e-9) {
+      if (n.length2 > 1e-18) {
         n.normalize();
       } else {
         n.setValues(0, 1, 0);
@@ -70,107 +68,65 @@ Geometry _automotiveSpeedform({int segX = 96, int segZ = 128}) {
   return Geometry(vertices, indices, normals: normals, uvs: uvs);
 }
 
-/// Multi-flake chameleon automotive car paint (`clearCoat: 1.0` + stochastic 3D
-/// Voronoi metallic micro-flakes) showcased on three turntable speedforms under
-/// overhead studio softbox strips.
+/// Three metallic finishes under the same studio lighting.
 Future<void> setupCarPaint(
   ThermionViewer viewer, {
   required String assetsDir,
 }) async {
   final camera = await viewer.getActiveCamera();
   final viewport = await viewer.view.getViewport();
+  final aspect = viewport.height > 0 ? viewport.width / viewport.height : 1.0;
   await camera.setLensProjection(
     near: 0.1,
-    far: 100,
-    aspect: viewport.height > 0 ? viewport.width / viewport.height : 1.0,
-    focalLength: 38,
+    far: 50,
+    aspect: aspect,
+    focalLength: 58,
   );
-  final focus = Vector3(0, 0.45, 0);
-  await camera.lookAt(Vector3(2.8, 2.25, 5.4), focus: focus);
+  final focus = Vector3(0, 0.23, 0);
   effectCameraControls = EffectCameraControls(focus: focus);
 
-  await viewer.loadIbl('$assetsDir/default_env_ibl.ktx', intensity: 24000);
+  await viewer.loadIbl('$assetsDir/materials_studio_ibl.ktx', intensity: 23500);
   await setDarkSkybox(viewer);
-  await enableVfxPost(viewer, bloomStrength: 0.10);
-  await viewer.setAntiAliasing(false, true, false);
+  await viewer.setPostProcessing(true);
+  await viewer.setAntiAliasing(true, true, false);
   await viewer.setShadowsEnabled(true);
-
+  await viewer.view.setAmbientOcclusionOptions(
+    const AmbientOcclusionOptions(enabled: true, radius: 0.42, intensity: 1.4),
+  );
   await viewer.addDirectLight(
     DirectLight.sun(
-      direction: Vector3(-0.42, -0.82, -0.38),
-      color: const LinearColor(0.96, 0.98, 1.0),
-      intensity: 62000,
+      direction: Vector3(0.65, -0.9, 0.38),
+      color: const LinearColor(1.0, 0.97, 0.93),
+      intensity: 23000,
       castShadows: true,
     ),
   );
-  await viewer.addDirectLight(
-    DirectLight.point(
-      position: Vector3(2.4, 2.8, -1.8),
-      color: const LinearColor(0.82, 0.90, 1.0),
-      intensity: 110000,
-      falloffRadius: 12.0,
-    ),
-  );
 
-  // Dark showroom turntable floor + overhead illuminated studio softbox ribs.
   final floorMat = await viewer.app.createUbershaderMaterial();
-  await floorMat.setBaseColorFactor(0.018, 0.022, 0.030, 1.0);
-  await floorMat.setMetallicFactor(0.45);
-  await floorMat.setRoughnessFactor(0.20);
-  final floor = await effectBox(
-      viewer, Vector3(0, -0.08, 0), Vector3(9.5, 0.16, 6.5), floorMat.materialInstance);
+  await floorMat.setBaseColorFactor(0.007, 0.009, 0.014, 1.0);
+  await floorMat.setRoughnessFactor(0.74);
+  await floorMat.setMetallicFactor(0.85);
+  final floor = await effectBox(viewer, Vector3(0, -0.08, 0),
+      Vector3(40, 0.16, 40), floorMat.materialInstance);
   await floor.setReceiveShadows(true);
-
-  final softboxMat = await viewer.app.createUbershaderMaterial();
-  await softboxMat.setBaseColorFactor(0.95, 0.97, 1.0, 1.0);
-  await softboxMat.materialInstance
-      .setParameterFloat4('emissiveFactor', 1.0, 1.0, 1.0, 0.92);
-  for (final x in [-1.6, 0.0, 1.6]) {
-    final strip = await effectBox(
-      viewer,
-      Vector3(x, 3.25, -0.4),
-      Vector3(0.28, 0.04, 4.2),
-      softboxMat.materialInstance,
-    );
-    await strip.setCastShadows(false);
-  }
 
   final speedformGeom = _automotiveSpeedform();
   final paints = <MaterialInstance>[];
   final cars = <ThermionAsset>[];
-  final specs = <(double, double, double)>[
-    (0.0, -1.55, 0.22), // Midnight Sapphire-Violet Chameleon
-    (1.0, 0.0, 0.0), // Molten Sunset Crimson-Gold
-    (2.0, 1.55, -0.22), // Racing Emerald-Lime Flip
-  ];
-
-  for (final (preset, x, baseYaw) in specs) {
-    final mat = await loadEffectMaterial(
-      viewer,
-      assetsDir: assetsDir,
-      name: 'car_paint',
-    );
-    await mat.setParameterFloat('time', 0.0);
-    await mat.setParameterFloat('preset', preset);
-    await mat.setParameterFloat('flakeScale', 340.0);
+  final paint = await viewer.app.createMaterial(
+    await viewer.app.loadResource('$assetsDir/car_paint.filamat'),
+  );
+  for (var i = 0; i < 3; i++) {
+    final mat = await paint.createInstance();
+    await mat.setParameterFloat('preset', i.toDouble());
+    await mat.setParameterFloat('flakeScale', 68.0);
     await mat.setParameterFloat('flakeStrength', 1.0);
     await mat.setParameterFloat('clearCoat', 1.0);
     paints.add(mat);
 
-    final plinth = await effectBox(
-      viewer,
-      Vector3(x, 0.08, 0),
-      Vector3(1.38, 0.16, 2.48),
-      floorMat.materialInstance,
-    );
-    await plinth.setReceiveShadows(true);
-
     final car = await viewer.createGeometry(
       speedformGeom,
       materialInstances: [mat],
-    );
-    await car.setTransform(
-      Matrix4.translation(Vector3(x, 0.17, 0)) * Matrix4.rotationY(baseYaw),
     );
     await car.setCastShadows(true);
     await car.setReceiveShadows(true);
@@ -186,10 +142,10 @@ Future<void> setupCarPaint(
   effectSliders.addAll([
     EffectSlider(
       'Flake density',
-      min: 120,
-      max: 520,
+      min: 32,
+      max: 240,
       step: 1,
-      initialValue: 340,
+      initialValue: 68,
       setValue: (v) => shared('flakeScale', v),
     ),
     EffectSlider(
@@ -200,7 +156,7 @@ Future<void> setupCarPaint(
       setValue: (v) => shared('flakeStrength', v),
     ),
     EffectSlider(
-      'Clear coat gloss',
+      'Clear coat',
       min: 0.0,
       max: 1.0,
       initialValue: 1.0,
@@ -208,19 +164,30 @@ Future<void> setupCarPaint(
     ),
   ]);
 
+  // Stack the swatches along the viewing direction on narrow screens.
+  final portrait = aspect < 0.9;
+  final layout = Matrix4.rotationY(portrait ? math.pi / 2 : 0);
+  final distance =
+      portrait ? math.max(12.0, 8.0 / aspect) : math.max(8.1, 13.6 / aspect);
+
   Future<void> animate(double t) async {
-    await shared('time', t);
+    final phase = t * math.pi / 4;
+    final yaw = -0.28 + 0.25 * math.sin(phase);
     for (var i = 0; i < cars.length; i++) {
-      final yaw = specs[i].$3 + 0.55 * math.sin(t * math.pi * 2 / 6.0 + i * 0.7);
       await cars[i].setTransform(
-        Matrix4.translation(Vector3(specs[i].$2, 0.17, 0)) *
+        layout *
+            Matrix4.translation(Vector3((i - 1) * 1.64, 0.005, 0)) *
             Matrix4.rotationY(yaw),
       );
     }
     if (!effectCameraUserControlled) {
-      final camAngle = 0.34 * math.sin(t * math.pi * 2 / 6.0);
+      final radius = portrait ? 0.5 : 0.66;
+      final angle = 0.12 * math.cos(phase);
       await camera.lookAt(
-        Vector3(math.sin(camAngle) * 5.85, 2.05, math.cos(camAngle) * 5.85),
+        focus +
+            Vector3(math.sin(angle) * radius, portrait ? 0.87 : 0.75,
+                    math.cos(angle) * radius) *
+                distance,
         focus: focus,
       );
     }

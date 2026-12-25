@@ -3,7 +3,8 @@ material {
     requires : [ position, tangents ],
     variables : [
         surfaceNormal,
-        surfacePos
+        surfacePos,
+        foamPos
     ],
     parameters : [
         { type : float4, name : deepColor },
@@ -50,12 +51,14 @@ vertex {
         vec2 p = grid + sign(grid) * edge * edge * 1.45;
         float h = materialParams.waveHeight * (1.0 - smoothstep(7.0, 17.0, length(p)));
         vec3 sx = vec3(1, 0, 0), sz = vec3(0, 0, 1);
-        vec3 w = wave(p, normalize(vec2( 1.00,  .25)), 1.0, 1.00, h,       .85, sx, sz);
-        w += wave(p, normalize(vec2(-.62,  .78)),  2.0, 1.35, h * .48, .60, sx, sz);
-        w += wave(p, normalize(vec2( .34, -.94)),  3.9, 1.90, h * .22, .42, sx, sz);
+        vec3 w = wave(p, normalize(vec2( .91,  .41)), 1.0, 1.00, h,       .85, sx, sz);
+        w += wave(p, normalize(vec2(-.56,  .83)),  1.78, 1.35, h * .48, .60, sx, sz);
+        w += wave(p, normalize(vec2( .34, -.94)),  3.65, 1.90, h * .22, .42, sx, sz);
         w += wave(p, normalize(vec2(-.85, -.53)),  6.9, 2.60, h * .12, .30, sx, sz);
         w += wave(p, normalize(vec2( .90, -.44)), 10.8, 3.30, h * .07, .22, sx, sz);
         material.worldPosition.xyz += w + vec3(p.x - grid.x, 0.0, p.y - grid.y);
+        // Track the undisplaced surface so whitecaps move with the swell.
+        material.foamPos.xy = p;
         vec3 normal = cross(sz, sx);
         material.surfaceNormal = vec4(normalize(normal), max(1.0 - normal.y, 0.0));
         material.surfacePos = vec4(vec3(p.x, 0.0, p.y) + w,
@@ -93,26 +96,38 @@ fragment {
         body += vec3(.001, .098, .078) * transmission * materialParams.sssStrength;
 
         vec3 sky = oceanSky(reflected, sun, materialParams.skyColor.rgb);
+        // Small ripples spread reflections over many pixels. Filter the
+        // cloud contrast on distant or strongly disturbed waves.
+        float blur = smoothstep(.012, .24, length(fwidth(reflected)));
+        float clouds = oceanClouds(reflected, t) * (1.0 - blur);
+        sky = cloudLight(reflected, sun, sky, clouds);
         sky *= .25 + .75 * smoothstep(-.08, .16, reflected.y);
         vec3 color = mix(body, sky, fresnel);
 
         // Reflected sunlight with a narrow glitter path and a softer sheen.
         float alignment = clamp(dot(reflected, sun), 0.0, 1.0);
-        float glitter = pow(alignment, materialParams.specularPower);
+        // Widen the solar highlight as it becomes subpixel, preserving energy.
+        float power = materialParams.specularPower;
+        float filtered = power / (1.0 + power * .045 * dot(fwidth(reflected), fwidth(reflected)));
+        float glitter = pow(alignment, filtered) * (filtered / power);
         float sheen = pow(alignment, 72.0);
-        color += vec3(1.0, .56, .22) * (glitter + .045 * sheen) *
-                 (.22 + .78 * fresnel) * materialParams.specularIntensity;
+        color += vec3(1.0, .53, .17) * (glitter + .045 * sheen) *
+                 (.24 + .76 * fresnel) * materialParams.specularIntensity * (1.0 - .8 * clouds);
 
-        float breaker = smoothstep(.49, 1.40, crest + 1.65 * pinch);
-        vec2 flow = p - vec2(.54, .14) * t;
+        float breaker = smoothstep(.48, 1.35, crest + 1.55 * pinch);
+        vec2 flow = variable_foamPos.xy - vec2(.32, .13) * t;
         flow.y += current * .32;
-        float foam = clamp(seaFoam(flow * vec2(1.7, 1.5), breaker * .86) *
-                           breaker * materialParams.foamAmount, 0.0, 1.0);
+        // Thin streaks persist on the shoulder behind a breaking crest.
+        float trail = smoothstep(.14, .55, pinch) * smoothstep(.48, .76, current);
+        float film = max(breaker, .56 * trail);
+        float foam = clamp(seaFoam(flow * vec2(1.9, 1.35), film) * film *
+                           materialParams.foamAmount, 0.0, 1.0);
         vec3 whitecap = materialParams.foamColor.rgb * (.36 + .48 * max(dot(n, sun), 0.0));
         color = mix(color, whitecap, foam);
 
         vec3 haze = oceanSky(-view, sun, materialParams.skyColor.rgb);
-        color = mix(color, haze, distanceFade);
+        // Preserve a receding line of small waves below the horizon.
+        color = mix(color, haze, distanceFade * distanceFade);
         float alpha = mix(materialParams.deepColor.a, 1.0, fresnel);
         alpha = max(alpha, foam) * (1.0 - smoothstep(30.0, 48.0, length(p)));
         material.baseColor = vec4(color * alpha, alpha);
