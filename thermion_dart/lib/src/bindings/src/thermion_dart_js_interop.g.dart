@@ -696,6 +696,12 @@ extension type GeneratedBindings(NativeLibrary _) implements JSObject {
     int requestId,
     VoidCallback onComplete,
   );
+  external void _Engine_gcJobThread(
+    Pointer<TJobThread> jobThread,
+    Pointer<TEngine> tEngine,
+    int requestId,
+    VoidCallback onComplete,
+  );
   external Pointer<TCamera> _Engine_getCameraComponent(Pointer<TEngine> tEngine, EntityId entityId);
   external Pointer<TDebugRegistry> _Engine_getDebugRegistry(Pointer<TEngine> tEngine);
   external Pointer<TEntityManager> _Engine_getEntityManager(Pointer<TEngine> engine);
@@ -4977,6 +4983,21 @@ void Engine_flushAndWaitJobThread(
   DartVoidCallback onComplete,
 ) {
   final result = GeneratedBindings.instance._Engine_flushAndWaitJobThread(
+    jobThread.cast(),
+    tEngine.cast(),
+    requestId,
+    onComplete as Pointer<NativeFunction<VoidCallbackFunction>>,
+  );
+  return result;
+}
+
+void Engine_gcJobThread(
+  Pointer<TJobThread> jobThread,
+  Pointer<TEngine> tEngine,
+  int requestId,
+  DartVoidCallback onComplete,
+) {
+  final result = GeneratedBindings.instance._Engine_gcJobThread(
     jobThread.cast(),
     tEngine.cast(),
     requestId,

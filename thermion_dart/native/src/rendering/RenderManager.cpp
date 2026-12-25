@@ -162,6 +162,10 @@ namespace thermion
     } else {
       mRenderer->render(view);
     }
+    if (standalone) {
+      // gc invalidates component instances. Restore all material overrides first.
+      mEngine->gc();
+    }
   }
 
   namespace

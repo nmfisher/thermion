@@ -638,6 +638,13 @@ abstract class FilamentApp<T> {
   //
   Future<ThermionEntity> createDirectLight(DirectLight directLight);
 
+  /// Run one Filament garbage collection cycle on the engine thread.
+  ///
+  /// Useful in headless loops that destroy entities without rendering. Normal
+  /// frames and standalone draws already collect automatically. Call between
+  /// frames. Native component instance handles must be reacquired afterwards.
+  Future<void> collectGarbage();
+
   //
   Future flush();
 

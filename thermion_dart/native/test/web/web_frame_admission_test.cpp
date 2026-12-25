@@ -17,6 +17,7 @@ namespace test {
 struct Engine : filament::Engine {
     unsigned executions = 0;
     unsigned pumps = 0;
+    unsigned collections = 0;
 };
 struct SwapChain : filament::SwapChain {
     explicit SwapChain(std::vector<bool> results) : results(std::move(results)) {}
@@ -55,6 +56,7 @@ void Renderer::endFrame() {
     renderer.active = nullptr;
 }
 void Renderer::renderStandaloneView(View const*) {}
+void Engine::gc() { ++static_cast<test::Engine&>(*this).collections; }
 void Renderer::readPixels(uint32_t, uint32_t, uint32_t, uint32_t, backend::PixelBufferDescriptor&&) {}
 void Renderer::readPixels(RenderTarget*, uint32_t, uint32_t, uint32_t, uint32_t, backend::PixelBufferDescriptor&&) {}
 void Engine::execute() { ++static_cast<test::Engine&>(*this).executions; }
@@ -107,6 +109,11 @@ int main() {
             check(attempt.first == &chain && attempt.second == timestamp,
                   "retry changed swapchain or timestamp");
         }
+        check(engine.collections == 0, "normal frames must leave collection to endFrame");
+        manager.renderView(&view, true);
+        check(engine.collections == 1, "standalone draw did not collect exactly once");
+        manager.renderView(&view, true);
+        check(engine.collections == 2, "successive standalone draws must keep collecting");
     };
     run({true}, true);
     run({false, true}, true);

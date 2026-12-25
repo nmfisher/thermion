@@ -135,6 +135,7 @@ namespace thermion
         EMSCRIPTEN_KEEPALIVE void Engine_createFenceJobThread(TJobThread *jobThread, TEngine *tEngine, void (*onComplete)(TFence*));
         EMSCRIPTEN_KEEPALIVE void Fence_waitAndDestroyJobThread(TJobThread *jobThread, TFence *tFence, uint32_t requestId, VoidCallback onComplete);
         EMSCRIPTEN_KEEPALIVE void Engine_destroyFenceJobThread(TJobThread *jobThread, TEngine *tEngine, TFence *tFence, uint32_t requestId,  VoidCallback onComplete);
+        EMSCRIPTEN_KEEPALIVE void Engine_gcJobThread(TJobThread *jobThread, TEngine *tEngine, uint32_t requestId, VoidCallback onComplete);
         EMSCRIPTEN_KEEPALIVE void Engine_flushAndWaitJobThread(TJobThread *jobThread, TEngine *tEngine, uint32_t requestId,  VoidCallback onComplete);
         EMSCRIPTEN_KEEPALIVE void Engine_executeJobThread(TJobThread *jobThread, TEngine *tEngine, uint32_t requestId,  VoidCallback onComplete);
         EMSCRIPTEN_KEEPALIVE void Engine_buildSkyboxJobThread(TJobThread *jobThread, TEngine *tEngine, TTexture *tTexture, bool showSun, float intensity, uint8_t priority, void (*onComplete)(TSkybox *));
