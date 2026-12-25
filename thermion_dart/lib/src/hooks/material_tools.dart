@@ -1404,21 +1404,19 @@ Future<UserMaterialsResult> compileUserMaterials({
         final stem = stems[input]!;
         final prefix =
             config.resgenPrefixes[stem] ?? config.resgenPrefixes[p.basenameWithoutExtension(input.path)] ?? stem;
-        final one = Directory(p.join(staging.path, 'compile-$stem'))..createSync();
         final names = await _compileOne(
           input: input,
           stem: stem,
           prefix: prefix,
           backends: config.backends,
           runResgen: config.emitsResgen,
-          outputDir: one,
+          outputDir: staging,
+          windowsHost: spec.hostPlatform == 'windows',
           matc: tools!.matc,
           resgen: tools.resgen,
           runProcess: runProcess ?? _defaultRunProcess,
           log: log,
         );
-        for (final name in names) File(p.join(one.path, name)).renameSync(p.join(staging.path, name));
-        one.deleteSync(recursive: true);
         written[_manifestKey(input, appRoot)] = names;
       }
       final currentKeys = inputs.map((file) => _manifestKey(file, appRoot)).toSet();
@@ -1517,12 +1515,15 @@ Future<List<String>> _compileOne({
   required List<String> backends,
   required bool runResgen,
   required Directory outputDir,
+  required bool windowsHost,
   required File matc,
   required File resgen,
   required ToolProcess runProcess,
   required void Function(String message) log,
 }) async {
-  final staging = Directory(p.join(outputDir.path, '.staging-$pid-${stem}'))..createSync(recursive: true);
+  // matc.exe and resgen.exe can hit MAX_PATH inside a deep pub cache.
+  // Only tool scratch files move. The journal and batch stay on the output volume.
+  final staging = (windowsHost ? Directory.systemTemp : outputDir).createTempSync('thermion_mat_');
   try {
     final filamat = File(p.join(staging.path, '$stem.filamat'));
     final matcArgs = [
@@ -1570,7 +1571,13 @@ Future<List<String>> _compileOne({
     final written = <String>[];
     for (final producedPath in produced) {
       final name = p.basename(producedPath);
-      File(producedPath).renameSync(p.join(outputDir.path, name));
+      final destination = p.join(outputDir.path, name);
+      if (windowsHost) {
+        // The system temp directory may be on a different drive.
+        File(producedPath).copySync(destination);
+      } else {
+        File(producedPath).renameSync(destination);
+      }
       written.add(name);
     }
     log('thermion materials: $input -> ${written.join(', ')}');

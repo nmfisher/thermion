@@ -1097,6 +1097,42 @@ void main() {
 
     Directory outputDir() => Directory(p.join(appRoot.path, 'build', 'materials'));
 
+    test('Windows material tools use short scratch paths even for a deep output directory', () async {
+      final tools = FakeTools();
+      final output = p.join(appRoot.path, 'cache'.padRight(195 - appRoot.path.length, 'x'));
+      final scratch = <String>{};
+      Future<UserMaterialsResult> compile() => compileUserMaterials(
+        appRoot: appRoot,
+        config: parseMaterialCompilationConfig({
+          'inputs': ['materials/skin.mat'],
+          'output': output,
+          'resgen': true,
+        })!,
+        filamentVersion: 'v1.81.0',
+        packageVersion: 'test',
+        hostOS: 'windows',
+        hostArch: 'x64',
+        toolsCacheRoot: toolsCache.path,
+        download: tools.downloader(),
+        runProcess: (exe, args) async {
+          if (args.last.endsWith('skin.mat') || args.last.endsWith('skin.filamat')) {
+            final path = args.contains('-o') ? args[args.indexOf('-o') + 1] : args.last;
+            expect(path.length, lessThan(260), reason: path);
+            scratch.add(p.dirname(path));
+          }
+          return tools.run(exe, args);
+        },
+      );
+
+      expect((await compile()).compiled, 1);
+      expect(scratch, hasLength(1));
+      expect(Directory(scratch.single).existsSync(), isFalse);
+      for (final name in ['skin.filamat', 'skin.c', 'skin.h']) {
+        expect(File(p.join(output, name)).existsSync(), isTrue);
+      }
+      expect((await compile()).skipped, 1);
+    });
+
     test('pin flip rebuilds unchanged materials even before the replacement tool is cached', () async {
       final tools = FakeTools();
       final archives = <String, List<int>>{};
