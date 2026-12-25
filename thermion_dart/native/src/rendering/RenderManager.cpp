@@ -47,6 +47,16 @@
 namespace thermion
 {
 
+  namespace
+  {
+    std::atomic<uint64_t> renderedFrameCount{0};
+  }
+
+  uint64_t RenderManager::getRenderedFrameCount()
+  {
+    return renderedFrameCount.load(std::memory_order_relaxed);
+  }
+
   using namespace filament;
   using namespace filament::math;
   using namespace utils;
@@ -414,6 +424,9 @@ namespace thermion
         totalSkips = 0;
       }
     }
+    if (rendered) {
+      renderedFrameCount.fetch_add(1, std::memory_order_relaxed);
+    }
     return rendered;
   }
 
@@ -484,6 +497,9 @@ namespace thermion
     mEngine->pumpMessageQueues();
 #endif
 
+    if (anyRendered) {
+      renderedFrameCount.fetch_add(1, std::memory_order_relaxed);
+    }
     return anyRendered;
   }
 
