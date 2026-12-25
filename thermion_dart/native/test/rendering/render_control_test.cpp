@@ -16,7 +16,9 @@ using namespace std::chrono_literals;
 class PendingCallback final : public thermion::plugin::Plugin {
 public:
     const char* getName() const override { return "render-control-test"; }
-    void update(uint64_t) override {
+    uint64_t lastTime = 0;
+    void update(uint64_t time) override {
+        lastTime = time;
         std::unique_lock lock(mutex);
         ++updates;
         entered = true;
@@ -71,7 +73,18 @@ int main() {
     manager.tick(1);
     if (callback.updates != 1) return 1;
     manager.setPaused(false);
-    manager.tick(2);
-    if (callback.updates != 2) return 1;
+    manager.setPaused(false);
+    manager.tick(5'000'000'000);
+    if (callback.updates != 2 || callback.lastTime != 0) return 1;
+    manager.tick(5'250'000'000);
+    if (callback.lastTime != 250'000'000) return 1;
+
+    // The native scheduler stops ticking entirely in the background.
+    manager.setPaused(true);
+    manager.setPaused(false);
+    manager.render(15'250'000'000);
+    if (callback.lastTime != 250'000'000) return 1;
+    manager.render(15'350'000'000);
+    if (callback.lastTime != 350'000'000) return 1;
     std::puts("PASS: pause returns while a render callback is pending");
 }
