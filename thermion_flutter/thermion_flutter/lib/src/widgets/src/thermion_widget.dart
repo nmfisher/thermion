@@ -222,6 +222,7 @@ class _ThermionWidgetInternalState extends State<ThermionWidgetInternal> {
   PlatformTextureDescriptor? _texture;
   PlatformTextureDescriptor? _pendingTexture;
   Timer? _debounceTimer;
+  (int, int)? _initialAllocation;
   Future<void> _textureOperations = Future<void>.value();
   bool _disposing = false;
 
@@ -272,7 +273,7 @@ class _ThermionWidgetInternalState extends State<ThermionWidgetInternal> {
           return _buildSurface();
         }
 
-        // Size changed - schedule a debounced allocation
+        // Only resizes need to wait for layout to settle.
         _scheduleTextureAllocation(width, height);
 
         // Keep showing the old texture during debounce
@@ -300,6 +301,15 @@ class _ThermionWidgetInternalState extends State<ThermionWidgetInternal> {
     _pendingHeight = height;
 
     _debounceTimer?.cancel();
+    // The first surface has no previous frame to display during debounce.
+    // Rebuilds can arrive while the platform is still creating it.
+    if (_texture == null && _initialAllocation == null) {
+      _initialAllocation = (width, height);
+      _allocateTexture(width, height);
+      return;
+    }
+    if (_initialAllocation == (width, height)) return;
+
     _debounceTimer = Timer(_debounceDuration, () {
       if (!_disposing && _pendingWidth != null && _pendingHeight != null) {
         _allocateTexture(_pendingWidth!, _pendingHeight!);
@@ -308,10 +318,20 @@ class _ThermionWidgetInternalState extends State<ThermionWidgetInternal> {
   }
 
   void _allocateTexture(int width, int height) {
-    _enqueueTextureOperation(
-      () => _performTextureAllocation(width, height),
-      'allocating a Thermion widget texture',
-    );
+    _enqueueTextureOperation(() async {
+      // A resize queued behind the first allocation can become stale.
+      if (_initialAllocation == null &&
+          (width != _pendingWidth ||
+              height != _pendingHeight ||
+              (width == _currentWidth && height == _currentHeight))) {
+        return;
+      }
+      try {
+        await _performTextureAllocation(width, height);
+      } finally {
+        _initialAllocation = null;
+      }
+    }, 'allocating a Thermion widget texture');
   }
 
   Future<void> _performTextureAllocation(int width, int height) async {
