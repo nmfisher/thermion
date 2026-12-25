@@ -29,6 +29,7 @@ struct Renderer : filament::Renderer {
     std::vector<filament::SwapChain*> draws;
     std::vector<filament::SwapChain*> submissions;
     filament::SwapChain* active = nullptr;
+    std::vector<std::pair<uint64_t, SkipFrameHint>> skips;
 };
 unsigned pluginUpdates = 0;
 }
@@ -42,6 +43,11 @@ bool Renderer::beginFrame(SwapChain* swapChain, uint64_t timestamp) {
     const bool accepted = chain.results[chain.next++];
     if (accepted) renderer.active = swapChain;
     return accepted;
+}
+void Renderer::skipFrame(uint64_t timestamp, SkipFrameHint hint) {
+    auto& renderer = static_cast<test::Renderer&>(*this);
+    check(!renderer.active, "skip inside a frame");
+    renderer.skips.emplace_back(timestamp, hint);
 }
 void Renderer::render(View const*) {
     auto& renderer = static_cast<test::Renderer&>(*this);
@@ -97,6 +103,7 @@ int main() {
         manager.setRenderable(&chain, views, 1);
         const auto updates = test::pluginUpdates;
         check(manager.tick(timestamp) == accepted, "wrong admission result");
+        check(renderer.skips.empty(), "beginFrame already handled admission");
         check(chain.next == chain.results.size(), "expected attempts were skipped");
         check(renderer.draws.size() == (accepted ? 1u : 0u), "wrong draw count");
         check(renderer.submissions.size() == renderer.draws.size(), "wrong submission count");
@@ -129,5 +136,25 @@ int main() {
           renderer.submissions == renderer.draws, "swapchains were not submitted once each");
     check(test::pluginUpdates == updates + 1 && engine.executions == 1,
           "multiple swapchains repeated updates or backend execution");
+    using Hint = filament::Renderer::SkipFrameHint;
+    manager.setTargetFps(30);
+    ready.results.push_back(true);
+    stale.results.push_back(true);
+    check(manager.tick(timestamp), "first paced frame was skipped");
+    check(!manager.tick(timestamp + 8000000), "early tick rendered");
+    check(renderer.skips.size() == 1 && renderer.skips[0].first == timestamp + 8000000 &&
+          renderer.skips[0].second == Hint::SPURIOUS, "expected one spurious skip across both chains");
+    manager.setPaused(true);
+    check(!manager.tick(timestamp + 16000000), "paused tick rendered");
+    check(!manager.tick(timestamp + 24000000), "second paused tick rendered");
+    check(renderer.skips.size() == 2 && renderer.skips[1].second == Hint::RECLAIM_MEMORY,
+          "pause must request eviction exactly once");
+    check(engine.executions == 5 && engine.pumps == 5 && test::pluginUpdates == updates + 2,
+          "skips must drain commands without updating plugins");
+    check(manager.renderedTickCount() == 2, "skip advanced the rendered tick counter");
+    manager.setPaused(false);
+    ready.results.push_back(true);
+    stale.results.push_back(true);
+    check(manager.tick(timestamp + 25000000), "resume must reset the FPS gate");
     std::puts("PASS: production render loop bounds admission retries and updates once");
 }

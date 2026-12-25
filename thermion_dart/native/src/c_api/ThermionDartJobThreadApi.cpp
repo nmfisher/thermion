@@ -16,6 +16,7 @@
 #endif
 
 #include <filament/LightManager.h>
+#include <filament/Renderer.h>
 #include <filament/BufferObject.h>
 
 #include "ThermionFeatures.h"
@@ -733,6 +734,18 @@ extern "C"
       auto fut = rt->addTask(lambda);
   }
 
+
+  EMSCRIPTEN_KEEPALIVE void Renderer_skipFrameJobThread(TJobThread *jobThread, TRenderer *tRenderer, uint64_t frameTimeInNanos, uint8_t hint, uint32_t requestId, VoidCallback onComplete)
+  {
+    auto *rt = reinterpret_cast<JobThread*>(jobThread);
+    rt->addDetachedTask([=]() {
+      using Hint = filament::Renderer::SkipFrameHint;
+      static_assert(uint8_t(Hint::IDLE) == 0 && uint8_t(Hint::SPURIOUS) == 1 &&
+                    uint8_t(Hint::DISPLAY_STUFFED) == 2 && uint8_t(Hint::RECLAIM_MEMORY) == 3);
+      reinterpret_cast<filament::Renderer *>(tRenderer)->skipFrame(frameTimeInNanos, static_cast<Hint>(hint));
+      PROXY(onComplete(requestId));
+    });
+  }
 
   EMSCRIPTEN_KEEPALIVE void Renderer_beginFrameJobThread(TJobThread *jobThread, TRenderer *tRenderer, TSwapChain *tSwapChain, uint64_t frameTimeInNanos, void (*onComplete)(bool))
   {

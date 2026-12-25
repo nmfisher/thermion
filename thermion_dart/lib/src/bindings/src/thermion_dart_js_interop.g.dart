@@ -2153,6 +2153,14 @@ extension type GeneratedBindings(NativeLibrary _) implements JSObject {
     int history,
     int interval,
   );
+  external void _Renderer_skipFrameJobThread(
+    Pointer<TJobThread> jobThread,
+    Pointer<TRenderer> tRenderer,
+    JSBigInt frameTimeInNanos,
+    int hint,
+    int requestId,
+    VoidCallback onComplete,
+  );
   external void _SceneAsset_addToScene(Pointer<TSceneAsset> tSceneAsset, Pointer<TScene> tScene);
   external void _SceneAsset_addToSceneJobThread(
     Pointer<TJobThread> jobThread,
@@ -8625,6 +8633,25 @@ void Renderer_setFrameRateOptions(
     scaleRate,
     history,
     interval,
+  );
+  return result;
+}
+
+void Renderer_skipFrameJobThread(
+  Pointer<TJobThread> jobThread,
+  Pointer<TRenderer> tRenderer,
+  BigInt frameTimeInNanos,
+  int hint,
+  int requestId,
+  DartVoidCallback onComplete,
+) {
+  final result = GeneratedBindings.instance._Renderer_skipFrameJobThread(
+    jobThread.cast(),
+    tRenderer.cast(),
+    frameTimeInNanos.toJSBigInt,
+    hint,
+    requestId,
+    onComplete as Pointer<NativeFunction<VoidCallbackFunction>>,
   );
   return result;
 }

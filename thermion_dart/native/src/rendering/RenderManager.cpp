@@ -454,12 +454,19 @@ namespace thermion
     // commands in an internal buffer that needs to be drained every rAF,
     // independent of whether a visible frame was produced. Skipping
     // execute() stalls the backend and causes a burst on resume.
-    if (mResetFrameRateGate.exchange(false, std::memory_order_acquire)) {
-      mFrameRateGate.reset();
-    }
+    const bool pauseChanged = mResetFrameRateGate.exchange(false, std::memory_order_acquire);
+    if (pauseChanged) mFrameRateGate.reset();
+
     bool anyRendered = false;
-    if (!mRenderPaused.load(std::memory_order_relaxed) &&
-        mFrameRateGate.admit(frameTimeInNanos, mTargetFps.load(std::memory_order_relaxed))) {
+    if (mRenderPaused.load(std::memory_order_relaxed)) {
+      // Evict once on the engine thread. setPaused itself must never block.
+      if (pauseChanged && mRenderer) {
+        mRenderer->skipFrame(frameTimeInNanos, Renderer::SkipFrameHint::RECLAIM_MEMORY);
+      }
+    } else if (!mFrameRateGate.admit(frameTimeInNanos, mTargetFps.load(std::memory_order_relaxed))) {
+      // One paced skip per tick, regardless of how many swapchains are attached.
+      if (mRenderer) mRenderer->skipFrame(frameTimeInNanos, Renderer::SkipFrameHint::SPURIOUS);
+    } else {
       updateAnimationsAndPlugins(frameTimeInNanos);
 
       for (size_t i = 0; i < mViewAttachments.size(); i++)
@@ -475,7 +482,9 @@ namespace thermion
     // Without a rendered frame there is no endFrame() to submit uploads.
     // Submit them before draining the backend, then deliver their release
     // callbacks even when no visible frame was rendered.
-    if (!anyRendered) {
+    if (anyRendered) {
+      ++mRenderedTicks;
+    } else {
       mEngine->flush();
     }
     mEngine->execute();
