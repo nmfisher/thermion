@@ -275,10 +275,13 @@ struct TTemporalAntiAliasingOptions {
     /** filament::TemporalAntiAliasingOptions::BoxClipping (0 = ACCURATE, 1 = CLAMP, 2 = NONE). */
     uint8_t boxClipping;
     /** filament::TemporalAntiAliasingOptions::JitterPattern (0 = RGSS_X4,
-     *  1 = UNIFORM_HELIX_X4, 2 = HALTON_23_X8, 3 = HALTON_23_X16, 4 = HALTON_23_X32). */
+     *  1 = UNIFORM_HELIX_X4, 2 = HALTON_23_X8, 3 = HALTON_23_X16, 4 = HALTON_23_X32,
+     *  5 = HALTON_23_SCALED). */
     uint8_t jitterPattern;
     /** reject history on newly exposed surfaces using the previous depth buffer. */
     bool depthDisocclusion;
+    /** Temporal upscaling factor, 1.0 for native resolution. */
+    float upscaling;
 };
 typedef struct TTemporalAntiAliasingOptions TTemporalAntiAliasingOptions;
 

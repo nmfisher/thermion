@@ -576,6 +576,7 @@ namespace thermion
             taaOpts.boxType = static_cast<TemporalAntiAliasingOptions::BoxType>(options.boxType);
             taaOpts.boxClipping = static_cast<TemporalAntiAliasingOptions::BoxClipping>(options.boxClipping);
             taaOpts.jitterPattern = static_cast<TemporalAntiAliasingOptions::JitterPattern>(options.jitterPattern);
+            taaOpts.upscaling = options.upscaling;
             taaOpts.depthDisocclusion = options.depthDisocclusion;
             view->setTemporalAntiAliasingOptions(taaOpts);
         }
@@ -594,6 +595,7 @@ namespace thermion
             tOptions.boxType = static_cast<uint8_t>(taaOpts.boxType);
             tOptions.boxClipping = static_cast<uint8_t>(taaOpts.boxClipping);
             tOptions.jitterPattern = static_cast<uint8_t>(taaOpts.jitterPattern);
+            tOptions.upscaling = taaOpts.upscaling;
             tOptions.depthDisocclusion = taaOpts.depthDisocclusion;
             return tOptions;
         }

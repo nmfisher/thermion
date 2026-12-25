@@ -138,6 +138,24 @@ void main() async {
     expect(changed, greaterThan(0));
   });
 
+  test('scaled TAA jitter renders full-size frames at 2x upscaling', () async {
+    await scene().execute((result) async {
+      final view = result.viewer.view;
+      final vp = await view.getViewport();
+      await view.setAntiAliasing(false, false, true);
+      await view.setTemporalAntiAliasingOptions(
+        const TemporalAntiAliasingOptions(upscaling: 2.0, jitterPattern: TaaJitterPattern.HALTON_23_SCALED),
+      );
+      // One complete 32-phase Halton cycle at 2x, then a frame after wraparound.
+      for (var i = 0; i < 32; i++) {
+        await frame(view);
+      }
+      final pixels = await frame(view);
+      expect(pixels.length, vp.width * vp.height * 4);
+      expect(gradientEnergy(average([pixels]), vp.width, vp.height), greaterThan(0));
+    });
+  });
+
   test('higher TAA feedback settles faster after a camera turn', () async {
     final slow = await errorAfterTurn(const TemporalAntiAliasingOptions(feedback: 0.04));
     final fast = await errorAfterTurn(const TemporalAntiAliasingOptions(feedback: 0.3));

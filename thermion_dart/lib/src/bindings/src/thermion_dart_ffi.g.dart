@@ -7506,13 +7506,18 @@ final class TTemporalAntiAliasingOptions extends ffi.Struct {
   external int boxClipping;
 
   /// filament::TemporalAntiAliasingOptions::JitterPattern (0 = RGSS_X4,
-  /// 1 = UNIFORM_HELIX_X4, 2 = HALTON_23_X8, 3 = HALTON_23_X16, 4 = HALTON_23_X32).
+  /// 1 = UNIFORM_HELIX_X4, 2 = HALTON_23_X8, 3 = HALTON_23_X16, 4 = HALTON_23_X32,
+  /// 5 = HALTON_23_SCALED).
   @ffi.Uint8()
   external int jitterPattern;
 
   /// reject history on newly exposed surfaces using the previous depth buffer.
   @ffi.Bool()
   external bool depthDisocclusion;
+
+  /// Temporal upscaling factor, 1.0 for native resolution.
+  @ffi.Float()
+  external double upscaling;
 }
 
 final class TTexture extends ffi.Opaque {}

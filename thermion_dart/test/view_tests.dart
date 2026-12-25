@@ -1053,6 +1053,23 @@ void main() async {
     });
   });
 
+  test('scaled TAA jitter follows temporal upscaling and survives AA toggles', () async {
+    await ViewerBuilder(testHelper).setRenderTargetEnabled(true).execute((result) async {
+      final view = result.viewer.view;
+      expect(view.getTemporalAntiAliasingOptions().upscaling, 1.0);
+      await view.setTemporalAntiAliasingOptions(
+        const TemporalAntiAliasingOptions(upscaling: 2.0, jitterPattern: TaaJitterPattern.HALTON_23_SCALED),
+      );
+      await view.setAntiAliasing(false, false, true);
+      final options = view.getTemporalAntiAliasingOptions();
+      expect(options.upscaling, 2.0);
+      expect(options.jitterPattern, TaaJitterPattern.HALTON_23_SCALED);
+      await view.setTemporalAntiAliasingOptions(const TemporalAntiAliasingOptions());
+      expect(view.getTemporalAntiAliasingOptions().upscaling, 1.0);
+      expect(view.getTemporalAntiAliasingOptions().jitterPattern, TaaJitterPattern.HALTON_23_X16);
+    });
+  });
+
   test('TemporalAntiAliasingOptions settling/ghosting options round-trip', () async {
     await ViewerBuilder(testHelper).setRenderTargetEnabled(true).execute((result) async {
       final view = result.viewer.view;
