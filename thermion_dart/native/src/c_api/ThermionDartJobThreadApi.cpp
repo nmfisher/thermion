@@ -2136,6 +2136,15 @@ extern "C"
   // render thread. We also copy the input bytes synchronously here so the
   // lambda doesn't dangle when data was stack-allocated by the caller (the
   // ffigen_js Uint8List.address path uses stackAlloc for buffers < 32KB).
+  EMSCRIPTEN_KEEPALIVE void Texture_isFormatSupportedJobThread(TJobThread *jobThread, TEngine *tEngine, TTextureFormat format, void (*onComplete)(bool))
+  {
+    auto *rt = reinterpret_cast<JobThread*>(jobThread);
+    rt->addDetachedTask([=]() {
+      const bool supported = Texture_isFormatSupported(tEngine, format);
+      PROXY(onComplete(supported));
+    });
+  }
+
   EMSCRIPTEN_KEEPALIVE void Ktx2Reader_createTextureJobThread(TJobThread *jobThread,
     TEngine *tEngine, uint8_t* data, size_t size, void (*onComplete)(TTexture *)) {
     auto *rt = reinterpret_cast<JobThread*>(jobThread);

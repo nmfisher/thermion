@@ -711,6 +711,11 @@ abstract class FilamentApp<T> {
   //
   Future<bool> isRenderable(ThermionEntity entity);
 
+  /// Whether the current GPU backend supports [format] for textures.
+  /// Compressed formats can require precomputed mip levels. Use
+  /// [Texture.getFormat] to inspect the format selected by [loadKtx2].
+  Future<bool> isTextureFormatSupported(TextureFormat format);
+
   // Create a [Texture] from the content of a KTX2 file containing
   // BasisU-encoded data. Even though the KTX2 format does not mandate BasisU
   // compression, the Filament implementation uses BasisU to decode KTX2 data

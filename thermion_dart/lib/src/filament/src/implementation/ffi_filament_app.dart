@@ -2183,6 +2183,10 @@ class FFIFilamentApp extends FilamentApp<Pointer> {
     return renderableManager.isRenderable(entity);
   }
 
+  @override
+  Future<bool> isTextureFormatSupported(TextureFormat format) =>
+      withBoolCallback((cb) => Texture_isFormatSupportedJobThread(jobThreadHandle, engine, format.index, cb));
+
   //
   Future<Texture> loadKtx2(Uint8List data) async {
     checkSupported(ThermionFeature.ktx, 'loadKtx2');

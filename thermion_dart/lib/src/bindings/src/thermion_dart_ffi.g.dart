@@ -5056,6 +5056,24 @@ external int Texture_getUsage(ffi.Pointer<TTexture> tTexture, int level);
 @ffi.Native<ffi.Uint32 Function(ffi.Pointer<TTexture>, ffi.Uint32)>(isLeaf: true)
 external int Texture_getWidth(ffi.Pointer<TTexture> tTexture, int level);
 
+@ffi.Native<ffi.Bool Function(ffi.Pointer<TEngine>, ffi.UnsignedInt)>(isLeaf: true)
+external bool Texture_isFormatSupported(ffi.Pointer<TEngine> engine, int format);
+
+@ffi.Native<
+  ffi.Void Function(
+    ffi.Pointer<TJobThread>,
+    ffi.Pointer<TEngine>,
+    ffi.UnsignedInt,
+    ffi.Pointer<ffi.NativeFunction<ffi.Void Function(ffi.Bool)>>,
+  )
+>(isLeaf: true)
+external void Texture_isFormatSupportedJobThread(
+  ffi.Pointer<TJobThread> jobThread,
+  ffi.Pointer<TEngine> tEngine,
+  int format,
+  ffi.Pointer<ffi.NativeFunction<ffi.Void Function(ffi.Bool)>> onComplete,
+);
+
 @ffi.Native<
   ffi.Bool Function(
     ffi.Pointer<TEngine>,

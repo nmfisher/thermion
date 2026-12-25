@@ -2515,6 +2515,13 @@ extension type GeneratedBindings(NativeLibrary _) implements JSObject {
   external size_t _Texture_getLevels(Pointer<TTexture> tTexture);
   external int _Texture_getUsage(Pointer<TTexture> tTexture, int level);
   external int _Texture_getWidth(Pointer<TTexture> tTexture, int level);
+  external int _Texture_isFormatSupported(Pointer<TEngine> engine, int format);
+  external void _Texture_isFormatSupportedJobThread(
+    Pointer<TJobThread> jobThread,
+    Pointer<TEngine> tEngine,
+    int format,
+    Pointer<NativeFunction<void Function(bool)>> onComplete,
+  );
   external int _Texture_loadImage(
     Pointer<TEngine> tEngine,
     Pointer<TTexture> tTexture,
@@ -9634,6 +9641,26 @@ int Texture_getUsage(Pointer<TTexture> tTexture, int level) {
 
 int Texture_getWidth(Pointer<TTexture> tTexture, int level) {
   final result = GeneratedBindings.instance._Texture_getWidth(tTexture.cast(), level);
+  return result;
+}
+
+bool Texture_isFormatSupported(Pointer<TEngine> engine, int format) {
+  final result = GeneratedBindings.instance._Texture_isFormatSupported(engine.cast(), format);
+  return result == 1;
+}
+
+void Texture_isFormatSupportedJobThread(
+  Pointer<TJobThread> jobThread,
+  Pointer<TEngine> tEngine,
+  int format,
+  Pointer<NativeFunction<void Function(bool)>> onComplete,
+) {
+  final result = GeneratedBindings.instance._Texture_isFormatSupportedJobThread(
+    jobThread.cast(),
+    tEngine.cast(),
+    format,
+    onComplete.cast(),
+  );
   return result;
 }
 
