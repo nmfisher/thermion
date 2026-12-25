@@ -1,8 +1,17 @@
 import 'dart:math';
 
 import 'package:test/test.dart';
+// Also re-exports the dart:ffi types used by the @Native hook below.
 import 'package:thermion_dart/thermion_dart.dart';
 import 'helpers.dart';
+
+// Test-only hook (native/include/testing/TTestHooks.h). It is deliberately
+// not in the generated bindings, so bind it here against the same code asset.
+@Native<Uint32 Function(Pointer<Void>)>(
+  symbol: 'AnimationManager_getLastUpdateSkinUploadCount',
+  assetId: 'package:thermion_dart/thermion_dart.dart',
+)
+external int _lastUpdateSkinUploadCount(Pointer<Void> animationManager);
 
 void main() async {
   final testHelper = TestHelper("bone_animation");
@@ -103,6 +112,107 @@ void main() async {
       // await am.update(durationNanos + halfDurationNanos);
       // await testHelper.capture(
       //     viewer.view, "bone_animation_loop_3");
+    });
+  });
+
+  test('stopped clips stay idle while explicitly registered joints still update', () async {
+    await ViewerBuilder(testHelper).addSun().setCameraLookAt(Vector3(3, 4, 5), focus: Vector3.zero()).execute((
+      result,
+    ) async {
+      final viewer = result.viewer;
+      final asset = await viewer.loadGltf("${testHelper.assetsDir}/cube_with_morph_targets.glb", addToScene: true);
+      final animation = viewer.app.animationManager;
+      final transforms = viewer.app.transformManager;
+      final joint = (await asset.getBones()).first;
+      await asset.playGltfAnimation(0);
+      await animation.update(1);
+      await asset.stopGltfAnimation(0);
+      // UBYTE so the per-byte tolerance below is a per-channel difference.
+      Future<Uint8List> capture() async =>
+          (await testHelper.capture(viewer.view, null, pixelDataType: PixelDataType.UBYTE)).values.first;
+      final before = await capture();
+      final local = transforms.getLocalTransform(joint);
+      transforms.setTransform(joint, local..rotateY(pi / 4));
+      await animation.update(2);
+      final idle = await capture();
+      // Public API: the returned future must not complete before the
+      // registration (and its manual skin updates) is active.
+      await asset.addAnimationComponent();
+      await animation.update(3);
+      final refreshed = await capture();
+      int changed(Uint8List a, Uint8List b) {
+        var count = 0;
+        for (var i = 0; i < a.length; ++i) {
+          if ((a[i] - b[i]).abs() > 1) count++;
+        }
+        return count;
+      }
+
+      expect(changed(before, idle), lessThan(100));
+      expect(changed(idle, refreshed), greaterThan(100));
+    });
+  });
+
+  test('each skin is uploaded at most once per animation update', () async {
+    await ViewerBuilder(testHelper).execute((result) async {
+      final viewer = result.viewer;
+      final asset = await viewer.loadGltf("${testHelper.assetsDir}/cube_with_morph_targets.glb", addToScene: true);
+      final am = viewer.app.animationManager;
+      final amHandle = (am.getNativeHandle() as Pointer).cast<Void>();
+
+      var now = 1_000_000_000;
+      // Advance the animation clock and return the skin uploads it issued.
+      Future<int> tick({int ms = 16}) async {
+        now += ms * 1_000_000;
+        await am.update(now);
+        return _lastUpdateSkinUploadCount(amHandle);
+      }
+
+      expect(await tick(), 0, reason: 'no animation registered');
+
+      // Active looping clip.
+      await asset.playGltfAnimation(0, loop: true);
+      expect(await tick(), 1, reason: 'active glTF clip');
+      expect(await tick(), 1, reason: 'active glTF clip');
+
+      // Clip + runtime bone override on the same skin: the override's upload
+      // must replace, not duplicate, the clip's.
+      const numFrames = 60;
+      final frames = <SkeletonTransform>[
+        for (var i = 0; i < numFrames; i++)
+          [
+            (
+              rotation: Quaternion.axisAngle(Vector3(0, 1, 0), (pi / 2) * i / (numFrames - 1)),
+              translation: Vector3.zero(),
+            ),
+          ],
+      ];
+      await asset.addBoneAnimation(
+        BoneAnimationData(["MyBone"], frames, frameLengthInMs: 1000.0 / 60.0, space: Space.Bone),
+        loop: true,
+      );
+      expect(await tick(), 1, reason: 'active clip + runtime bone override');
+      expect(await tick(), 1, reason: 'active clip + runtime bone override');
+
+      await am.removeBoneAnimationComponent(asset);
+      await asset.stopGltfAnimation(0);
+      expect(await tick(), 0, reason: 'clip stopped, override removed');
+
+      // Non-looping clip runs to completion, then goes idle.
+      final durationMs = ((await asset.getGltfAnimationDuration(0)) * 1000).ceil();
+      await asset.playGltfAnimation(0);
+      expect(await tick(), 1, reason: 'clip start');
+      expect(await tick(ms: durationMs + 100), 1, reason: 'clip completion frame');
+      expect(await tick(), 0, reason: 'idle after completion');
+      expect(await tick(), 0, reason: 'idle after completion');
+
+      // Explicit registration keeps refreshing the skin for manual joint edits.
+      await asset.addAnimationComponent();
+      expect(await tick(), 1, reason: 'explicit manual registration');
+      expect(await tick(), 1, reason: 'explicit manual registration');
+
+      await asset.removeAnimationComponent();
+      expect(await tick(), 0, reason: 'registration removed');
     });
   });
 

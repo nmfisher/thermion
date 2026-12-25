@@ -28,6 +28,7 @@ namespace thermion
     void BoneAnimationComponentManager::update(uint64_t frameTimeInNanos)
     {
         TRACE("Updating %d BoneAnimation components at frame time %d", getComponentCount(), frameTimeInNanos);
+        mSkinUploads = 0;
         for (auto it = begin(); it < end(); it++)
         {
             const auto &entity = getEntity(it);
@@ -169,9 +170,11 @@ namespace thermion
             // skeleton, so call it once after all bone transforms for this asset have been
             // applied rather than once per bone. Skip it entirely on idle frames where no
             // bone transform was set.
+            animationComponent.skinUpdated = updated;
             if (updated)
             {
                 target->updateBoneMatrices();
+                mSkinUploads++;
             }
         }
     }

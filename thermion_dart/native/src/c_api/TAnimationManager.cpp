@@ -12,6 +12,7 @@ extern "C"
 {
 
 #include "c_api/TAnimationManager.h"
+#include "testing/TTestHooks.h"
 
     EMSCRIPTEN_KEEPALIVE TAnimationManager *AnimationManager_create(TEngine *tEngine) {
         THERMION_ENGINE_API_GUARD;
@@ -31,6 +32,12 @@ extern "C"
         THERMION_ENGINE_API_GUARD;
         auto animationManager = reinterpret_cast<AnimationManager *>(tAnimationManager);
         animationManager->update(frameTimeInNanos);
+    }
+
+    // Test-only hook declared in testing/TTestHooks.h (no generated bindings).
+    // Atomic read; no engine state is touched, so no API guard is needed.
+    EMSCRIPTEN_KEEPALIVE uint32_t AnimationManager_getLastUpdateSkinUploadCount(TAnimationManager *tAnimationManager) {
+        return reinterpret_cast<AnimationManager *>(tAnimationManager)->getLastUpdateSkinUploadCount();
     }
 
     EMSCRIPTEN_KEEPALIVE bool AnimationManager_addBoneAnimationComponent(TAnimationManager *tAnimationManager, TSceneAsset *tSceneAsset)
