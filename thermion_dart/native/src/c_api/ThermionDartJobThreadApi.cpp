@@ -15,6 +15,7 @@
 #include <mimalloc.h>
 #endif
 
+#include <filament/Engine.h>
 #include <filament/LightManager.h>
 #include <filament/BufferObject.h>
 
@@ -619,6 +620,15 @@ extern "C"
           PROXY(onComplete(requestId));
         });
     auto fut = rt->addTask(lambda);
+  }
+
+  EMSCRIPTEN_KEEPALIVE void Engine_gcJobThread(TJobThread *jobThread, TEngine *tEngine, uint32_t requestId, VoidCallback onComplete)
+  {
+    auto *rt = reinterpret_cast<JobThread*>(jobThread);
+    rt->addDetachedTask([=]() {
+      reinterpret_cast<filament::Engine *>(tEngine)->gc();
+      PROXY(onComplete(requestId));
+    });
   }
 
   EMSCRIPTEN_KEEPALIVE void Engine_flushAndWaitJobThread(TJobThread *jobThread, TEngine *tEngine, uint32_t requestId, VoidCallback onComplete)
