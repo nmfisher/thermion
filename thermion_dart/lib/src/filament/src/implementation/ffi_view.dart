@@ -643,6 +643,17 @@ class FFIView extends View<Pointer<TView>> {
   }
 
   @override
+  Future<void> setTighterShadowCasterCullingEnabled(bool enabled) async {
+    await withVoidCallback(
+      (requestId, cb) =>
+          View_setTighterShadowCasterCullingEnabledJobThread(_app.jobThreadHandle, view, enabled, requestId, cb),
+    );
+  }
+
+  @override
+  bool isTighterShadowCasterCullingEnabled() => View_isTighterShadowCasterCullingEnabled(view);
+
+  @override
   Future setShadowType(ShadowType shadowType) async {
     await withVoidCallback(
       (requestId, cb) => View_setShadowTypeJobThread(_app.jobThreadHandle, view, shadowType.index, requestId, cb),

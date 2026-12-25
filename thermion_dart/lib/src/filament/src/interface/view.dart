@@ -814,6 +814,13 @@ abstract class View<T> extends NativeHandle<T> {
   Future setBlendMode(BlendMode blendMode);
   Future setRenderQuality(QualityLevel quality);
   Future setShadowsEnabled(bool enabled);
+
+  /// Cull directional shadow casters more tightly against the view frustum.
+  /// Off by default. With VSM, DPCF, PCSS or shadow mipmaps, offscreen
+  /// casters can contribute to visible soft shadows and may be clipped.
+  Future<void> setTighterShadowCasterCullingEnabled(bool enabled);
+  bool isTighterShadowCasterCullingEnabled();
+
   Future setShadowType(ShadowType shadowType);
   Future<ShadowType> getShadowType();
   Future setSoftShadowOptions(SoftShadowOptions options);
