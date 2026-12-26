@@ -45,3 +45,39 @@ Match the pixel data format/type to the source texture format to avoid triggerin
 - For headless swapchains (RGBA8Unorm): use `PixelDataFormat::RGBA` + `PixelDataType::UBYTE`.
 - Avoid `PixelDataType::FLOAT` when reading from non-float textures.
 - Avoid RGBA32Float render targets when readback is needed.
+
+---
+
+## Filament RenderTarget: Sampleable Depth Attachment Empty After Translucent or MSAA Blit
+
+**Repository:** google/filament
+**Version Observed:** v1.81.0
+**Status:** Unfiled
+**Date:** 2026-12-27
+
+### Summary
+
+When a `View` renders to an offscreen `RenderTarget` that has a `SAMPLEABLE` `DEPTH32F` attachment with post-processing disabled, the depth attachment receives the scene's depth only when `View::BlendMode::OPAQUE` and single-sample rendering (`samples == 1`) are both active. Enabling MSAA (`samples > 1`) or setting `View::BlendMode::TRANSLUCENT` causes Filament to render into an internal render target and blit only color to the user's `RenderTarget`, leaving the external depth attachment at zero.
+
+| View blend mode | Samples | External `DEPTH32F` populated? |
+|---|---:|---|
+| `OPAQUE` | 1 | Yes |
+| `OPAQUE` | 4 | No (zeros) |
+| `TRANSLUCENT` | 1 | No (zeros) |
+| `TRANSLUCENT` | 4 | No (zeros) |
+
+This reproduces directly in standalone C++ against Filament v1.81.0's static libraries (without Thermion), including when the depth attachment is primed beforehand with a different gradient.
+
+### Affected Code
+
+- `filament/src/details/Renderer.cpp` — internal MSAA/translucent render passes resolve/blit color to the final external `RenderTarget`, omitting a corresponding depth resolve/blit into `RenderTarget::AttachmentPoint::DEPTH`.
+- `filament/include/filament/RenderTarget.h` — documents disabling post-processing and setting `Texture::Usage::SAMPLEABLE`, without calling out the `BlendMode::TRANSLUCENT` and MSAA constraints.
+
+### Suggested Upstream Fix
+
+Document the exact supported combinations in `RenderTarget.h`, and consider an opt-in resolved scene-depth output (or depth resolve/blit into `AttachmentPoint::DEPTH` when `Usage::SAMPLEABLE` is set on the external depth attachment).
+
+### Workaround in Thermion
+
+- To sample the hardware `DEPTH32F` attachment directly, explicitly configure the producing view with `view.setPostProcessing(false)`, `view.setBlendMode(BlendMode.opaque)`, and `view.setAntiAliasing(false, false, false)` (note that `FilamentApp.createView()` defaults to `BlendMode.transparent`), and sample with a `NEAREST` filter (`compareMode: TextureCompareMode.NONE`).
+- When MSAA or `BlendMode.transparent` is required, render linear eye distance or clip depth into a dedicated single-channel `TextureFormat.R32F` color render target pass (for example using `BuiltInMaterial.linearDepth` or a custom eye-depth material).

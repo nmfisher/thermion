@@ -104,6 +104,16 @@ app.setTargetFramerate(60);
   Flush file writes. The example uses `io.exit` only in a disposable CLI.
   For a reusable renderer stop updates, detach targets and release resources
   in dependency order. Investigate live-instance errors during teardown.
+- Passing `view: finalView` to `app.capture(swapChain, view: finalView)` with
+  `render: true` renders only `finalView`, not earlier attached passes. For a
+  multi-pass graph on native, run `app.renderManager.render()` once and then
+  capture `finalView` with `render: false`, or omit `view` to capture all
+  renderable attachments in order.
+- To sample a `RenderTarget`'s `DEPTH32F` attachment in a follow-up pass,
+  set `setPostProcessing(false)`, `setBlendMode(BlendMode.opaque)`, and MSAA
+  off (`1x`); `createView()` defaults to `BlendMode.transparent`, which
+  leaves the external depth attachment zeroed. Use a separate `R32F` color
+  pass when MSAA or translucent blending is required.
 
 ## References
 
