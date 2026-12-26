@@ -507,6 +507,7 @@ class FFIFilamentApp extends FilamentApp<Pointer> {
         ),
       );
     }
+    renderableManager.clearEntityState(entity);
     if (transformManager.hasComponent(entity)) {
       await transformManager.removeComponent(entity);
     }
@@ -579,6 +580,7 @@ class FFIFilamentApp extends FilamentApp<Pointer> {
     }
 
     _onDestroy.clear();
+    renderableManager.clearAllEntityState();
   }
 
   // If [asset] is actually an instance (i.e. was created via createInstance),

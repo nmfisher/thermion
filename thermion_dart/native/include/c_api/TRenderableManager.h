@@ -31,6 +31,10 @@ extern "C"
     EMSCRIPTEN_KEEPALIVE size_t RenderableManager_getPrimitiveCount(TRenderableManager *tRenderableManager, EntityId entityId);
     EMSCRIPTEN_KEEPALIVE uint32_t RenderableManager_getEnabledAttributesAt(TRenderableManager *tRenderableManager, EntityId entityId, size_t primitiveIndex);
 
+    // Instancing
+    EMSCRIPTEN_KEEPALIVE size_t RenderableManager_getInstanceCount(TRenderableManager *tRenderableManager, EntityId entityId);
+    EMSCRIPTEN_KEEPALIVE void RenderableManager_setInstanceCount(TRenderableManager *tRenderableManager, EntityId entityId, size_t instanceCount);
+
     // Bounding box management
     EMSCRIPTEN_KEEPALIVE Aabb3 RenderableManager_getAxisAlignedBoundingBox(TRenderableManager *tRenderableManager, EntityId entityId);
     EMSCRIPTEN_KEEPALIVE void RenderableManager_setAxisAlignedBoundingBox(TRenderableManager *tRenderableManager, EntityId entityId, Aabb3 aabb);

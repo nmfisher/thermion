@@ -3324,6 +3324,38 @@ extern "C"
     auto fut = rt->addTask(lambda);
   }
 
+  EMSCRIPTEN_KEEPALIVE void RenderableManager_getInstanceCountJobThread(TJobThread *jobThread,
+      TRenderableManager *tRenderableManager,
+      EntityId entityId,
+      void (*callback)(size_t))
+  {
+    auto *rt = reinterpret_cast<JobThread*>(jobThread);
+    std::packaged_task<void()> lambda(
+        [=]() mutable
+        {
+          size_t result = RenderableManager_getInstanceCount(tRenderableManager, entityId);
+          PROXY(callback(result));
+        });
+    auto fut = rt->addTask(lambda);
+  }
+
+  EMSCRIPTEN_KEEPALIVE void RenderableManager_setInstanceCountJobThread(TJobThread *jobThread,
+      TRenderableManager *tRenderableManager,
+      EntityId entityId,
+      size_t instanceCount,
+      uint32_t requestId,
+      VoidCallback onComplete)
+  {
+    auto *rt = reinterpret_cast<JobThread*>(jobThread);
+    std::packaged_task<void()> lambda(
+        [=]() mutable
+        {
+          RenderableManager_setInstanceCount(tRenderableManager, entityId, instanceCount);
+          PROXY(onComplete(requestId));
+        });
+    auto fut = rt->addTask(lambda);
+  }
+
   // Shadow flags MUST be applied on the render thread — Filament's
   // RenderableManager/LightManager are not concurrency-safe, so the
   // non-render-thread setters race the renderer and the flags don't take

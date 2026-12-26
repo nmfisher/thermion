@@ -679,6 +679,18 @@ namespace thermion
             EntityId entityId,
             void (*callback)(bool)
         );
+        EMSCRIPTEN_KEEPALIVE void RenderableManager_getInstanceCountJobThread(TJobThread *jobThread,
+            TRenderableManager *tRenderableManager,
+            EntityId entityId,
+            void (*callback)(size_t)
+        );
+        EMSCRIPTEN_KEEPALIVE void RenderableManager_setInstanceCountJobThread(TJobThread *jobThread,
+            TRenderableManager *tRenderableManager,
+            EntityId entityId,
+            size_t instanceCount,
+            uint32_t requestId,
+            VoidCallback onComplete
+        );
 
         // Shadow flags MUST be applied on the render thread — Filament's
         // RenderableManager/LightManager are not concurrency-safe, so the
