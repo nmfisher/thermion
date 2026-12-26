@@ -87,6 +87,12 @@ class OrbitInputHandlerDelegate extends InputHandlerDelegate {
   @override
   Future<void> handle(List<InputEvent> events) async {
     final activeCamera = await view.getCamera();
+    if (activeCamera == null) {
+      _isInitialized = false;
+      _isMouseDown = false;
+      _lastPointerPosition = null;
+      return;
+    }
 
     if (!_isInitialized) {
       await _initializeFromCamera(activeCamera);

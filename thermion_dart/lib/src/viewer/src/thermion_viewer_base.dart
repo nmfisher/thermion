@@ -380,7 +380,7 @@ abstract class ThermionViewer {
   //
   Future setActiveCamera(covariant Camera camera);
 
-  //
+  /// Returns the active camera. Throws [StateError] if no camera is attached.
   Future<Camera> getActiveCamera();
 
   //
