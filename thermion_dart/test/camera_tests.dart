@@ -1,4 +1,6 @@
 import 'dart:math';
+import 'package:thermion_dart/src/filament/src/implementation/ffi_camera.dart';
+import 'package:thermion_dart/src/filament/src/implementation/ffi_filament_app.dart';
 import 'package:thermion_dart/thermion_dart.dart';
 import 'package:test/test.dart';
 import 'helpers.dart';
@@ -11,6 +13,11 @@ void main() async {
     final camera = await FilamentApp.instance!.createCamera();
     await FilamentApp.instance!.flush();
     await camera.destroy();
+  });
+
+  test('FFICamera rejects a null native pointer', () {
+    final app = FilamentApp.instance! as FFIFilamentApp;
+    expect(() => FFICamera(nullptr, app), throwsArgumentError);
   });
 
   test('create and destroy camera for target entity', () async {

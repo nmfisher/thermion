@@ -18,6 +18,9 @@ class FFICamera extends Camera<Pointer<TCamera>> {
   final FFIFilamentApp _app;
 
   FFICamera(this.camera, this._app) {
+    if (camera == nullptr) {
+      throw ArgumentError.value(camera, 'camera', 'must be a non-null native pointer');
+    }
     _entity = Camera_getEntity(camera);
   }
 

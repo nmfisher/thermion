@@ -19,6 +19,10 @@ Earlier entries are consolidated. [Original detailed history](https://github.com
 
 - `RenderableBuilder.instances(count)` now throws an `ArgumentError` for a count
   below 1, where Filament clamped 0 to 1 and a negative to the maximum.
+- `View.getCamera()` now returns `Future<Camera?>`, which is null when the view
+  has no camera attached. Previously it wrapped a dangling native reference.
+  `ThermionViewer.getActiveCamera()` still returns `Future<Camera>` and throws a
+  `StateError` when no camera is attached.
 
 ### Added
 

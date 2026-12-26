@@ -1023,7 +1023,7 @@ class ThermionViewerFFI extends ThermionViewer {
 
   //
   Future<Camera> getActiveCamera() async {
-    return view.getCamera();
+    return await view.getCamera() ?? (throw StateError('View has no active camera'));
   }
 
   //
