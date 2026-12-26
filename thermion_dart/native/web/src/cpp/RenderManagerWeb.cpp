@@ -50,16 +50,63 @@ void RenderManager::onCapturePump(void *manager) {
 }
 
 void RenderManager::runCapturePump() {
-    if (!mCapturePumpState->alive.load(std::memory_order_acquire) ||
-        mCapturePumpState->pendingReadbacks.load(std::memory_order_acquire) == 0) {
+    auto pumpState = mCapturePumpState;
+    if (!pumpState->alive.load(std::memory_order_acquire)) {
         return;
     }
-    mEngine->flush();
+    if (pumpState->pendingReadbacks.load(std::memory_order_acquire) == 0 ||
+        !mEngine || !mRenderer || mEngine->hasUnrecoverableFailure()) {
+        mCapturePumpDelayMs = kInitialCapturePumpDelayMs;
+        return;
+    }
+
+    bool tickedDriver = false;
+    {
+        std::unique_lock<std::mutex> lock(mMutex, std::try_to_lock);
+        if (lock.owns_lock() && !mInFrame) {
+            const double nowMs = emscripten_get_now();
+            const bool regularLoopActive =
+#ifdef THERMION_WEB_MAIN_THREAD
+                false;
+#else
+                mFrameLoopRunning &&
+                !mRenderPaused.load(std::memory_order_acquire) &&
+                hasRenderableViewsLocked();
+#endif
+            const bool driverTickedRecently =
+                mDriverTickEpoch != mLastPumpDriverTickEpoch ||
+                (nowMs - mLastDriverTickMs) < kStaleDriverTickMs;
+
+            if (!regularLoopActive || !driverTickedRecently) {
+                // Filament's WebGL2 readPixels polls PBO fences in
+                // OpenGLDriver::tick(), which Engine::flush() does not invoke.
+                // skipFrame() dispatches driver.tick() outside beginFrame/
+                // endFrame without rendering a frame or resuming idle drawing.
+                mRenderer->skipFrame(0u);
+                ++mDriverTickEpoch;
+                mLastDriverTickMs = nowMs;
+                tickedDriver = true;
+            }
+            mLastPumpDriverTickEpoch = mDriverTickEpoch;
+        }
+    }
+
+    if (!tickedDriver) {
+        mEngine->flush();
+    }
     mEngine->execute();
     mEngine->pumpMessageQueues();
-    if (mCapturePumpState->alive.load(std::memory_order_acquire) &&
-        mCapturePumpState->pendingReadbacks.load(std::memory_order_acquire) > 0) {
-        scheduleCapturePump(1.0);
+
+    if (!pumpState->alive.load(std::memory_order_acquire)) {
+        return;
+    }
+    if (pumpState->pendingReadbacks.load(std::memory_order_acquire) > 0 &&
+        !mEngine->hasUnrecoverableFailure()) {
+        const double delay = mCapturePumpDelayMs;
+        mCapturePumpDelayMs = std::min(mCapturePumpDelayMs * 2.0, kMaxCapturePumpDelayMs);
+        scheduleCapturePump(delay);
+    } else {
+        mCapturePumpDelayMs = kInitialCapturePumpDelayMs;
     }
 }
 

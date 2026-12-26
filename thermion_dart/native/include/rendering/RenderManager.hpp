@@ -160,12 +160,19 @@ namespace thermion
 
     private:
 #ifdef __EMSCRIPTEN__
+        static constexpr double kInitialCapturePumpDelayMs = 4.0;
+        static constexpr double kMaxCapturePumpDelayMs = 16.0;
+        static constexpr double kStaleDriverTickMs = 32.0;
+
         static void onCapturePump(void *manager);
         void runCapturePump();
         void scheduleCapturePump(double delayMs);
         void stopCapturePump();
         // Accessed only on the engine's thread.
         long mCapturePumpTimer = -1;
+        uint64_t mLastPumpDriverTickEpoch = 0;
+        double mLastDriverTickMs = 0.0;
+        double mCapturePumpDelayMs = kInitialCapturePumpDelayMs;
 #endif
 #if defined(__EMSCRIPTEN__) && !defined(THERMION_WEB_MAIN_THREAD)
         static bool onAnimationFrame(double timestamp, void* manager);
@@ -212,6 +219,7 @@ namespace thermion
         // Factored out of render() so tick() can invoke them piecewise.
         // All assume mMutex is held by the caller.
         void updateAnimationsAndPlugins(uint64_t frameTimeInNanos);
+        bool hasRenderableViewsLocked() const;
         bool renderSwapChainAt(size_t index, uint64_t frameTimeInNanos);
         MaterialInstance *findMaterialOverrideLocked(const View *view) const;
         bool hasAutoGenerateMipmapsLocked(const View *view) const;
@@ -221,6 +229,8 @@ namespace thermion
         std::mutex mMutex;
         Engine *mEngine = nullptr;
         Renderer *mRenderer = nullptr;
+        bool mInFrame = false;
+        uint64_t mDriverTickEpoch = 0;
         std::vector<AnimationManager *> mAnimationManagers;
         std::vector<ViewAttachment> mViewAttachments;
         std::vector<std::pair<View *, MaterialInstance *>> mMaterialOverrides;

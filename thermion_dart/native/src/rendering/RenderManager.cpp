@@ -11,6 +11,7 @@
 #include <utils/Panic.h>
 #include <utils/Systrace.h>
 #ifdef __EMSCRIPTEN__
+#include <emscripten/emscripten.h>
 #include <emscripten/html5.h>
 #include <emscripten/threading.h>
 #endif
@@ -237,6 +238,13 @@ namespace thermion
 
   namespace
   {
+    struct ScopedFlag
+    {
+      bool &flag;
+      explicit ScopedFlag(bool &f) : flag(f) { flag = true; }
+      ~ScopedFlag() { flag = false; }
+    };
+
     struct CaptureCompletionState
     {
       std::unique_ptr<RenderManager::CaptureResult> result;
@@ -363,6 +371,18 @@ namespace thermion
     thermion::plugin::UpdatePlugins(mEngine, frameTimeInNanos);
   }
 
+  bool RenderManager::hasRenderableViewsLocked() const
+  {
+    for (const auto &va : mViewAttachments)
+    {
+      if (va.swapChain && !va.views.empty())
+      {
+        return true;
+      }
+    }
+    return false;
+  }
+
   bool RenderManager::renderSwapChainAt(size_t index, uint64_t frameTimeInNanos)
   {
     if (index >= mViewAttachments.size()) return false;
@@ -421,6 +441,12 @@ namespace thermion
       (void)beginMs;
       return false;
     }
+
+    ScopedFlag inFrameGuard(mInFrame);
+    ++mDriverTickEpoch;
+#ifdef __EMSCRIPTEN__
+    mLastDriverTickMs = emscripten_get_now();
+#endif
 
     float sinceLastMs = std::chrono::duration_cast<std::chrono::nanoseconds>(
                             std::chrono::high_resolution_clock::now() - mLastRender).count() / 1e6f;
@@ -699,21 +725,54 @@ namespace thermion
       return false;
     }
 
-    mCapturePumpState->pendingReadbacks.fetch_add(
-        static_cast<uint32_t>(views.size()), std::memory_order_acq_rel);
-
-    for (size_t i = 0; i < views.size(); ++i)
     {
-      const auto &req = views[i];
-      if (render)
+      ScopedFlag inFrameGuard(mInFrame);
+      ++mDriverTickEpoch;
+#ifdef __EMSCRIPTEN__
+      mLastDriverTickMs = emscripten_get_now();
+      mLastPumpDriverTickEpoch = mDriverTickEpoch;
+      mCapturePumpDelayMs = kInitialCapturePumpDelayMs;
+#endif
+
+      mCapturePumpState->pendingReadbacks.fetch_add(
+          static_cast<uint32_t>(views.size()), std::memory_order_acq_rel);
+
+      for (size_t i = 0; i < views.size(); ++i)
       {
-        if (auto *overrideMaterial = findMaterialOverrideLocked(req.view))
+        const auto &req = views[i];
+        if (render)
         {
-          renderViewWithMaterialOverrideLocked(req.view, overrideMaterial, false);
+          if (auto *overrideMaterial = findMaterialOverrideLocked(req.view))
+          {
+            renderViewWithMaterialOverrideLocked(req.view, overrideMaterial, false);
+          }
+          else
+          {
+            mRenderer->render(req.view);
+          }
+        }
+
+        auto *handler = new CaptureReadbackHandler(state);
+        auto pbd = Texture::PixelBufferDescriptor(
+            state->result->buffers[i].data(),
+            state->result->buffers[i].size(),
+            req.format,
+            req.type,
+            1,
+            0,
+            0,
+            0,
+            handler,
+            &CaptureReadbackHandler::onBufferReady,
+            handler);
+
+        if (req.renderTarget)
+        {
+          mRenderer->readPixels(req.renderTarget, 0, 0, req.width, req.height, std::move(pbd));
         }
         else
         {
-          mRenderer->render(req.view);
+          mRenderer->readPixels(0, 0, req.width, req.height, std::move(pbd));
         }
         if (hasAutoGenerateMipmapsLocked(req.view))
         {
@@ -721,32 +780,9 @@ namespace thermion
         }
       }
 
-      auto *handler = new CaptureReadbackHandler(state);
-      auto pbd = Texture::PixelBufferDescriptor(
-          state->result->buffers[i].data(),
-          state->result->buffers[i].size(),
-          req.format,
-          req.type,
-          1,
-          0,
-          0,
-          0,
-          handler,
-          &CaptureReadbackHandler::onBufferReady,
-          handler);
-
-      if (req.renderTarget)
-      {
-        mRenderer->readPixels(req.renderTarget, 0, 0, req.width, req.height, std::move(pbd));
-      }
-      else
-      {
-        mRenderer->readPixels(0, 0, req.width, req.height, std::move(pbd));
-      }
+      mRenderer->endFrame();
+      mLastRender = std::chrono::high_resolution_clock::now();
     }
-
-    mRenderer->endFrame();
-    mLastRender = std::chrono::high_resolution_clock::now();
     lock.unlock();
 
 #ifdef __EMSCRIPTEN__
@@ -784,7 +820,7 @@ namespace thermion
 #ifdef __EMSCRIPTEN__
     else if (mCapturePumpState->pendingReadbacks.load(std::memory_order_acquire) > 0)
     {
-      scheduleCapturePump(0.0);
+      scheduleCapturePump(kInitialCapturePumpDelayMs);
     }
 #endif
 
