@@ -720,6 +720,13 @@ namespace thermion
             uint32_t requestId,
             VoidCallback onComplete
         );
+        EMSCRIPTEN_KEEPALIVE void RenderManager_setPostRenderMipmapGenerationJobThread(TJobThread *jobThread,
+            TRenderManager *tRenderManager,
+            TView *tView,
+            bool enabled,
+            uint32_t requestId,
+            VoidCallback onComplete
+        );
         EMSCRIPTEN_KEEPALIVE void RenderManager_renderViewJobThread(TJobThread *jobThread,
             TRenderManager *tRenderManager,
             TView *tView,

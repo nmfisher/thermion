@@ -1839,6 +1839,18 @@ extern "C"
     auto fut = rt->addTask(lambda);
   }
 
+  EMSCRIPTEN_KEEPALIVE void RenderManager_setPostRenderMipmapGenerationJobThread(TJobThread *jobThread, TRenderManager *tRenderManager, TView *tView, bool enabled, uint32_t requestId, VoidCallback onComplete)
+  {
+    auto *rt = reinterpret_cast<JobThread*>(jobThread);
+    std::packaged_task<void()> lambda(
+        [=]
+        {
+          RenderManager_setPostRenderMipmapGeneration(tRenderManager, tView, enabled);
+          PROXY(onComplete(requestId));
+        });
+    auto fut = rt->addTask(lambda);
+  }
+
   EMSCRIPTEN_KEEPALIVE void RenderManager_renderViewJobThread(TJobThread *jobThread, TRenderManager *tRenderManager, TView *tView, bool standalone, uint32_t requestId, VoidCallback onComplete)
   {
     auto *rt = reinterpret_cast<JobThread*>(jobThread);

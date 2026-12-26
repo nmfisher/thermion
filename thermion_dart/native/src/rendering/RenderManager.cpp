@@ -94,6 +94,66 @@ namespace thermion
     }
   }
 
+  bool RenderManager::hasPostRenderMipmapGenerationLocked(const View *view) const
+  {
+    if (!view || mPostRenderMipmapViews.empty()) {
+      return false;
+    }
+    return std::find(mPostRenderMipmapViews.begin(), mPostRenderMipmapViews.end(), view) !=
+           mPostRenderMipmapViews.end();
+  }
+
+  void RenderManager::setPostRenderMipmapGeneration(View *view, bool enabled)
+  {
+    if (!view) {
+      return;
+    }
+    std::lock_guard lock(mMutex);
+    auto it = std::find(mPostRenderMipmapViews.begin(), mPostRenderMipmapViews.end(), view);
+    if (enabled) {
+      if (it == mPostRenderMipmapViews.end()) {
+        mPostRenderMipmapViews.push_back(view);
+      }
+    } else if (it != mPostRenderMipmapViews.end()) {
+      mPostRenderMipmapViews.erase(it);
+    }
+
+    for (auto &va : mViewAttachments) {
+      for (auto &slot : va.views) {
+        if (slot.view == view) {
+          slot.generateMipmaps = enabled;
+        }
+      }
+    }
+  }
+
+  void RenderManager::generateMipmapsIfEligibleLocked(const View *view)
+  {
+    if (!mEngine || !view) {
+      return;
+    }
+    auto *renderTarget = view->getRenderTarget();
+    if (!renderTarget) {
+      return;
+    }
+    auto *colorTexture = renderTarget->getTexture(RenderTarget::AttachmentPoint::COLOR0);
+    if (!colorTexture) {
+      return;
+    }
+    if (colorTexture->getLevels() <= 1) {
+      return;
+    }
+    const auto target = colorTexture->getTarget();
+    if (target == Texture::Sampler::SAMPLER_3D ||
+        target == Texture::Sampler::SAMPLER_EXTERNAL) {
+      return;
+    }
+    if (!Texture::isTextureFormatMipmappable(*mEngine, colorTexture->getFormat())) {
+      return;
+    }
+    colorTexture->generateMipmaps(*mEngine);
+  }
+
   void RenderManager::renderViewWithMaterialOverrideLocked(
       View *view,
       MaterialInstance *materialOverride,
@@ -161,6 +221,9 @@ namespace thermion
       mRenderer->renderStandaloneView(view);
     } else {
       mRenderer->render(view);
+    }
+    if (hasPostRenderMipmapGenerationLocked(view)) {
+      generateMipmapsIfEligibleLocked(view);
     }
   }
 
@@ -266,7 +329,11 @@ namespace thermion
           LOG_ERROR("View attachment at %zu is nullptr, this is not expected", i);
           continue;
         }
-        attachment->views.push_back({views[i], findMaterialOverrideLocked(views[i])});
+        attachment->views.push_back({
+            views[i],
+            findMaterialOverrideLocked(views[i]),
+            hasPostRenderMipmapGenerationLocked(views[i]),
+        });
       }
     }
     TRACE("Set %u view attachments for swapchain", numViews);
@@ -346,6 +413,9 @@ namespace thermion
         renderViewWithMaterialOverrideLocked(slot.view, slot.materialOverride, false);
       } else {
         mRenderer->render(slot.view);
+      }
+      if (slot.generateMipmaps) {
+        generateMipmapsIfEligibleLocked(slot.view);
       }
     }
 
@@ -589,6 +659,10 @@ namespace thermion
         else
         {
           mRenderer->render(req.view);
+        }
+        if (hasPostRenderMipmapGenerationLocked(req.view))
+        {
+          generateMipmapsIfEligibleLocked(req.view);
         }
       }
 

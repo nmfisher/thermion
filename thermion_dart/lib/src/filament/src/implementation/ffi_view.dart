@@ -4,6 +4,7 @@ import 'package:logging/logging.dart';
 import 'package:thermion_dart/src/filament/src/implementation/ffi_texture.dart';
 import 'package:thermion_dart/src/filament/src/implementation/highlight_overlay_manager.dart';
 import 'package:thermion_dart/src/filament/src/interface/scene.dart';
+import 'package:thermion_dart/src/filament/src/implementation/ffi_render_manager.dart';
 import 'package:thermion_dart/src/filament/src/implementation/ffi_render_target.dart';
 import 'package:thermion_dart/src/filament/src/implementation/ffi_scene.dart';
 import 'package:thermion_dart/src/filament/src/implementation/ffi_color_grading.dart';
@@ -62,6 +63,10 @@ class FFIView extends View<Pointer<TView>> {
     await _nameOperations;
     if (_hasMaterialOverride) {
       await setMaterialOverride(null);
+    }
+    final rm = _app.renderManager;
+    if (rm is FFIRenderManager) {
+      await rm.clearPostRenderMipmapGenerationIfSet(this);
     }
     await withVoidCallback(
       (requestId, cb) => Engine_destroyViewJobThread(_app.jobThreadHandle, _app.engine, view, requestId, cb),
