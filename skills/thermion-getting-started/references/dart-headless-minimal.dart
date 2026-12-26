@@ -2,7 +2,7 @@
 // loads the canonical hello-world scene (cube + skybox + IBL + sun), and
 // captures one frame to a PNG. No Flutter, no window.
 //
-// Run with:  dart run dart_headless_minimal.dart [assets_dir] [output.png]
+// Run with:  dart run dart-headless-minimal.dart [assets_dir] [output.png]
 // (defaults: assets_dir=examples/assets, output=cube.png)
 //
 // Adapted from examples/dart/cli_headless/bin/render_demo.dart in the thermion
@@ -19,17 +19,12 @@ Future<void> main(List<String> argv) async {
   final assetsDir = argv.isNotEmpty ? argv.first : 'examples/assets';
   final outPath = argv.length > 1 ? argv[1] : 'cube.png';
   const width = 512, height = 512;
-  // In pure Dart, assets are addressed with file:// URIs.
-  final assetUri = (String rel) => 'file://$assetsDir/$rel';
+  String assetPath(String rel) => '$assetsDir/$rel';
 
-  // 1) Engine. The default resource loader does raw File reads and chokes on
-  //    the file:// scheme, so strip it in a custom loadResource.
+  // 1) This loader receives filesystem paths.
   await FFIFilamentApp.create(
     config: FFIFilamentConfig(
-      loadResource: (uri) async {
-        final path = uri.replaceAll('file://', '');
-        return io.File(path).readAsBytes();
-      },
+      loadResource: (path) => io.File(path).readAsBytes(),
     ),
   );
   final app = FilamentApp.instance!;
@@ -42,10 +37,10 @@ Future<void> main(List<String> argv) async {
   await viewer.setViewport(width, height);
 
   // 3) The canonical hello-world scene.
-  await viewer.loadSkybox(assetUri('default_env_skybox.ktx'));
-  await viewer.loadIbl(assetUri('default_env_ibl.ktx'));
+  await viewer.loadSkybox(assetPath('default_env_skybox.ktx'));
+  await viewer.loadIbl(assetPath('default_env_ibl.ktx'));
   await viewer.addDirectLight(DirectLight.sun(direction: Vector3(0, -1, -1)));
-  final asset = await viewer.loadGltf(assetUri('cube.glb'));
+  final asset = await viewer.loadGltf(assetPath('cube.glb'));
   await asset.transformToUnitCube();
 
   final camera = await viewer.getActiveCamera();
@@ -64,7 +59,6 @@ Future<void> main(List<String> argv) async {
   await io.File(outPath).writeAsBytes(png);
   print('Wrote $outPath');
 
-  // Hard-exit: Filament teardown can race gltfio material-instance destruction
-  // and panic noisily; the PNG is already flushed, so just exit cleanly.
+  // Standalone CLI only. Reusable apps must tear down their resources.
   io.exit(0);
 }

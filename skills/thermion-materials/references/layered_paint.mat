@@ -1,0 +1,47 @@
+material {
+    name : LayeredPaint,
+    shadingModel : lit,
+    requires : [ position, tangents ],
+    variables : [ localPoint ],
+    parameters : [
+        { type : float3, name : pigment },
+        { type : float, name : density },
+        { type : float, name : strength }
+    ]
+}
+vertex {
+    void materialVertex(inout MaterialVertexInputs m) {
+        m.localPoint.xyz = getPosition().xyz;
+    }
+}
+fragment {
+    highp vec3 hashCell(highp vec3 cell) {
+        highp vec3 p = fract(cell * vec3(0.1031, 0.1030, 0.0973));
+        p += dot(p, p.yxz + 33.33);
+        return fract((p.xxy + p.yxx) * p.zyx);
+    }
+
+    void material(inout MaterialInputs m) {
+        // Rotate the lattice away from the mesh axes. Differentiate before fract.
+        const mat3 basis = mat3(0.36, 0.48, -0.8, -0.8, 0.6, 0.0, 0.48, 0.64, 0.6);
+        highp vec3 cell = basis * variable_localPoint.xyz * materialParams.density;
+        float footprint = max(length(dFdx(cell)), length(dFdy(cell)));
+        vec3 seed = hashCell(floor(cell));
+        vec3 offset = fract(cell) - (0.25 + 0.5 * seed);
+        float mask = 1.0 - smoothstep(0.11, 0.25, length(offset));
+        mask *= 1.0 - smoothstep(0.18, 0.8, footprint);
+        mask *= clamp(materialParams.strength, 0.0, 1.0);
+
+        // Separate tangent-space normals keep the clear reflection continuous.
+        m.normal = normalize(vec3((seed.xy - 0.5) * (0.55 * mask), 1.0));
+        m.clearCoatNormal = vec3(0.0, 0.0, 1.0);
+        prepareMaterial(m);
+
+        vec3 dye = clamp(materialParams.pigment, 0.0, 1.0);
+        m.baseColor = vec4(mix(dye, sqrt(dye), 0.65 * mask), 1.0);
+        m.metallic = 0.72 + 0.15 * mask;
+        m.roughness = 0.34 - 0.12 * mask;
+        m.clearCoat = 1.0;
+        m.clearCoatRoughness = 0.105;
+    }
+}

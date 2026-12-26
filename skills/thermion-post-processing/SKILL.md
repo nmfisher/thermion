@@ -13,8 +13,10 @@ description: >
   lut, fog, haze, ambient occlusion, sao, gtao.
 ---
 
-Post-processing is **off by default**. Without it there is no tone mapping,
-no anti-aliasing, and HDR scenes look wrong. If unsure, turn it on:
+Set the view state explicitly. Enable post-processing for tone mapping,
+grading, bloom and post AA. Start with a neutral baseline and add one pass
+at a time. Compare identical poses and exposure. The current FFI view
+starts with bloom, shadows, dithering and all three AA flags disabled.
 
 ```dart
 await viewer.setPostProcessing(true);
@@ -28,19 +30,20 @@ await viewer.setAntiAliasing(msaa, fxaa, taa);
 await viewer.setAntiAliasing(false, true, false);
 ```
 
+Use FXAA as a lightweight baseline. MSAA treats coverage on polygon edges
+and increases render-target cost. The multithreaded Windows viewer rejects
+MSAA. TAA needs coherent frame history. Test thin details, foliage, camera
+cuts and trails behind animated objects. Filter noisy shader detail with
+mips or derivatives before adding samples. For stills use a deterministic
+warm-up or disable temporal accumulation.
+
 ## Bloom
 
-```dart
-await viewer.setBloom(true, 0.5); // enabled, strength
-```
-
-`setBloom` resets every other bloom field to the engine default on each call,
-which leaves `threshold` on; with thresholding on the engine only blooms pixels
-at or above 1.0 on the HDR colour buffer after the camera's exposure (the level
-is fixed; raise exposure or use emissive materials to reach it), so a scene that
-stays below it never blooms, whatever the strength. For every field Filament
-exposes (threshold, blend mode, levels, resolution, highlight, quality, lens
-flare, dirt texture...) use the full options instead:
+`setBloom` is deprecated. It resets other bloom options. With thresholding
+enabled, only sufficiently bright HDR pixels contribute after exposure.
+Inspect exposure and emissive intensity before increasing strength. To soften
+the entire image try disabling the threshold at low strength. To change one
+setting preserve the rest with `copyWith`.
 
 ```dart
 await viewer.setBloomOptions(BloomOptions(
@@ -115,8 +118,11 @@ await viewer.view.setAmbientOcclusionOptions(
 
 ## Gotchas
 
-- `setPostProcessing(true)` gates everything else — no point tuning bloom or
-  grading while it's off.
+- Tune the light and exposure before grading. Keep a neutral reference in
+  frame and check for clipped highlights and crushed dark colors. Excessive
+  bloom obscures material roughness and silhouettes.
+- AO can double-darken baked crevices. Match its radius to scene scale,
+  check grazing silhouettes for halos and compare GPU time with AO disabled.
 - Builder and tone mapper are **disposable**: dispose both after `build()`;
   the built `ColorGrading` is yours to detach (`setColorGrading(null)`) and
   dispose when replacing.

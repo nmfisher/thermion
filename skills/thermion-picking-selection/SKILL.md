@@ -1,109 +1,72 @@
 ---
 name: thermion-picking-selection
 description: >
-  Detect which 3D object a user clicked or tapped in Thermion, and show visual
-  selection. Covers View.pick ray casting with PickResult (entity, depth),
-  screen-to-viewport coordinate mapping, stencil highlight outlines
-  (setStencilHighlight with outlineWidth, highlight overlay setup, the
-  requiredGeometryCapabilities requirement), and translation gizmos. Use for click/tap
-  detection on 3d objects, selecting meshes, selection outlines, highlighting,
-  or dragging objects with a gizmo. Triggers: pick, picking, raycast, ray
-  cast, click detection, tap, hit test, hit test, which object was clicked,
-  select, selection, highlight, outline, silhouette, stencil, gizmo, drag
-  object, transform gizmo.
+  Select and highlight Thermion meshes or instances with View.pick, Flutter
+  gestures, viewport mapping, silhouette outlines and transform gizmos. Use
+  for click or tap hit testing, incorrect high-DPI picks, missing outlines,
+  stale selection callbacks or dragging a selected object.
 ---
 
-Picking answers "what did the pointer hit?" — `View.pick` ray-casts from the
-camera through a screen point and reports the entity and depth.
+## Map the pointer into the rendered area
 
-## Picking
+`View.pick` queues a screen-space query. A later frame delivers the result.
+Keep rendering until it arrives. Awaiting registration does not mean the hit is
+available. Use widget-local coordinates relative to the displayed scene. Remove
+letterbox offsets first. Ignore taps in the bars. For a full-size image with a
+zero-offset viewport and nonzero `Size size` use the following conversion.
 
 ```dart
-// x, y are integer logical (viewport) coordinates, origin at the TOP-LEFT.
-await viewer.view.pick(x, y, (PickResult result) {
-  if (result.entity != 0) {
-    print('Hit entity ${result.entity} at depth ${result.depth}');
-    // Map back to an asset: compare against asset.entity / child entities /
-    // instance entities you tracked when loading.
-  }
-});
+final vp = await viewer.view.getViewport();
+final x = (local.dx * vp.width / size.width).floor();
+final y = (local.dy * vp.height / size.height).floor();
+if (x >= 0 && x < vp.width && y >= 0 && y < vp.height) {
+  await viewer.view.pick(x, y, (result) {
+    if (result.entity != 0) print('Hit ${result.entity} at ${result.depth}');
+  });
+}
 ```
 
-`PickResult` is a record: `entity`, `x`, `y`, `depth`, `fragX`, `fragY`,
-`fragZ`. An entity of 0 means no hit.
+The API takes top-left viewport coordinates. Thermion flips Y internally.
+Using device pixel ratio alone fails when a surface has its own render scale.
+Check all corners after resize. An entity of 0 means no hit. Map renderable
+child IDs to the owning asset or instance at load time. Update this map on
+destroy. Retain a request number and ignore callbacks after a later tap or
+widget removal.
 
-In Flutter, pointer coordinates are widget-local logical coordinates, top-left
-origin — they already match the viewport (round to `int`, which `pick` takes):
+## Draw an outline
 
-```dart
-GestureDetector(
-  onTapUp: (details) async {
-    final pos = details.localPosition;
-    await viewer.view.pick(pos.dx.round(), pos.dy.round(), (result) { ... });
-  },
-  child: ThermionWidget(viewer: viewer),
-)
+Enable both material helpers in the native app's pubspec.yaml. Include the
+equivalent helpers in the web engine when targeting the browser.
+
+```yaml
+hooks:
+  user_defines:
+    thermion_dart:
+      materials:
+        silhouette: true
+        edge_outline: true
 ```
 
-To map a hit back to a loaded asset, keep the handles you got at load time
-(`asset.entity`, `asset.getChildEntities()`, instance entities) and compare —
-or tag entities on a visibility layer for coarse filtering.
-
-## Selection outline (stencil highlight)
-
-A screen-space outline around a selected asset:
-
 ```dart
-// 1) Load with the barycentric geometry capability (REQUIRED —
-//    barycentric-aware buffers):
-final asset = await viewer.loadGltf('assets/scene.gltf',
-    requiredGeometryCapabilities: const {SceneAssetGeometryCapability.barycentrics});
-
-// 2) Enable the overlay + stencil buffer once:
-await viewer.view.setHighlightOverlayEnabled(true);
-await viewer.view.setStencilBufferEnabled(true);
-
-// 3) Highlight / clear:
-await viewer.view.setStencilHighlight(
-  asset,
-  r: 0.0, g: 1.0, b: 0.0,
-  outlineWidth: 3.0,  // pixels; constant regardless of camera distance
-);
+final asset = await viewer.loadGltf('assets/cube.glb');
+await viewer.view.setStencilHighlight(asset,
+    r: 0, g: 1, b: 0, outlineWidth: 3);
 await viewer.view.removeStencilHighlight(asset);
 ```
 
-`setStencilHighlight` can target a single entity (`entity:` param) and
-primitive (`primitiveIndex:`). It **throws** if the asset wasn't loaded with
-`requiredGeometryCapabilities: {SceneAssetGeometryCapability.barycentrics}`.
+Despite the API name, the current FFI path renders silhouettes and detects
+edges in a second pass. It initializes the overlay on demand. No barycentric
+vertex rebuild or explicit stencil switch is required. Omit `entity:` to cover
+the root and its renderable descendants. To select a part pass a renderable
+entity. `primitiveIndex` is ignored. Clear highlights before destroying assets.
+Measure overlay cost at the actual viewport resolution.
 
-## Gizmos (drag manipulators)
+## Gizmos
 
-```dart
-final gizmo = await viewer.getGizmo(GizmoType.translation);
-// also: GizmoType.rotation
-// gizmo.pick(x, y, handler:) reports axis drags (returns the axis + coords)
-```
+Enable the `gizmo` helper for `await viewer.getGizmo(GizmoType.translation)`.
+The separate translation axis visualization uses `translation_axis`. Keep
+camera orbit and gizmo drag mutually exclusive for one pointer sequence.
 
-Only one gizmo can be visible per viewer. Combine with picking: pick to
-select, then attach the gizmo for dragging.
-
-## Gotchas
-
-- Pick coordinates are **top-left origin, logical pixels** — the same as
-  Flutter's `localPosition`; don't flip Y yourself.
-- Stencil highlights require `loadGltf(..., requiredGeometryCapabilities:
-  {SceneAssetGeometryCapability.barycentrics})` (~3x vertex memory) — the
-  call throws otherwise.
-- Enable the highlight overlay **before** the first `setStencilHighlight`.
-- An entity handle of `0` in `PickResult` = no hit.
-- Pick works on what's rendered — hidden layers aren't pickable.
-
-## References
-
-- `references/flutter-picking.dart` — complete Flutter app: three instanced
-  cubes, tap to pick, green outline on the tapped instance.
-
-## Docs
-
-- No dedicated picking page on thermion.dev yet — the bundled reference and
-  `examples/flutter/picking` in the thermion repository are canonical.
+See [the complete Flutter picker](references/flutter-picking.dart) for three
+cubes, hit mapping and serialized selection changes. Use `thermion_flutter`
+and `material_ui` and bundle the files listed in the example.

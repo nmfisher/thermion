@@ -21,7 +21,7 @@ optional focus point (defaults to the origin) and up vector (defaults to +Y):
 ```dart
 final camera = await viewer.getActiveCamera();
 await camera.lookAt(Vector3(3, 3, 3), focus: Vector3(0, 0, 0));
-final Vector3 pos = camera.getPosition();
+final Vector3 pos = await camera.getPosition();
 ```
 
 The default camera sits at `(0, 0, 0)` looking down −Z — inside any object
@@ -43,12 +43,26 @@ await camera.setExposure(16.0, 1 / 125, 100.0);
 
 After `viewer.setViewport(w, h)` cameras update to the new aspect ratio.
 
+## Product and animation framing
+
+For a centered bounding sphere of radius `r` and vertical FOV `v` in radians,
+use `half = min(v/2, atan(tan(v/2) * aspect))` and distance at least
+`r / sin(half)`. Add margin for the largest animated pose. Convert degrees
+before trigonometry. Set near positive and as far forward as framing permits,
+then fit far to the useful scene. Verify both portrait and landscape.
+For a telephoto product shot increase focal length and back up to keep size.
+Keep a stable focus and avoid a view parallel to the up vector. On resize
+reapply any custom projection after the viewport changes. Lock exposure when
+comparing finishes. A moving camera reveals shimmer that a still can hide.
+
 ## Multiple cameras
 
 ```dart
+final original = await viewer.getActiveCamera();
 final cam2 = await viewer.createCamera();
 await cam2.lookAt(Vector3(0, 10, 0), focus: Vector3(0, 0, 0));
 await viewer.setActiveCamera(cam2);       // render from cam2
+await viewer.setActiveCamera(original);
 await viewer.destroyCamera(cam2);          // cleanup
 final count = viewer.getCameraCount();
 ```

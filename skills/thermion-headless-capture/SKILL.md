@@ -28,8 +28,9 @@ import 'package:thermion_dart/src/filament/src/implementation/ffi_filament_app.d
 await FFIFilamentApp.create(
   config: FFIFilamentConfig(
     loadResource: (uri) async {
-      final path = uri.replaceAll('file://', '');
-      return io.File(path).readAsBytes();
+      final file = uri.startsWith('file:')
+          ? io.File.fromUri(Uri.parse(uri)) : io.File(uri);
+      return file.readAsBytes();
     },
   ),
 );
@@ -72,16 +73,14 @@ await io.File('frame.png').writeAsBytes(png);
 
 ## Render loops (animation, camera motion)
 
-Advance animations with the accumulated-clock `animationManager.update`
-pattern (see the `thermion-animation` skill), move the camera with `lookAt`,
-and capture per frame:
+In a capture-only loop advance playing clips once before each capture.
+Continuous rendering already advances the manager. Use an isolated clock for
+export, starting above zero. Change camera and shader controls from `i / fps`.
 
 ```dart
 for (var i = 0; i < frameCount; i++) {
-  clockNanos += dtNanos;
-  await app.animationManager.update(clockNanos);
-  await camera.lookAt(nextOrbitPosition(i), focus: focus);
-  // capture + write PNG (as above)
+  await app.animationManager.update(1 + (i * 1e9 / fps).round());
+  await app.capture(swapChain, view: viewer.view, render: true);
 }
 ```
 
@@ -91,33 +90,25 @@ Cap the engine's frame rate for continuous (non-capture) rendering (sync):
 app.setTargetFramerate(60);
 ```
 
-## Teardown
+## Reliable output and teardown
 
-```dart
-io.exit(0); // after flushing output
-```
-
-Gotcha: on exit, Filament's teardown can race gltfio material-instance
-destruction and panic ("N instances still alive"). It's harmless once your
-output is flushed, so canonical examples skip teardown with a hard exit.
-
-## Gotchas
-
-- **Desktop platforms only** — headless rendering needs a native Filament
-  backend (OpenGL/Metal/Vulkan); there is no browser headless path.
-- The default resource loader does raw `File` reads and chokes on `file://` —
-  always pass a `loadResource` that strips the scheme.
-- `isFloat` in `pixelBufferToPng` must match the `pixelDataType` used in
-  `capture`.
-- Assets are addressed with `file://` URIs (no Flutter asset bundle here).
-- Call `viewer.setViewport(width, height)` so aspect ratios match the output.
-- For scenes that pop at frame edges during camera motion, disable frustum
-  culling: `await viewer.view.setFrustumCullingEnabled(false)`.
+- Use a working native backend and driver for this Dart IO example. Test the
+  actual deployment environment. Browser rendering has a different setup.
+- Set viewport and camera aspect to match the output after resize. Check
+  culling bounds for animated geometry before disabling culling as a diagnostic.
+- Match `hasAlpha` and `isFloat` to the capture request. Floating-point readback
+  alone does not preserve scene HDR after tone mapping. PNG is a display image.
+  Check a gray ramp and apply linear-to-sRGB encoding once if the buffer is
+  linear. Record the backend, exposure, tone mapper and AA for golden tests.
+- Readback can stall. Avoid measuring rendering throughput with a PNG loop.
+  Flush file writes. The example uses `io.exit` only in a disposable CLI.
+  For a reusable renderer stop updates, detach targets and release resources
+  in dependency order. Investigate live-instance errors during teardown.
 
 ## References
 
 - `references/dart-headless-capture.dart` — minimal program capturing one
-  frame in both HDR float and 8-bit formats.
+  frame in both float and 8-bit formats.
 - The `thermion-getting-started` skill's `references/dart-headless-minimal.dart`
   is the smallest end-to-end example.
 

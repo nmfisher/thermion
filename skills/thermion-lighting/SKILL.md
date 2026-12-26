@@ -15,10 +15,8 @@ description: >
   background color, background image, hdri.
 ---
 
-Without a light source a Thermion scene renders **black**. There are two light
-sources: direct lights (sun/point/spot) and image-based lighting (IBL). The
-canonical setup combines an IBL with a skybox from the same environment plus a
-sun — that combination is the most flattering default:
+For lit surfaces start with an image-based light and one directional key.
+The visible skybox and the lighting environment are separate resources.
 
 ```dart
 await viewer.loadIbl('assets/default_env_ibl.ktx');
@@ -48,7 +46,7 @@ final sunEntity = await viewer.addDirectLight(
 await viewer.addDirectLight(DirectLight.point(
   position: Vector3(3.5, 2.5, 2.0),
   intensity: 90000,             // lumens
-  falloffRadius: 8.0,           // world units; 0 disables falloff
+  falloffRadius: 8.0,           // world units
   color: LinearColor(1.0, 0.82, 0.55),
 ));
 
@@ -109,6 +107,20 @@ Intensity units by light type (Filament convention):
 | Point | lumens | 100000 |
 | Spot | candela | 100000 |
 
+## Light for shape and finish
+
+- Lock camera exposure. With only the IBL visible, rotate it until a wide
+  bright band describes the subject's curvature. Polished metal needs
+  contrast in its reflections. A uniform white environment hides roughness.
+- Add a grazing key from above and to the side. Keep its shadow direction
+  consistent with the environment. Reduce ambient intensity if the shadow
+  disappears. Keep a darker side for shape. Add a weaker fill or back rim
+  only where the silhouette merges into the background.
+- Check a gray diffuse sphere and a roughness sweep in the same lighting.
+  Inspect saturated paint for clipping. Bloom can hide flat highlights.
+- Restrict local light falloff to the useful volume. Start with one shadow
+  caster. Compare a cheaper rig at the same exposure before shipping on mobile.
+
 ## IBL (image-based lighting)
 
 An IBL is precomputed ambient/reflection lighting, usually generated from an
@@ -147,16 +159,16 @@ Gotcha: `removeSkybox` detaches but does **not** destroy — you own the returne
 
 ## Gotchas
 
-- No light → black screen. Either add a sun or load an IBL.
+- Very dark lit objects need a light or IBL. Unlit surfaces ignore them.
+- Background images need the `image` helper enabled in the build.
 - Sun `direction` points where the light travels (typically downward); it is a
   direction, not a location. Point/spot lights use `position`.
 - `color` and `colorTemperature` are alternatives — set one, not both.
 - `sunAngularRadius` is in **degrees**; `spotLightConeInner/Outer` are in
   **radians**.
 - IBL is replaced (not stacked) by a subsequent `loadIbl`.
-- LightManager setters are sync; viewer methods are async — don't `await` the
-  manager's `void` setters (it won't compile) and don't skip `await` on viewer
-  futures.
+- Call synchronous `LightManager` setters directly. Await `setShadowCaster`,
+  `setShadowOptions` and the viewer methods returning futures.
 
 ## References
 

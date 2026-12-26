@@ -5,9 +5,7 @@
 //
 // Adapted from examples/flutter/quickstart in the thermion repository.
 
-import 'dart:async';
-
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:thermion_flutter/thermion_flutter.dart';
 
 void main() => runApp(const MyApp());
@@ -23,21 +21,8 @@ class MyApp extends StatelessWidget {
       );
 }
 
-class HomePage extends StatefulWidget {
+class HomePage extends StatelessWidget {
   const HomePage({super.key});
-
-  @override
-  State<HomePage> createState() => _HomePageState();
-}
-
-class _HomePageState extends State<HomePage> {
-  Timer? _spinTimer;
-
-  @override
-  void dispose() {
-    _spinTimer?.cancel();
-    super.dispose();
-  }
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -50,22 +35,7 @@ class _HomePageState extends State<HomePage> {
           initialCameraPosition: Vector3(0, 2, 4),
           manipulatorType: ManipulatorType.ORBIT,
           onViewerAvailable: (viewer) async {
-            // Post-processing (tone mapping, anti-aliasing) is off by default.
             await viewer.setPostProcessing(true);
-          },
-          onAssetLoaded: (viewer, asset) async {
-            // Spin the model: set a fresh transform ~60x per second. There are
-            // no setPosition/setRotation helpers — transforms are Matrix4.
-            final started = DateTime.now();
-            _spinTimer?.cancel();
-            _spinTimer = Timer.periodic(const Duration(milliseconds: 16),
-                (timer) async {
-              final elapsed = DateTime.now()
-                      .difference(started)
-                      .inMilliseconds /
-                  1000;
-              await asset.setTransform(Matrix4.rotationY(elapsed));
-            });
           },
         ),
       );

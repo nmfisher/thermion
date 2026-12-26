@@ -1,162 +1,157 @@
 ---
 name: thermion-materials
 description: >
-  Control surface appearance in Thermion: create and configure materials.
-  Covers the PBR ubershader (base color, metallic, roughness, emissive,
-  textures), unlit and wireframe built-in material instances, generic
-  parameter setters (setParameterFloat/Float3/Float4/Int/Bool/Texture/Mat3/Mat4),
-  texture binding with samplers, swapping materials on loaded assets
-  (setMaterialInstanceForAll, setMaterialInstanceAt), flat vs smooth shading,
-  and the requiredGeometryCapabilities requirement. Use when changing an object's color,
-  making it metallic/rough/glowing, showing wireframe, applying textures, or
-  swapping materials at runtime. Triggers: material, materials, pbr, metallic,
-  roughness, base color, color, texture, unlit, wireframe, flat shading,
-  material instance, setParameter, transparency, emissive, appearance, shader.
+  Build, debug and tune Thermion surfaces in Dart or Flutter with Filament
+  materials, matc, filamat, glTF PBR, custom shaders, texture uploads, alpha,
+  emissive, flat shading and wireframe. Use for realistic paint, wet surfaces,
+  water, ice, wax, ferrofluid, cloaking, clouds, flickering detail, missing
+  parameters, black materials or shader performance on desktop, mobile and web.
 ---
 
-A material instance controls how a surface is shaded. Thermion ships three
-built-in materials — the PBR **ubershader**, **unlit**, and **wireframe** —
-created from the app (`viewer.app`, or `FilamentApp.instance!` in
-single-viewer apps) and applied to assets or geometry.
+## Choose the surface
 
-## PBR ubershader
+1. Keep a glTF material for authored textures and UV transforms. To edit one primitive use
+   `await asset.getMaterialInstanceAt(entity: meshEntity, index: 0)`. The root may be empty.
+2. Use `createUbershaderMaterial` for standard PBR. Use `createUnlitMaterialInstance()`
+   for graphics that ignore lighting. Choose texture flags, alpha mode and double-sidedness
+   at creation. Keep the glTF feature enabled for the ubershader. Separate clear coat
+   from the transmission/volume/sheen/IOR family in the bundled provider.
+3. Use a custom `.mat` for special response, deformation or procedural detail.
+   Read [the effect recipes](references/shader-recipes.md) for eight implementations,
+   cheaper versions and tests. Start with [layered_paint.mat](references/layered_paint.mat)
+   and [its Dart renderer](references/dart-layered-paint.dart) for a complete A/B test.
+
+Use the same lens, exposure and IBL while iterating. Include a broad bright reflection
+and a dark region in the environment so roughness is legible. Check a curved surface,
+a flat patch and the final asset in motion. A skybox alone supplies no indirect light.
+
+## Standard PBR
 
 ```dart
 final mat = await viewer.app.createUbershaderMaterial();
-
-// Factors:
-await mat.setBaseColorFactor(0.85, 0.5, 0.2, 1.0); // linear RGBA
-await mat.setMetallicFactor(1.0);   // 0 = dielectric, 1 = metal
-await mat.setRoughnessFactor(0.15); // 0 = mirror, 1 = fully diffuse
-await mat.setEmissiveFactor(1.0, 0.0, 0.0, 1.0);
-await mat.setDoubleSided(true);
-
-// Textures (see below for creating them):
-await mat.setBaseColorTexture(texture, sampler);
-
-// Apply to everything in the asset:
-await asset.setMaterialInstanceForAll(mat.materialInstance);
-```
-
-Note the `.materialInstance` getter — the typed wrapper wraps a plain
-`MaterialInstance`, and the asset APIs take the plain one. The two factories
-differ in what they return: `createUbershaderMaterial()` gives you the typed
-wrapper with named PBR setters; `createUbershaderMaterialInstance(...)` gives
-you a plain `MaterialInstance` (configure it with `setParameter*`, e.g.
-`setParameterFloat4('baseColorFactor', ...)`).
-
-PBR really shows under image-based lighting — load an IBL alongside (see the
-`thermion-lighting` skill).
-
-Limitation: Filament's ubershader does **not** support
-transmission/volume/sheen/IOR together with clearcoat — pick either the
-clearcoat family or the transmission family of features, not both.
-
-## Unlit and wireframe
-
-```dart
-// Unlit: flat color, ignores all lighting.
-final unlit = await viewer.app.createUnlitMaterialInstance();
-
-// Wireframe: edges + faces with separate colors (requires the asset to have
-// been loaded with requiredGeometryCapabilities: {SceneAssetGeometryCapability.barycentrics} — see Gotchas).
-final wireframe = await viewer.app.createWireframeMaterialInstance();
-await wireframe.setEdgeColor(0.3, 0.3, 0.3, 1.0);
-await wireframe.setFaceColor(0.1, 0.1, 0.1, 1.0);
-await wireframe.setEdgeWidth(0.5);
-await asset.setMaterialInstanceForAll(wireframe.materialInstance);
-```
-
-`setEdgeWidth` is in pixels.
-
-## Swapping materials on an asset
-
-```dart
-// Whole asset:
-await asset.setMaterialInstanceForAll(newInstance);
-
-// One primitive of one entity (index-based):
-await asset.setMaterialInstanceAt(newInstance, entity: meshEntity, primitiveIndex: 0);
-final current = await asset.getMaterialInstanceAt(entity: meshEntity, index: 0);
-
-// Snapshot/restore all instances at once:
+await mat.setBaseColorFactor(0.85, 0.5, 0.2, 1.0);
+await mat.setMetallicFactor(1.0);
+await mat.setRoughnessFactor(0.25);
 final saved = await asset.getMaterialInstancesAsMap();
+await asset.setMaterialInstanceAt(mat.materialInstance,
+    entity: meshEntity, primitiveIndex: 0);
+// When restoring, keep the saved instances alive until this completes.
 await asset.setMaterialInstancesFromMap(saved);
 ```
 
-Loading with `requiredGeometryCapabilities: {SceneAssetGeometryCapability.barycentrics}` makes these swaps work on any glTF
-(the loader rebuilds vertex buffers with a superset of attributes).
+Factors use linear values. Convert display swatches once. Use metallic near 0 for
+dielectrics, near 1 for exposed metals. Reserve intermediate values for mixtures.
+A rough metal still reflects. For transparency choose `AlphaMode.BLEND` at creation,
+test draw order from both sides and prefer opaque or masked surfaces where possible.
 
-## Generic parameter setters
-
-Any `MaterialInstance` (including ones inside loaded glTFs) exposes typed
-setters keyed by the material's parameter names:
+`createUbershaderMaterialInstance` returns a raw instance. Use `metallicFactor`,
+`roughnessFactor` and `baseColorFactor` on the matching gltfio material. For the
+Thermion 0.8 / Filament 1.81 lit ubershader use the exact emissive types below.
+The four-component `setEmissiveFactor` wrapper can trigger a native type mismatch.
 
 ```dart
-final instance = await asset.getMaterialInstanceAt(index: 0);
-
-await instance.setParameterFloat('metallic', 0.8);
-await instance.setParameterFloat4('baseColorFactor', 1.0, 0.0, 0.0, 1.0);
-await instance.setParameterFloat3('emissiveFactor', 0.0, 1.0, 0.0);
-await instance.setParameterInt('mode', 2);
-await instance.setParameterBool('flipUVs', true);
-await instance.setParameterTexture('baseColorMap', texture, sampler);
-await instance.setParameterMat4('transform', matrix4);
+final mi = mat.materialInstance;
+await mi.setParameterFloat3('emissiveFactor', 0.8, 0.12, 0.02);
+await mi.setParameterFloat('emissiveStrength', 2.0);
 ```
 
-Parameter names come from the material definition — for glTF-embedded
-materials, check the glTF's `extra`/extension data or the source `.mat` for
-what a given material supports.
+Emission brightens the surface. Use a real light for illumination of neighbors.
+Check exposure and bloom threshold separately if a halo is missing.
+If Filament logs unset samplers, identify the material and its selected variant
+before assigning anything. A default glTF material can report unused coat maps.
+Check expected textures and UV streams on the actual draw. Avoid writing dummy
+values to arbitrary parameter names to silence a warning.
 
-## Textures
+## Upload a color texture
+
+For a decoded opaque RGB image with UV0 on the mesh, this path uploads level zero.
+`createTexture` alone only allocates storage.
 
 ```dart
-// Decode encoded bytes (PNG/JPEG) into a caller-owned LinearImage:
-final image = await viewer.app.decodeImage(pngBytes);
-// ...then upload into a texture sized to the image:
-final texture = await viewer.app.createTexture(width, height);
-
-final sampler = await viewer.app.createTextureSampler(
-  minFilter: TextureMinFilter.LINEAR,
-  magFilter: TextureMagFilter.LINEAR,
-);
-
-await mat.setBaseColorTexture(texture, sampler);
+final app = viewer.app;
+final albedo = await LinearImage.decodeToTexture(pngBytes, app: app);
+final sampler = await app.createTextureSampler();
+final textured = await app.createUbershaderMaterial(
+    hasBaseColorTexture: true, baseColorUV: 0);
+await textured.setBaseColorFactor(1, 1, 1, 1);
+await textured.setBaseColorTexture(albedo, sampler);
+await asset.setMaterialInstanceForAll(textured.materialInstance);
 ```
 
-Dispose textures, samplers, and decoded `LinearImage`s (`image.destroy()`)
-when done — GPU memory is not garbage-collected.
+- The helper owns the temporary image. Its default RGB32F is expensive. For production
+  choose a supported compact format or prefiltered KTX2. Keep normal and packed
+  occlusion/roughness/metallic maps linear. Check the decoder's color conversion.
+- For RGBA floats match `requireAlpha: true`, `TextureFormat.RGBA32F`,
+  `PixelDataFormat.RGBA` and `PixelDataType.FLOAT`. Match the decoder's channel count.
+- For a mip-capable format pass `levels: max(width, height).bitLength` for a full chain,
+  call `await albedo.generateMipmaps()` and select `TextureMinFilter.LINEAR_MIPMAP_LINEAR`.
+  With manual allocation include `TEXTURE_USAGE_GEN_MIPMAPPABLE`, sample and upload
+  flags. Missing mip usage can panic on WebGL. The sampler defaults to clamp.
+- Restore or destroy users first. Destroy owned instances, then `await albedo.destroy()`
+  and `await sampler.dispose()`. Keep shared textures alive until the last user releases them.
 
-## Flat vs smooth shading
+## Compile and bind custom materials
+
+Read `filamentVersion` from the resolved `thermion_dart` package. Use that release's
+`matc`. Compare `matc --version` with `viewer.app.materialVersion` for the format
+number. Matching numbers alone do not guarantee the backend or required variants.
+Recompile on upgrades. In the Thermion checkout run `make materials` at the root
+for `examples/assets`. Compile this standalone skill separately.
+
+Copy both paint files to a package with `thermion_dart`, put the matching compiler
+on PATH, and supply a Filament KTX IBL such as `examples/assets/materials_studio_ibl.ktx`.
+Use the WebGPU-capable tool build for the following command. Select only the APIs
+you ship if using a smaller tool build.
+
+```sh
+matc -p all -a opengl -a metal -a vulkan -a webgpu -o layered_paint.filamat layered_paint.mat
+dart run dart-layered-paint.dart layered_paint.filamat materials_studio_ibl.ktx
+```
+
+Compare `paint-0.png` and `paint-1.png`. The small specks change while the broad
+lacquer highlight stays continuous. In Flutter declare the compiled file under
+`flutter.assets` in pubspec.yaml and load it via the viewer's resource loader.
 
 ```dart
-final asset = await viewer.loadGltf('assets/rock.glb',
+final app = viewer.app;
+final material = await app.createMaterial(
+    await app.loadResource('assets/layered_paint.filamat'));
+final paint = await material.createInstance();
+await paint.setParameterFloat3('pigment', 0.012, 0.075, 0.48);
+await paint.setParameterFloat('density', 45);
+await paint.setParameterFloat('strength', 1);
+final ball = await viewer.createGeometry(
+    GeometryUtils.sphere(), materialInstances: [paint]);
+```
+
+- `await material.hasParameter(name)` checks presence only. Match case, scalar/vector
+  width and type to `parameters`. Inspect `await paint.getRequiredAttributes()` before
+  swapping. Lit normal maps need a valid tangent frame and the selected UVs.
+- Share one Material per definition per engine, one instance per distinct parameter
+  set. Editing a shared instance changes every user. Avoid per-frame compilation.
+  `variantFilter` strips variants. Retain skinning, shadow and light paths you use.
+- `compileMaterialSource` and `compileMaterialPackage` require `runtime_materials: true`
+  under `hooks.user_defines.thermion_dart`. This increases binary size. The web
+  runtime compiler targets WebGL. Precompile WebGPU packages offline.
+- On teardown stop updates, `await viewer.destroyAsset(ball)`, `await paint.destroy()`,
+  then `await material.destroy()`. Leave asset-owned original materials to their owner.
+
+## Geometry-dependent effects
+
+For [the wireframe and PBR example](references/dart-materials.dart), enable
+`hooks.user_defines.thermion_dart.materials.wireframe: true` in the native app pubspec.
+On web include `wireframe` in the engine's helper material set.
+
+```dart
+final mesh = await viewer.loadGltf('assets/part.glb',
     requiredGeometryCapabilities: const {SceneAssetGeometryCapability.barycentrics});
-await asset.setFlatShading(true);   // per-face normals
-await asset.setFlatShading(false);  // per-vertex (smooth)
+final wire = await viewer.app.createWireframeMaterialInstance();
+await wire.setEdgeColor(0.3, 0.9, 0.3, 1.0);
+await wire.setFaceColor(0.05, 0.15, 0.05, 1.0);
+await wire.setEdgeWidth(1.0);
+await mesh.setMaterialInstanceForAll(wire.materialInstance);
 ```
 
-Throws unless the asset was loaded with `requiredGeometryCapabilities:
-{SceneAssetGeometryCapability.barycentrics}` (flat shading swaps TANGENTS on
-the rebuilt vertex buffers).
-
-## Gotchas
-
-- `setFlatShading` and `setStencilHighlight` **throw** unless the asset was
-  loaded with `requiredGeometryCapabilities: {SceneAssetGeometryCapability.barycentrics}` (~3x vertex memory);
-  wireframe swaps also need it.
-- Color values are **linear** (not sRGB) floats in `[0, 1]`.
-- Unlit materials ignore lights and IBL entirely.
-- The ubershader's clearcoat can't coexist with transmission/sheen/IOR.
-- Typed wrappers (`UbershaderMaterialInstance`, `WireframeMaterialInstance`)
-  expose `.materialInstance` — the asset APIs want the inner instance.
-
-## References
-
-- `references/dart-materials.dart` — complete pure-Dart program: PBR metallic
-  cube plus a wireframe cube side by side.
-
-## Docs
-
-- https://thermion.dev/materials/ — materials, textures, and procedural
-  geometry walkthrough
+For `setFlatShading(true)` request `SceneAssetGeometryCapability.uniqueTriangleCorners`
+and check `asset.supportsFlatShading`. Splitting indexed vertices can be expensive.
+Ordinary PBR swaps and silhouette highlights do not require barycentrics.
