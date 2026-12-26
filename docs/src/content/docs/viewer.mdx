@@ -133,6 +133,51 @@ await camera.lookAt(Vector3(0, 1, 5), focus: Vector3(0, 0.5, 0));
 Create another camera with `viewer.createCamera()` and make it active with
 `viewer.setActiveCamera(camera)`.
 
+### Camera projection on resize
+
+Set the resize policy for each camera on its viewer. When the viewport changes
+size, the viewer applies each camera's policy, including cameras created by the
+viewer that are currently inactive. A camera created elsewhere also follows its
+policy while it is active on this viewer.
+
+| Policy | Resize behavior |
+| --- | --- |
+| `CameraResizePolicy.preserveVertical` | The default. Keeps the vertical extent and recomputes the horizontal extent from the new aspect ratio. Works for symmetric perspective cameras (keeps vertical FOV) and orthographic cameras (keeps top/bottom, scales left/right). Asymmetric frustums and custom matrices are left unchanged. |
+| `CameraResizePolicy.preserveHorizontal` | Keeps the horizontal extent and recomputes the vertical extent from the new aspect ratio. Works for symmetric perspective and orthographic cameras; other projections are left unchanged. |
+| `CameraResizePolicy.fixed` | Leaves the existing projection untouched. |
+| `CameraResizePolicy.custom(callback)` | Calls `callback(camera, width, height)` inside `setViewport` so you can compute your own projection from the new pixel dimensions. |
+
+```dart
+final sceneCamera = await viewer.getActiveCamera();
+viewer.setCameraResizePolicy(sceneCamera, CameraResizePolicy.preserveHorizontal);
+
+final mapCamera = await viewer.createCamera();
+await mapCamera.setProjection(Projection.Orthographic, -10, 10, -5, 5, 0.1, 100);
+viewer.setCameraResizePolicy(mapCamera, CameraResizePolicy.fixed);
+
+final hudCamera = await viewer.createCamera();
+viewer.setCameraResizePolicy(
+  hudCamera,
+  CameraResizePolicy.custom((camera, width, height) async {
+    await camera.setProjection(
+      Projection.Orthographic,
+      0,
+      width.toDouble(),
+      0,
+      height.toDouble(),
+      -1,
+      1,
+    );
+  }),
+);
+```
+
+`ThermionWidget` delegates layout and resize updates to `viewer.setViewport`
+automatically. With `ThermionWidget.create`, configure the cameras in the viewer
+factory before returning the viewer. Dart and web callers get the same behavior
+when calling `await viewer.setViewport(width, height)`. Policies persist across
+resizes and camera switches.
+
 <span id="input-handlers"></span>
 <span id="wiring-input-to-a-widget"></span>
 
