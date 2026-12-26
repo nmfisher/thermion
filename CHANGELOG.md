@@ -19,6 +19,10 @@ Earlier entries are consolidated. [Original detailed history](https://github.com
 
 - `RenderableBuilder.instances(count)` now throws an `ArgumentError` for a count
   below 1, where Filament clamped 0 to 1 and a negative to the maximum.
+- `Camera.setProjectionFromHorizontalFieldOfView` and
+  `setProjectionFromVerticalFieldOfView` now throw a `FormatException` when
+  `far` is not greater than `near`, instead of passing the planes to Filament's
+  native precondition check.
 
 ### Added
 

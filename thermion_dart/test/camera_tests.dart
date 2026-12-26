@@ -203,6 +203,23 @@ void main() async {
     });
   });
 
+  test('FOV setters accept small clipping distances and reject equal or reversed planes', () async {
+    final camera = await FilamentApp.instance!.createCamera();
+    addTearDown(camera.destroy);
+
+    for (final setProjection in [
+      camera.setProjectionFromHorizontalFieldOfView,
+      camera.setProjectionFromVerticalFieldOfView,
+    ]) {
+      await setProjection(60, 1e-7, 5e-7, 1);
+      await expectLater(setProjection(60, 1, 1, 1), throwsFormatException);
+      await expectLater(setProjection(60, 10, 1, 1), throwsFormatException);
+
+      expect(await camera.getNear(), closeTo(1e-7, 1e-13));
+      expect(await camera.getCullingFar(), closeTo(5e-7, 1e-13));
+    }
+  });
+
   test('set perspective projection/culling matrix', () async {
     await testHelper.withViewer((viewer) async {
       var camera = await viewer.getActiveCamera();
