@@ -122,19 +122,22 @@ class FreeFlightInputHandlerDelegateV2 extends InputHandlerDelegate {
   @override
   Future<void> handle(List<InputEvent> events) async {
     if (_disposed) return;
+    final ySign = sensitivity.invertY ? -1.0 : 1.0;
+    final zoomSign = sensitivity.invertZoom ? -1.0 : 1.0;
+    final pinchSign = sensitivity.invertPinch ? -1.0 : 1.0;
     for (final event in events) {
       switch (event) {
         case ScrollEvent(delta: final delta):
-          _addTranslation(Vector3(0, 0, sensitivity.scrollWheelSensitivity * delta));
+          _addTranslation(Vector3(0, 0, zoomSign * sensitivity.scrollWheelSensitivity * delta));
         case MouseEvent(type: final type, button: _, localPosition: _, delta: final delta):
           switch (type) {
             case MouseEventType.hover:
               if (!moveOnHover) {
                 continue;
               }
-              _addRotation(delta.scaled(sensitivity.mouseSensitivity));
+              _addRotation(Vector2(delta.x * sensitivity.mouseSensitivity, ySign * delta.y * sensitivity.mouseSensitivity));
             case MouseEventType.move:
-              _addRotation(delta.scaled(sensitivity.mouseSensitivity));
+              _addRotation(Vector2(delta.x * sensitivity.mouseSensitivity, ySign * delta.y * sensitivity.mouseSensitivity));
             default:
               break;
           }
@@ -166,7 +169,7 @@ class FreeFlightInputHandlerDelegateV2 extends InputHandlerDelegate {
               ),
             );
           } else {
-            final zoom = ((_scaleDelta ?? scale) - scale) * sensitivity.touchScaleSensitivity;
+            final zoom = pinchSign * ((_scaleDelta ?? scale) - scale) * sensitivity.touchScaleSensitivity;
             if (zoom != 0) _steps.add(_FlightStep.zoom(zoom));
             _scaleDelta = scale;
           }

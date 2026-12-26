@@ -18,6 +18,7 @@ class OrbitInputHandlerDelegate extends InputHandlerDelegate {
 
   double _radius;
   double _lastPinchScale = 1.0;
+  int _lastPointerCount = 1;
   double _pendingScale = 1.0;
   double _pendingRadius = 0;
   double _pendingAzimuth = 0;
@@ -116,10 +117,12 @@ class OrbitInputHandlerDelegate extends InputHandlerDelegate {
   @override
   Future<void> handle(List<InputEvent> events) async {
     if (_disposed) return;
+    final ySign = sensitivity.invertY ? 1.0 : -1.0;
+    final zoomSign = sensitivity.invertZoom ? -1.0 : 1.0;
     for (final event in events) {
       switch (event) {
         case ScrollEvent(delta: final scrollDelta):
-          _pendingRadius += sensitivity.scrollWheelSensitivity * scrollDelta;
+          _pendingRadius += zoomSign * sensitivity.scrollWheelSensitivity * scrollDelta;
           break;
 
         case MouseEvent(
@@ -151,7 +154,7 @@ class OrbitInputHandlerDelegate extends InputHandlerDelegate {
                 final dragDelta = localPosition - _lastPointerPosition!;
                 // X-drag affects azimuth, Y-drag affects elevation
                 _pendingAzimuth -= dragDelta.x * sensitivity.mouseSensitivity; // Invert X for natural feel
-                _pendingElevation -= dragDelta.y * sensitivity.mouseSensitivity; // Invert Y for natural feel
+                _pendingElevation += ySign * dragDelta.y * sensitivity.mouseSensitivity;
                 _lastPointerPosition = localPosition;
               } else if (type == MouseEventType.hover) {
                 // Allow hover to set initial if not dragging
@@ -169,27 +172,41 @@ class OrbitInputHandlerDelegate extends InputHandlerDelegate {
           }
           break;
 
-        case ScaleStartEvent():
+        case ScaleStartEvent(numPointers: final numPointers):
           _lastPinchScale = 1.0;
+          _lastPointerCount = numPointers;
         case ScaleUpdateEvent(
           numPointers: final numPointers,
           scale: final scaleFactor,
           localFocalPoint: _,
           localFocalPointDelta: final localFocalPointDelta,
         ):
-          if (numPointers == 1) {
-            _pendingAzimuth -= localFocalPointDelta!.$1 * sensitivity.touchSensitivity;
-            _pendingElevation -= localFocalPointDelta.$2 * sensitivity.touchSensitivity;
-          } else if (scaleFactor > 0) {
-            // Flutter reports cumulative scale. Compose this increment with
-            // scroll deltas in event order, even across frame boundaries.
-            final ratio = scaleFactor / _lastPinchScale;
-            _pendingScale *= ratio;
-            _pendingRadius *= ratio;
-            _lastPinchScale = scaleFactor;
+          final cameFromMultiTouch = _lastPointerCount >= 2;
+          _lastPointerCount = numPointers;
+          if (numPointers >= 2) {
+            // Ignore degenerate pinch scales (e.g. overlapping fingers with 0 span).
+            if (scaleFactor.isFinite && scaleFactor > 0.01) {
+              // Flutter reports cumulative scale. Compose this increment with
+              // scroll deltas in event order, even across frame boundaries.
+              final ratio = scaleFactor / _lastPinchScale;
+              final effectiveRatio = sensitivity.invertPinch ? 1.0 / ratio : ratio;
+              _pendingScale *= effectiveRatio;
+              _pendingRadius *= effectiveRatio;
+              _lastPinchScale = scaleFactor;
+            }
+          } else {
+            _lastPinchScale = 1.0;
+            // Ignore the first single-pointer delta right after lifting a second
+            // finger, when Flutter's focal point jumps.
+            final delta = localFocalPointDelta;
+            if (delta != null && !cameFromMultiTouch) {
+              _pendingAzimuth -= delta.$1 * sensitivity.touchSensitivity;
+              _pendingElevation += ySign * delta.$2 * sensitivity.touchSensitivity;
+            }
           }
         case ScaleEndEvent():
           _lastPinchScale = 1.0;
+          _lastPointerCount = 1;
         default:
           break;
       }
@@ -224,18 +241,18 @@ class OrbitInputHandlerDelegate extends InputHandlerDelegate {
       _isMouseDown = false;
       _lastPointerPosition = null;
       _lastPinchScale = 1.0;
+      _lastPointerCount = 1;
       return;
     }
     if (_orbitCameraEntity != activeCamera.getEntity()) await _initializeFromCamera(activeCamera);
 
     _azimuth += azimuth;
     _elevation += elevation;
-    _radius = _radius * scale + radiusDelta;
-    var radius = _radius;
+    _radius = (_radius * scale + radiusDelta).clamp(minZoomDistance, maxZoomDistance);
+    final radius = _radius;
 
     // Clamp parameters
     _elevation = _elevation.clamp(-math.pi / 2 + 0.01, math.pi / 2 - 0.01); // Prevent gimbal lock at poles
-    radius = radius.clamp(minZoomDistance, maxZoomDistance);
     _azimuth = _azimuth % (2 * math.pi); // Keep azimuth within 0-2PI range (optional)
 
     final double xOffset = radius * math.cos(_elevation) * math.sin(_azimuth);

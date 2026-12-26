@@ -287,4 +287,106 @@ void main() {
     await handler.dispose();
     expect(viewer.app.hooks, isEmpty);
   });
+
+  test('orbit ignores focal jump when transitioning from 2 fingers to 1 finger', () async {
+    final viewer = _Viewer();
+    final handler = DelegateInputHandler.fixedOrbit(
+      viewer,
+      sensitivity: const InputSensitivityOptions(touchSensitivity: 0.1),
+    );
+    await handler.handle(ScaleStartEvent(numPointers: 2, localFocalPoint: (0, 0)));
+    await handler.handle(_pinch(2.0));
+    // Lift one finger: Flutter reports a large focal-point jump on the first 1-pointer update.
+    await handler.handle(
+      ScaleUpdateEvent(
+        numPointers: 1,
+        localFocalPoint: (100, 100),
+        localFocalPointDelta: (100, 100),
+        rotation: 0,
+        scale: 1.0,
+        horizontalScale: 1.0,
+        verticalScale: 1.0,
+      ),
+    );
+    await _frame(viewer);
+    final posAfterLift = viewer.view.active.matrix.getTranslation();
+    // Should have zoomed to z = 10 with no azimuth/elevation jump.
+    expect(posAfterLift.x, closeTo(0, 1e-6));
+    expect(posAfterLift.y, closeTo(0, 1e-6));
+    expect(posAfterLift.z, closeTo(10, 1e-6));
+
+    // Subsequent 1-pointer drag should rotate normally.
+    await handler.handle(
+      ScaleUpdateEvent(
+        numPointers: 1,
+        localFocalPoint: (110, 100),
+        localFocalPointDelta: (10, 0),
+        rotation: 0,
+        scale: 1.0,
+        horizontalScale: 1.0,
+        verticalScale: 1.0,
+      ),
+    );
+    await _frame(viewer);
+    expect(viewer.view.active.matrix.getTranslation().x.abs(), greaterThan(1.0));
+    await handler.dispose();
+  });
+
+  test('orbit clamps radius state and ignores degenerate pinch scales', () async {
+    final viewer = _Viewer();
+    final handler = DelegateInputHandler.fixedOrbit(
+      viewer,
+      minimumDistance: 2.0,
+      sensitivity: const InputSensitivityOptions(scrollWheelSensitivity: 1.0),
+    );
+    // Scroll far past minimumDistance (from z=5 by -10 -> clamped at 2).
+    await handler.handle(ScrollEvent(localPosition: Vector2.zero(), delta: -10));
+    await _frame(viewer);
+    expect(viewer.view.active.matrix.getTranslation().z, closeTo(2.0, 1e-6));
+
+    // Scrolling back out by +1 must immediately move to 3.0 (no dead-zone debt).
+    await handler.handle(ScrollEvent(localPosition: Vector2.zero(), delta: 1));
+    await _frame(viewer);
+    expect(viewer.view.active.matrix.getTranslation().z, closeTo(3.0, 1e-6));
+
+    // Degenerate pinch scales (0, NaN) must be ignored.
+    await handler.handle(_pinch(0.0));
+    await handler.handle(_pinch(double.nan));
+    await _frame(viewer);
+    expect(viewer.view.active.matrix.getTranslation().z, closeTo(3.0, 1e-6));
+    await handler.dispose();
+  });
+
+  test('orbit respects invertY, invertZoom, and invertPinch options', () async {
+    final viewer = _Viewer();
+    final handler = DelegateInputHandler.fixedOrbit(
+      viewer,
+      sensitivity: const InputSensitivityOptions(
+        scrollWheelSensitivity: 1.0,
+        mouseSensitivity: 0.1,
+        invertY: true,
+        invertZoom: true,
+        invertPinch: true,
+      ),
+    );
+    // invertZoom: +1 scroll moves closer (5 -> 4).
+    await handler.handle(ScrollEvent(localPosition: Vector2.zero(), delta: 1));
+    await _frame(viewer);
+    expect(viewer.view.active.matrix.getTranslation().z, closeTo(4.0, 1e-6));
+
+    // invertPinch: scale=2 (spreading fingers) shrinks radius (4 -> 2).
+    await handler.handle(ScaleStartEvent(numPointers: 2, localFocalPoint: (0, 0)));
+    await handler.handle(_pinch(2.0));
+    await handler.handle(ScaleEndEvent(numPointers: 0));
+    await _frame(viewer);
+    expect(viewer.view.active.matrix.getTranslation().z, closeTo(2.0, 1e-6));
+
+    // invertY: positive Y drag increases elevation (positive Y camera position).
+    await handler.handle(MouseEvent(MouseEventType.buttonDown, MouseButton.left, Vector2(0, 0), Vector2.zero()));
+    await handler.handle(MouseEvent(MouseEventType.move, MouseButton.left, Vector2(0, 5), Vector2(0, 5)));
+    await handler.handle(MouseEvent(MouseEventType.buttonUp, MouseButton.left, Vector2(0, 5), Vector2.zero()));
+    await _frame(viewer);
+    expect(viewer.view.active.matrix.getTranslation().y, greaterThan(0.5));
+    await handler.dispose();
+  });
 }
