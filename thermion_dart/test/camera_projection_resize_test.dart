@@ -131,15 +131,7 @@ void main() async {
         camera,
         CameraResizePolicy.custom((cam, width, height) async {
           calls.add((width, height));
-          await cam.setProjection(
-            Projection.Orthographic,
-            0.0,
-            width.toDouble(),
-            0.0,
-            height.toDouble(),
-            -1.0,
-            1.0,
-          );
+          await cam.setProjection(Projection.Orthographic, 0.0, width.toDouble(), 0.0, height.toDouble(), -1.0, 1.0);
         }),
       );
 
@@ -149,10 +141,7 @@ void main() async {
       final reference = await app.createCamera();
       try {
         await reference.setProjection(Projection.Orthographic, 0.0, 1280.0, 0.0, 720.0, -1.0, 1.0);
-        _expectMatricesClose(
-          await camera.getCullingProjectionMatrix(),
-          await reference.getCullingProjectionMatrix(),
-        );
+        _expectMatricesClose(await camera.getCullingProjectionMatrix(), await reference.getCullingProjectionMatrix());
       } finally {
         await reference.destroy();
       }
