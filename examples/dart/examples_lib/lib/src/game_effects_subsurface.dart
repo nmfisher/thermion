@@ -5,9 +5,8 @@ import 'package:thermion_dart/thermion_dart.dart';
 import 'game_effects_interaction_shared.dart';
 import 'game_effects_shared.dart';
 
-/// Smooth tubular trefoil torus-knot sculpture with thin ribbons and thick
-/// crossings that dramatically showcase Filament's `subsurface` transmission!
-Geometry _trefoilKnot({int tubularSegments = 160, int radialSegments = 28}) {
+/// A wax knot with varying tube radius.
+Geometry _trefoilKnot({int tubularSegments = 240, int radialSegments = 48}) {
   Vector3 curve(double t) {
     final x = math.sin(t) + 2.0 * math.sin(2.0 * t);
     final y = math.cos(t) - 2.0 * math.cos(2.0 * t);
@@ -55,45 +54,45 @@ Geometry _trefoilKnot({int tubularSegments = 160, int radialSegments = 28}) {
     for (var j = 0; j < radialSegments; j++) {
       final a = i * (radialSegments + 1) + j;
       final b = a + (radialSegments + 1);
-      indices.addAll([a, b, a + 1, a + 1, b, b + 1]);
+      indices.addAll([a, a + 1, b, a + 1, b + 1, b]);
     }
   }
   return Geometry(vertices, indices, normals: normals, uvs: uvs);
 }
 
-/// Showcases Filament's `shadingModel: subsurface` across three museum plinths:
-/// Imperial emerald jade (left), warm sculpted beeswax/coral knot (center), and
-/// fossilized Baltic amber with deep parallax bubble inclusions (right), lit by
-/// an orbiting high-intensity rim/backlight.
+/// Jade, wax and amber under a moving backlight.
 Future<void> setupSubsurface(
   ThermionViewer viewer, {
   required String assetsDir,
 }) async {
   final camera = await viewer.getActiveCamera();
   final viewport = await viewer.view.getViewport();
+  final aspect = viewport.height > 0 ? viewport.width / viewport.height : 1.0;
   await camera.setLensProjection(
     near: 0.1,
     far: 100,
-    aspect: viewport.height > 0 ? viewport.width / viewport.height : 1.0,
-    focalLength: 38,
+    aspect: aspect,
+    focalLength: 50,
   );
-  final focus = Vector3(0, 1.18, 0);
-  await camera.lookAt(Vector3(0.4, 2.35, 7.6), focus: focus);
+  final focus = Vector3(0, 1.08, 0);
+  await camera.lookAt(
+      focus + Vector3(0.055, 0.33, 0.94) * math.max(5.7, 11.75 / aspect),
+      focus: focus);
   effectCameraControls = EffectCameraControls(focus: focus);
 
-  await viewer.loadIbl('$assetsDir/default_env_ibl.ktx', intensity: 6500);
+  await viewer.loadIbl('$assetsDir/materials_studio_ibl.ktx', intensity: 13500);
   await setDarkSkybox(viewer);
-  await enableVfxPost(viewer, bloomStrength: 0.16);
-  await viewer.setAntiAliasing(false, true, false);
+  await enableVfxPost(viewer, bloomStrength: 0.07);
+  await viewer.setAntiAliasing(true, true, false);
   await viewer.setShadowsEnabled(true);
 
-  // Restrained front-key fill so the orbiting rear spotlight drives dramatic
-  // subsurface light bleed through thin edges!
+  await viewer.view.setAmbientOcclusionOptions(const AmbientOcclusionOptions(
+      enabled: true, radius: .45, intensity: 1.6));
   await viewer.addDirectLight(
     DirectLight.sun(
       direction: Vector3(-0.35, -0.75, -0.55),
       color: const LinearColor(0.92, 0.95, 1.0),
-      intensity: 16000,
+      intensity: 22000,
       castShadows: true,
     ),
   );
@@ -102,39 +101,25 @@ Future<void> setupSubsurface(
     DirectLight.point(
       position: Vector3(0.0, 1.35, -0.95),
       color: const LinearColor(1.0, 0.94, 0.84),
-      intensity: 420000,
+      intensity: 360000,
       falloffRadius: 11.0,
     ),
   );
 
-  // Small glowing orb visualizing the orbiting backlight behind the sculptures!
-  final bulbMat = await viewer.app.createUbershaderMaterial();
-  await bulbMat.setBaseColorFactor(1.0, 0.92, 0.78, 1.0);
-  await bulbMat.materialInstance
-      .setParameterFloat4('emissiveFactor', 1.0, 0.88, 0.68, 0.95);
-  final bulb = await viewer.createGeometry(
-    GeometryUtils.sphere(latitudeBands: 20, longitudeBands: 28),
-    materialInstances: [bulbMat.materialInstance],
-  );
-  await bulb.setCastShadows(false);
-
   final plinthMat = await viewer.app.createUbershaderMaterial();
-  await plinthMat.setBaseColorFactor(0.020, 0.025, 0.034, 1.0);
-  await plinthMat.setMetallicFactor(0.35);
-  await plinthMat.setRoughnessFactor(0.28);
+  await plinthMat.setBaseColorFactor(0.007, 0.010, 0.016, 1.0);
+  await plinthMat.setMetallicFactor(0.72);
+  await plinthMat.setRoughnessFactor(0.82);
 
-  final floor = await effectBox(
-      viewer, Vector3(0, -0.1, 0), Vector3(8.2, 0.2, 4.4), plinthMat.materialInstance);
+  final floor = await effectBox(viewer, Vector3(0, -0.1, 0),
+      Vector3(80, 0.2, 80), plinthMat.materialInstance);
   await floor.setReceiveShadows(true);
 
   final instances = <MaterialInstance>[];
+  final material = await viewer.app.createMaterial(
+      await viewer.app.loadResource('$assetsDir/subsurface_jade.filamat'));
   Future<MaterialInstance> makeMat(double preset) async {
-    final m = await loadEffectMaterial(
-      viewer,
-      assetsDir: assetsDir,
-      name: 'subsurface_jade',
-    );
-    await m.setParameterFloat('time', 0.0);
+    final m = await material.createInstance();
     await m.setParameterFloat('preset', preset);
     await m.setParameterFloat('thicknessScale', 0.72);
     await m.setParameterFloat('scatterStrength', 1.0);
@@ -143,48 +128,42 @@ Future<void> setupSubsurface(
     return m;
   }
 
-  for (final x in [-2.05, 0.0, 2.05]) {
+  for (final x in [-1.77, 0.0, 1.77]) {
     final p = await effectBox(
       viewer,
-      Vector3(x, 0.24, 0),
-      Vector3(1.55, 0.48, 1.55),
+      Vector3(x, 0.16, 0),
+      Vector3(1.42, 0.32, 1.42),
       plinthMat.materialInstance,
     );
     await p.setReceiveShadows(true);
   }
 
-  // 1. Left: Carved Imperial Emerald Jade FlightHelmet (scaled to match knot & amber height!)
+  // The helmet stand extends 0.44 model units below its origin.
   final jadeMat = await makeMat(0.0);
   final helmet =
       await viewer.loadGltf('$assetsDir/FlightHelmet/FlightHelmet.gltf');
   await helmet.setMaterialInstanceForAll(jadeMat);
   await helmet.setTransform(
-    Matrix4.translation(Vector3(-2.05, 0.48, 0)) *
-        Matrix4.rotationY(0.35) *
-        Matrix4.diagonal3(Vector3.all(2.65)),
+    Matrix4.translation(Vector3(-1.77, 0.32 + 0.44 * 2.2, 0)) *
+        Matrix4.rotationY(0.58) *
+        Matrix4.diagonal3(Vector3.all(2.2)),
   );
 
-  // 2. Center: Warm Translucent Beeswax / Coral Trefoil Knot
   final waxMat = await makeMat(1.0);
   final knot = await viewer.createGeometry(
     _trefoilKnot(),
     materialInstances: [waxMat],
   );
-  await knot.setTransform(
-    Matrix4.translation(Vector3(0.0, 1.22, 0)) *
-        Matrix4.diagonal3(Vector3.all(0.95)),
-  );
   await knot.setCastShadows(true);
   await knot.setReceiveShadows(true);
 
-  // 3. Right: Polished Baltic Amber Cabochon Monolith with Parallax Bubbles
   final amberMat = await makeMat(2.0);
   final amber = await viewer.createGeometry(
     GeometryUtils.sphere(latitudeBands: 64, longitudeBands: 96),
     materialInstances: [amberMat],
   );
   await amber.setTransform(
-    Matrix4.translation(Vector3(2.05, 1.18, 0)) *
+    Matrix4.translation(Vector3(1.77, 1.04, 0)) *
         Matrix4.rotationZ(-0.10) *
         Matrix4.diagonal3(Vector3(0.52, 0.72, 0.42)),
   );
@@ -222,23 +201,15 @@ Future<void> setupSubsurface(
   ]);
 
   Future<void> animate(double t) async {
-    await shared('time', t);
-    // Sweep the bright backlight closely behind all three sculptures!
-    final lx = 2.45 * math.sin(t * math.pi * 2 / 6.0);
-    final ly = 1.28 + 0.18 * math.cos(t * math.pi * 2 / 3.0);
-    const lz = -0.88;
-    for (final m in instances) {
-      await m.setParameterFloat3('lightPos', lx, ly, lz);
-    }
+    // Sweep the backlight behind the three sculptures.
+    final lx = 1.9 * math.sin(t * math.pi * 2 / 6.0);
+    final ly = 1.15 + 0.18 * math.cos(t * math.pi * 2 / 3.0);
+    const lz = -0.72;
     viewer.app.lightManager.setPosition(backLight, lx, ly, lz);
-    await bulb.setTransform(
-      Matrix4.translation(Vector3(lx, ly, lz)) *
-          Matrix4.diagonal3(Vector3.all(0.075)),
-    );
     await knot.setTransform(
-      Matrix4.translation(Vector3(0.0, 1.22, 0)) *
+      Matrix4.translation(Vector3(0.0, 1.02, 0)) *
           Matrix4.rotationY(t * math.pi * 2 / 6.0) *
-          Matrix4.diagonal3(Vector3.all(0.95)),
+          Matrix4.diagonal3(Vector3.all(1.04)),
     );
   }
 

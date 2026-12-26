@@ -13,16 +13,28 @@ material {
 fragment {
     #include "cosmic_noise.glsl"
 
-    // A layer between heights 1 and 4. Broad cells carry smaller billows
-    // with them. The upper layers shear in the direction of the wind.
-    float cloudShape(vec3 p, vec3 wind) {
-        float cap = smoothstep(.95, 1.38, p.y) * (1.0 - smoothstep(2.05, 4.0, p.y));
-        vec3 q = (p + wind) * vec3(.82, .65, .82);
+    // Use the same large billows for the camera ray and the shadow ray.
+    // The second octave is rotated to avoid axis-aligned clumps.
+    float billows(vec3 q) {
+        const mat2 rotation = mat2(.8, .6, -.6, .8);
+        float base = cosmicNoise(q);
+        q.xz = rotation * q.xz;
+        return .48 * base + .26 * cosmicNoise(q * 2.18 + 14.3);
+    }
+
+    float cloudShape(vec3 p, vec3 wind, float detail) {
+        float cap = smoothstep(.99, 1.37, p.y) * (1.0 - smoothstep(2.1, 4.0, p.y));
+        vec3 q = (p + wind) * vec3(.87, .73, .87);
         q.x -= p.y * .21;
-        float billow = .54 * cosmicNoise(q) + .25 * cosmicNoise(2.22 * q + 14.3)
-                     + .14 * cosmicNoise(4.81 * q + 6.1)
-                     + .07 * cosmicNoise(10.5 * q + 1.3);
-        return (billow + materialParams.coverage - 1.15) * cap - .19 * (1.0 - cap);
+        float shape = billows(q) + materialParams.coverage - 1.135;
+        // Fade unresolved erosion to its mean for long steps and distant shadows.
+        if (detail > 0.0 && shape > -.26) {
+            float erosion = .16 * cosmicNoise(4.73 * q + 6.1) + .10 * cosmicNoise(11.2 * q + 1.3);
+            shape += mix(.13, erosion, detail);
+        } else {
+            shape += .13;
+        }
+        return max(shape * cap - .20 * (1.0 - cap), 0.0);
     }
 
     float ridge(vec2 dir, float seed) {
@@ -38,49 +50,71 @@ fragment {
         float day = smoothstep(.06, .65, sun.y);
         float separation = length(ray - sun);
         float haze = exp(-5.8 * max(ray.y, 0.0));
-        vec3 horizon = mix(vec3(.45, .124, .046), vec3(.34, .47, .59), day);
-        vec3 blue = mix(vec3(.003, .016, .055), vec3(.009, .065, .18), day);
+        vec3 horizon = mix(vec3(.51, .143, .052), vec3(.34, .47, .59), day);
+        vec3 blue = mix(vec3(.003, .016, .069), vec3(.009, .065, .18), day);
         vec3 sky = mix(blue, horizon, haze);
-        vec3 light = mix(vec3(1.0, .29, .057), vec3(1.0, .87, .65), day);
-        sky += light * (1.6 * exp(-separation * 11.0) + .10 * exp(-separation * 4.0));
-        sky += vec3(3.4, 2.2, 1.1) * (1.0 - smoothstep(.021, .025, separation));
+        vec3 light = mix(vec3(1.0, .215, .041), vec3(1.0, .87, .65), day);
+        sky += light * (.95 * exp(-separation * 10.0) + .10 * exp(-separation * 4.0));
+        sky += vec3(5.4, 3.5, 1.6) * (1.0 - smoothstep(.021, .025, separation));
 
-        // Integrate front to back. The second density sample approximates
-        // how far sunlight penetrates the cloud along the light direction.
+        // Front-to-back integration with stable, stratified samples. At low
+        // sun angles the forward lobe lights the edges of the cloud bank.
+        float forward = exp(-5.4 * separation);
+        float silver = exp(-18.0 * separation);
         vec3 cloud = vec3(0);
         float through = 1.0;
         float count = clamp(materialParams.samples, 12.0, 64.0);
-        float jitter = cosmicHash(vec3(floor(getNormalizedViewportCoord().xy * getResolution().xy), 3.4));
+        highp vec2 pixel = floor(getNormalizedViewportCoord().xy * getResolution().xy);
+        float noise = cosmicHash(vec3(pixel, 3.4));
+        float quality = smoothstep(18.0, 56.0, count);
+        float jitter = .5 + (noise - .5) * mix(.10, .55, quality);
         if (ray.y > .045 && materialParams.coverage > 0.0) {
-            float start = 1.0 / ray.y;
-            float stride = (min(25.0, 4.0 / ray.y) - start) / count;
-            vec3 wind = vec3(-.22, .012, .055) * materialParams.time;
+            // Near the horizon use common sample distances across adjacent
+            // rays. Starting at 1 / ray.y there produces horizontal bands.
+            float horizonView = (1.0 - smoothstep(.26, .68, ray.y)) * (1.0 - quality);
+            float start = mix(1.0 / ray.y, 1.0, horizonView);
+            float span = mix(min(25.0, 4.0 / ray.y), 24.0, horizonView) - start;
+            vec3 wind = vec3(-.15, .005, .036) * materialParams.time;
             for (int i = 0; i < 64; i++) {
                 if (float(i) >= count || through < .012) break;
-                float d = start + (float(i) + jitter) * stride;
+                // Concentrate samples near the lower, denser part of the layer.
+                float u = (float(i) + jitter) / count;
+                float d = start + span * u * (.55 + .45 * u);
+                float stride = span * (.55 + .90 * u) / count;
                 vec3 p = ray * d;
-                float density = cloudShape(p, wind);
+                if (p.y < .99) continue;
+                if (p.y > 4.0) break;
+                float detail = 1.0 - smoothstep(.14, .57, stride);
+                float density = cloudShape(p, wind, detail);
                 if (density <= 0.0) continue;
-                density += .065 * (cosmicNoise((p + wind) * 16.7 + wind * .24) - .5);
-                float opacity = 1.0 - exp(-max(density, 0.0) * stride * 23.0);
-                float shade = exp(-max(cloudShape(p + sun * .28, wind), 0.0) * 28.0);
+                float opacity = 1.0 - exp(-density * stride * 25.0);
+                // Two shadow samples give thicker clouds a shaded
+                // interior without another full march towards the sun.
+                float nearSun = cloudShape(p + sun * .18, wind, detail);
+                float farSun = cloudShape(p + sun * .58, wind, 0.0);
+                float direct = exp(-3.0 * density - 14.0 * nearSun - 12.0 * farSun);
                 float altitude = smoothstep(1.0, 3.25, p.y);
-                vec3 ambient = mix(vec3(.007, .009, .025), vec3(.048, .058, .10), altitude);
-                vec3 lit = ambient * (1.0 + day) + light * shade *
-                           (.22 + .38 * altitude + 1.35 * exp(-4.8 * separation));
-                cloud += through * opacity * mix(lit, horizon, smoothstep(8.0, 26.0, d));
+                vec3 ambient = mix(vec3(.005, .007, .022), vec3(.045, .054, .108), altitude);
+                vec3 lit = ambient * (1.0 + 1.6 * day);
+                lit += light * direct * (.32 + .53 * altitude + 1.05 * forward + 1.25 * silver);
+                lit += light * (.016 + .044 * forward) * (1.0 - exp(-density * 10.0));
+                cloud += through * opacity * mix(lit, horizon, smoothstep(10.0, 27.0, d));
                 through *= 1.0 - opacity;
             }
         }
         vec3 color = mix(sky, cloud + through * sky, smoothstep(.055, .14, ray.y));
 
         // Layered ridges hide the underside of the virtual atmosphere.
-        if (ray.y < .17) {
+        if (ray.y < .18) {
             vec2 dir = ray.xz / max(length(ray.xz), .001);
-            float farRidge = ridge(dir, 6.7) + .025;
+            float farRidge = ridge(dir, 6.7) + .009;
             float nearRidge = ridge(dir, 12.2) - .073;
-            color = mix(color, mix(vec3(.012,.014,.046), horizon, .115),
-                        1.0 - smoothstep(farRidge, farRidge + .003, ray.y));
+            float farMask = 1.0 - smoothstep(farRidge, farRidge + .003, ray.y);
+            color = mix(color, mix(vec3(.012,.014,.046), horizon, .062 + .17 * forward),
+                        farMask);
+            // A little valley haze separates the foothills from the skyline.
+            float valley = exp(-14.0 * max(ray.y - nearRidge, 0.0));
+            color += horizon * (.053 + .14 * forward) * valley * farMask;
             color = mix(color, vec3(.004,.007,.016) + horizon * .018,
                         1.0 - smoothstep(nearRidge, nearRidge + .002, ray.y));
             color = mix(color, vec3(.003,.006,.013), 1.0 - smoothstep(-.16, .0, ray.y));
