@@ -1,5 +1,7 @@
 import 'package:thermion_dart/thermion_dart.dart';
+
 import '../../filament/src/interface/defaults.dart';
+
 import 'dart:async';
 
 // A high-level interface for managing scene:
@@ -266,8 +268,25 @@ abstract class ThermionViewer {
   // Enables/disables frustum culling.
   Future setViewFrustumCulling(bool enabled);
 
-  // Sets the viewport sizes and updates all cameras to use the new aspect ratio.
+  /// Sets the viewport dimensions and applies each camera's resize policy.
+  ///
+  /// Resizes all viewer-owned cameras, including inactive ones, and the active
+  /// camera if it was created elsewhere. Throws [ArgumentError] if either
+  /// dimension is non-positive.
   Future setViewport(int width, int height);
+
+  /// Sets how this viewer resizes [camera] on subsequent viewport changes.
+  ///
+  /// The default is [CameraResizePolicy.preserveVertical]. Use
+  /// [CameraResizePolicy.fixed] to leave the projection untouched, or
+  /// [CameraResizePolicy.custom] to compute custom bounds for the new viewport
+  /// dimensions. The override follows the camera entity until [destroyCamera]
+  /// or viewer disposal. Set [CameraResizePolicy.preserveVertical] to clear it.
+  void setCameraResizePolicy(Camera camera, CameraResizePolicy policy);
+
+  /// Returns the policy for [camera] in this viewer. The default is
+  /// [CameraResizePolicy.preserveVertical].
+  CameraResizePolicy getCameraResizePolicy(Camera camera);
 
   //
   Future setLayerVisibility(VisibilityLayers layer, bool visible);

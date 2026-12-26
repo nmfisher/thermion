@@ -164,20 +164,11 @@ class _ThermionWidgetState extends State<ThermionWidget> {
     ThermionViewer viewer,
     PlatformTextureDescriptor descriptor,
   ) async {
-    final view = viewer.view;
-    var camera = await view.getCamera();
-    var near = await camera.getNear();
-    var far = await camera.getCullingFar();
-    var focalLength = await camera.getFocalLength();
+    final width = descriptor.width;
+    final height = descriptor.height;
+    if (width <= 0 || height <= 0) return;
 
-    await camera.setLensProjection(
-      near: near,
-      far: far,
-      focalLength: focalLength,
-      aspect: descriptor.width.toDouble() / descriptor.height.toDouble(),
-    );
-
-    await view.setViewport(descriptor.width, descriptor.height);
+    await viewer.setViewport(width, height);
   }
 }
 

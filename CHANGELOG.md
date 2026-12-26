@@ -30,6 +30,16 @@ Earlier entries are consolidated. [Original detailed history](https://github.com
 
 ### Added
 
+#### Per-camera resize policies
+
+`ThermionViewer.setCameraResizePolicy(camera, policy)` configures how
+`setViewport` (and `ThermionWidget` layout changes) updates each camera's
+projection: `preserveVertical` (default), `preserveHorizontal`, `fixed`, or
+`custom((camera, width, height) => ...)`. The default policy now preserves
+orthographic projections (scaling horizontal bounds to match the aspect ratio)
+and leaves asymmetric or custom projection matrices untouched instead of
+overwriting them with a perspective lens.
+
 #### Instance buffers for renderables
 
 `RenderableBuilder.instances(count, buffer: ...)` draws a renderable's instances
