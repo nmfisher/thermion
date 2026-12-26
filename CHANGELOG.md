@@ -30,6 +30,15 @@ Earlier entries are consolidated. [Original detailed history](https://github.com
 
 ### Added
 
+#### Coalesced camera input and inversion options
+
+`OrbitInputHandlerDelegate` and `FreeFlightInputHandlerDelegateV2` now coalesce
+pointer, touch, and scroll deltas and apply them once at the start of the next
+frame on the view's active camera (direct `OrbitInputHandlerDelegate(view)`
+construction without an `app` retains immediate updates). `InputSensitivityOptions`
+adds opt-in `invertY`, `invertPinch`, and `invertZoom` flags (all `false` by
+default).
+
 #### Per-camera resize policies
 
 `ThermionViewer.setCameraResizePolicy(camera, policy)` configures how
@@ -67,6 +76,13 @@ picture-in-picture tiles and side-by-side layouts; `setViewport(width, height)`
 returns the view to the full canvas. This goes through a new native job-thread
 function (`View_setViewportRectJobThread`), so web apps need a web engine built
 from this change or later: the published engine does not contain it.
+
+### Fixed
+
+- Fixed a camera jump in `OrbitInputHandlerDelegate` when lifting a second finger
+  during pinch-to-zoom, clamped `_radius` to `[minZoomDistance, maxZoomDistance]`
+  to prevent zoom dead-zone debt, and ignored degenerate (`<= 0.01` / non-finite)
+  pinch scales.
 
 ### Known issues
 

@@ -6,6 +6,10 @@ import '../../input.dart';
 
 class OrbitInputHandlerDelegate extends InputHandlerDelegate {
   final View view;
+
+  /// When supplied, apply accumulated input on the app's next frame.
+  final FilamentApp? app;
+  bool _disposed = false;
   final InputSensitivityOptions sensitivity;
   final Vector3 targetPoint;
   final double minZoomDistance;
@@ -13,19 +17,29 @@ class OrbitInputHandlerDelegate extends InputHandlerDelegate {
   final worldUp = Vector3(0, 1, 0);
 
   double _radius;
-  double _radiusScaleFactor = 1.0;
+  double _lastPinchScale = 1.0;
+  int _lastPointerCount = 1;
+  double _pendingScale = 1.0;
+  double _pendingRadius = 0;
+  double _pendingAzimuth = 0;
+  double _pendingElevation = 0;
+  Future<void>? _applying;
   double _azimuth; // Angle around worldUp (Y-axis), in radians
   double _elevation; // Angle above the XZ plane (around local X-axis), in radians
 
-  bool _isInitialized = false;
+  ThermionEntity? _orbitCameraEntity;
   bool _isMouseDown = false;
 
   Vector2? _lastPointerPosition;
 
   final bool moveOnHover;
 
+  /// When [viewer] is supplied, pending input is discarded before [viewer]
+  /// destroys its cameras and [view], even if this delegate is not disposed.
   OrbitInputHandlerDelegate(
     this.view, {
+    this.app,
+    ThermionViewer? viewer,
     this.sensitivity = const InputSensitivityOptions(),
     Vector3? targetPoint,
     this.minZoomDistance = 1.0,
@@ -34,7 +48,23 @@ class OrbitInputHandlerDelegate extends InputHandlerDelegate {
   }) : targetPoint = targetPoint ?? Vector3.zero(),
        _radius = (minZoomDistance + maxZoomDistance) / 2, // Initial default radius
        _azimuth = 0.0,
-       _elevation = math.pi / 4;
+       _elevation = math.pi / 4 {
+    final app = this.app;
+    if (app != null) {
+      if (viewer != null) {
+        try {
+          viewer.onDispose(dispose);
+        } on ViewerDisposedException {
+          _disposed = true;
+        }
+      }
+      if (!_disposed) {
+        unawaited(app.registerRequestFrameHook(_applyPending));
+      }
+    }
+  }
+
+  bool get _hasPending => _pendingAzimuth != 0 || _pendingElevation != 0 || _pendingRadius != 0 || _pendingScale != 1.0;
 
   Future<void> _initializeFromCamera(Camera activeCamera) async {
     final currentModelMatrix = await activeCamera.getModelMatrix();
@@ -76,36 +106,23 @@ class OrbitInputHandlerDelegate extends InputHandlerDelegate {
       referenceAzimuthVector = (referenceAzimuthVector - worldUp * referenceAzimuthVector.dot(worldUp)).normalized();
 
       _azimuth = math.atan2(
-        projectionOnPlane.cross(referenceAzimuthVector).dot(worldUp),
+        referenceAzimuthVector.cross(projectionOnPlane).dot(worldUp),
         projectionOnPlane.dot(referenceAzimuthVector),
       );
     }
     _elevation = _elevation.clamp(-math.pi / 2 + 0.01, math.pi / 2 - 0.01); // Clamp elevation
-    _isInitialized = true;
+    _orbitCameraEntity = activeCamera.getEntity();
   }
 
   @override
   Future<void> handle(List<InputEvent> events) async {
-    final activeCamera = await view.getCamera();
-    if (activeCamera == null) {
-      _isInitialized = false;
-      _isMouseDown = false;
-      _lastPointerPosition = null;
-      return;
-    }
-
-    if (!_isInitialized) {
-      await _initializeFromCamera(activeCamera);
-    }
-
-    double deltaAzimuth = 0;
-    double deltaElevation = 0;
-    double deltaRadius = 0;
-
+    if (_disposed) return;
+    final ySign = sensitivity.invertY ? 1.0 : -1.0;
+    final zoomSign = sensitivity.invertZoom ? -1.0 : 1.0;
     for (final event in events) {
       switch (event) {
         case ScrollEvent(delta: final scrollDelta):
-          deltaRadius += sensitivity.scrollWheelSensitivity * scrollDelta;
+          _pendingRadius += zoomSign * sensitivity.scrollWheelSensitivity * scrollDelta;
           break;
 
         case MouseEvent(
@@ -136,8 +153,8 @@ class OrbitInputHandlerDelegate extends InputHandlerDelegate {
               if (_isMouseDown && _lastPointerPosition != null) {
                 final dragDelta = localPosition - _lastPointerPosition!;
                 // X-drag affects azimuth, Y-drag affects elevation
-                deltaAzimuth -= dragDelta.x * sensitivity.mouseSensitivity; // Invert X for natural feel
-                deltaElevation -= dragDelta.y * sensitivity.mouseSensitivity; // Invert Y for natural feel
+                _pendingAzimuth -= dragDelta.x * sensitivity.mouseSensitivity; // Invert X for natural feel
+                _pendingElevation += ySign * dragDelta.y * sensitivity.mouseSensitivity;
                 _lastPointerPosition = localPosition;
               } else if (type == MouseEventType.hover) {
                 // Allow hover to set initial if not dragging
@@ -155,39 +172,87 @@ class OrbitInputHandlerDelegate extends InputHandlerDelegate {
           }
           break;
 
+        case ScaleStartEvent(numPointers: final numPointers):
+          _lastPinchScale = 1.0;
+          _lastPointerCount = numPointers;
         case ScaleUpdateEvent(
           numPointers: final numPointers,
           scale: final scaleFactor,
           localFocalPoint: _,
           localFocalPointDelta: final localFocalPointDelta,
         ):
-          if (numPointers == 1) {
-            deltaAzimuth -= localFocalPointDelta!.$1 * sensitivity.touchSensitivity;
-            deltaElevation -= localFocalPointDelta.$2 * sensitivity.touchSensitivity;
+          final cameFromMultiTouch = _lastPointerCount >= 2;
+          _lastPointerCount = numPointers;
+          if (numPointers >= 2) {
+            // Ignore degenerate pinch scales (e.g. overlapping fingers with 0 span).
+            if (scaleFactor.isFinite && scaleFactor > 0.01) {
+              // Flutter reports cumulative scale. Compose this increment with
+              // scroll deltas in event order, even across frame boundaries.
+              final ratio = scaleFactor / _lastPinchScale;
+              final effectiveRatio = sensitivity.invertPinch ? 1.0 / ratio : ratio;
+              _pendingScale *= effectiveRatio;
+              _pendingRadius *= effectiveRatio;
+              _lastPinchScale = scaleFactor;
+            }
           } else {
-            _radiusScaleFactor = scaleFactor;
+            _lastPinchScale = 1.0;
+            // Ignore the first single-pointer delta right after lifting a second
+            // finger, when Flutter's focal point jumps.
+            final delta = localFocalPointDelta;
+            if (delta != null && !cameFromMultiTouch) {
+              _pendingAzimuth -= delta.$1 * sensitivity.touchSensitivity;
+              _pendingElevation += ySign * delta.$2 * sensitivity.touchSensitivity;
+            }
           }
         case ScaleEndEvent():
-          _radius *= _radiusScaleFactor;
-          _radiusScaleFactor = 1.0;
+          _lastPinchScale = 1.0;
+          _lastPointerCount = 1;
         default:
           break;
       }
     }
 
-    if (deltaAzimuth == 0 && deltaElevation == 0 && deltaRadius == 0 && _radiusScaleFactor == 1.0) {
+    if (app == null) {
+      await _applyPending();
+    }
+  }
+
+  Future<void> _applyPending() async {
+    while (_applying != null) {
+      await _applying;
+    }
+    if (_disposed || !_hasPending) return;
+
+    final update = _updateCamera(_pendingAzimuth, _pendingElevation, _pendingRadius, _pendingScale);
+    _pendingAzimuth = _pendingElevation = _pendingRadius = 0;
+    _pendingScale = 1.0;
+    _applying = update;
+    try {
+      await update;
+    } finally {
+      _applying = null;
+    }
+  }
+
+  Future<void> _updateCamera(double azimuth, double elevation, double radiusDelta, double scale) async {
+    final Camera? activeCamera = await view.getCamera();
+    if (activeCamera == null) {
+      _orbitCameraEntity = null;
+      _isMouseDown = false;
+      _lastPointerPosition = null;
+      _lastPinchScale = 1.0;
+      _lastPointerCount = 1;
       return;
     }
+    if (_orbitCameraEntity != activeCamera.getEntity()) await _initializeFromCamera(activeCamera);
 
-    _azimuth += deltaAzimuth;
-    _elevation += deltaElevation;
-    _radius += deltaRadius;
-
-    var radius = _radius * _radiusScaleFactor;
+    _azimuth += azimuth;
+    _elevation += elevation;
+    _radius = (_radius * scale + radiusDelta).clamp(minZoomDistance, maxZoomDistance);
+    final radius = _radius;
 
     // Clamp parameters
     _elevation = _elevation.clamp(-math.pi / 2 + 0.01, math.pi / 2 - 0.01); // Prevent gimbal lock at poles
-    radius = radius.clamp(minZoomDistance, maxZoomDistance);
     _azimuth = _azimuth % (2 * math.pi); // Keep azimuth within 0-2PI range (optional)
 
     final double xOffset = radius * math.cos(_elevation) * math.sin(_azimuth);
@@ -213,5 +278,21 @@ class OrbitInputHandlerDelegate extends InputHandlerDelegate {
     final modelMatrix = makeViewMatrix(cameraPosition, targetPoint, worldUp)..invert();
 
     await activeCamera.setModelMatrix(modelMatrix);
+  }
+
+  /// Discards pending input, unregisters the frame hook and waits for any
+  /// camera update in progress. Viewer disposal does this automatically when
+  /// the delegate was created with a viewer.
+  @override
+  Future<void> dispose() async {
+    if (_disposed) {
+      await _applying;
+      return;
+    }
+    _disposed = true;
+    _pendingAzimuth = _pendingElevation = _pendingRadius = 0;
+    _pendingScale = 1.0;
+    await app?.unregisterRequestFrameHook(_applyPending);
+    await _applying;
   }
 }
