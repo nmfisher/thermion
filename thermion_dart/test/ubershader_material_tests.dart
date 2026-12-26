@@ -22,6 +22,7 @@ void main() async {
         await materialInstance.setParameterFloat4("baseColorFactor", 0.0, 1.0, 0.0, 1.0);
         await materialInstance.setParameterInt("baseColorIndex", -1);
         await testHelper.capture(viewer.view, "ubershader_material_base_color");
+        await viewer.destroyAsset(cube);
         await materialInstance.destroy();
       },
       bg: kRed,
@@ -201,7 +202,7 @@ void main() async {
         await ubershader.setMetallicFactor(0.0);
         await ubershader.setRoughnessFactor(1.0);
 
-        await viewer.createGeometry(
+        final cube = await viewer.createGeometry(
           GeometryUtils.cube(normals: true, uvs: true),
           materialInstances: [ubershader.materialInstance],
         );
@@ -211,6 +212,7 @@ void main() async {
         // Verify the underlying instance is accessible
         expect(ubershader.materialInstance, isNotNull);
 
+        await viewer.destroyAsset(cube);
         await ubershader.materialInstance.destroy();
       },
       bg: kRed,
