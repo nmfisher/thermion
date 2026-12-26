@@ -1,20 +1,26 @@
 import 'dart:async';
 import 'dart:math' show pi;
+
 import 'package:thermion_dart/src/filament/src/implementation/ffi_indirect_light.dart';
 import 'package:thermion_dart/src/filament/src/implementation/ffi_ktx1_bundle.dart';
 import 'package:thermion_dart/src/filament/src/implementation/ffi_skybox.dart';
 import 'package:thermion_dart/src/filament/src/implementation/ffi_texture.dart';
 import 'package:thermion_dart/src/filament/src/interface/scene.dart';
+
 import '../../../../filament/src/implementation/grid_overlay.dart';
+
 import 'package:thermion_dart/thermion_dart.dart';
+
 import '../../../../filament/src/implementation/ffi_asset.dart';
 import '../../../../filament/src/implementation/ffi_scene.dart';
 import '../../../../filament/src/implementation/ffi_filament_app.dart';
+
 import 'package:vector_math/vector_math_64.dart' as v64;
 import 'package:logging/logging.dart';
 
 import '../../../../filament/src/implementation/ffi_camera.dart';
 import '../../../../filament/src/interface/defaults.dart';
+import '../../camera_resize_policy.dart';
 
 const FILAMENT_ASSET_ERROR = 0;
 
@@ -46,28 +52,45 @@ class ThermionViewerFFI extends ThermionViewer {
     _initialize();
   }
 
-  //
+  @override
   Future setViewport(int width, int height) async {
-    await view.setViewport(width.toInt(), height.toInt());
-
-    for (final camera in _cameras) {
-      var near = await camera.getNear();
-      if (near.abs() < 0.000001) {
-        near = kNear;
-      }
-      var far = await camera.getCullingFar();
-      if (far.abs() < 0.000001) {
-        far = kFar;
-      }
-
-      var aspect = width.toDouble() / height.toDouble();
-      var focalLength = await camera.getFocalLength();
-      if (focalLength.abs() < 0.1) {
-        focalLength = kFocalLength;
-      }
-      await camera.setLensProjection(near: near, far: far, aspect: aspect, focalLength: focalLength);
+    if (width <= 0) {
+      throw ArgumentError.value(width, 'width', 'must be positive');
+    }
+    if (height <= 0) {
+      throw ArgumentError.value(height, 'height', 'must be positive');
+    }
+    await view.setViewport(width, height);
+    for (final camera in _cameras.toList()) {
+      await _applyResizePolicy(camera, width, height);
+    }
+    final activeCamera = await view.getCamera();
+    if (activeCamera != null && !_cameras.contains(activeCamera)) {
+      await _applyResizePolicy(activeCamera, width, height);
     }
   }
+
+  Future<void> _applyResizePolicy(Camera camera, int width, int height) async {
+    try {
+      await applyCameraResizePolicy(getCameraResizePolicy(camera), camera, width, height);
+    } catch (error, stackTrace) {
+      _logger.warning('Failed to apply resize policy to camera ${camera.getEntity()}', error, stackTrace);
+    }
+  }
+
+  @override
+  void setCameraResizePolicy(Camera camera, CameraResizePolicy policy) {
+    final entity = camera.getEntity();
+    if (policy == CameraResizePolicy.preserveVertical) {
+      _cameraResizePolicies.remove(entity);
+    } else {
+      _cameraResizePolicies[entity] = policy;
+    }
+  }
+
+  @override
+  CameraResizePolicy getCameraResizePolicy(Camera camera) =>
+      _cameraResizePolicies[camera.getEntity()] ?? CameraResizePolicy.preserveVertical;
 
   Future _initialize() async {
     view = await _app.createView(createScene: true);
@@ -182,6 +205,7 @@ class ThermionViewerFFI extends ThermionViewer {
       await _serializeSceneResourceOperation(_disposeSceneResources);
     } finally {
       _onDispose.clear();
+      _cameraResizePolicies.clear();
       _lifecycle = _ViewerLifecycle.disposed;
     }
   }
@@ -639,6 +663,8 @@ class ThermionViewerFFI extends ThermionViewer {
   // NativeHandle.hashCode calls getNativeHandle(), which throws after destruction.
   final _assets = Set<ThermionAsset>.identity();
   final _cameras = <Camera>{};
+  // View.getCamera() can return a new Dart wrapper for the same camera entity.
+  final _cameraResizePolicies = <ThermionEntity, CameraResizePolicy>{};
 
   bool _ownsAsset(ThermionAsset asset) {
     // Only owners are stored in _assets. Their instances have the same viewer ownership.
@@ -1012,8 +1038,10 @@ class ThermionViewerFFI extends ThermionViewer {
 
   //
   Future destroyCamera(FFICamera camera) async {
+    final entity = camera.getEntity();
     await camera.destroy();
     _cameras.remove(camera);
+    _cameraResizePolicies.remove(entity);
   }
 
   //
