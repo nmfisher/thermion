@@ -23,6 +23,10 @@ Earlier entries are consolidated. [Original detailed history](https://github.com
   `setProjectionFromVerticalFieldOfView` now throw a `FormatException` when
   `far` is not greater than `near`, instead of passing the planes to Filament's
   native precondition check.
+- `View.getCamera()` now returns `Future<Camera?>`, which is null when the view
+  has no camera attached. Previously it wrapped a dangling native reference.
+  `ThermionViewer.getActiveCamera()` still returns `Future<Camera>` and throws a
+  `StateError` when no camera is attached.
 
 ### Added
 
