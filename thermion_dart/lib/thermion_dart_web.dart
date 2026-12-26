@@ -20,7 +20,7 @@ import 'src/web/gpu_device.dart';
 import 'src/web/offscreen_swapchain.dart' as offscreen;
 
 export 'src/web/gpu_device.dart' show GPUDevice;
-export 'src/web/canvas_viewport.dart' show WebCanvasViewport;
+export 'src/web/canvas_viewport.dart' show CanvasSizeResolver, WebCanvasViewport, setCanvasDrawingBufferSize;
 
 extension ThermionWebFilamentApp on FilamentApp {
   /// The browser `GPUDevice` driving this engine's WebGPU backend, or null
