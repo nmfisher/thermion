@@ -5,6 +5,37 @@ import 'package:thermion_dart/src/filament/src/implementation/ffi_texture.dart';
 import 'package:thermion_dart/src/filament/src/implementation/ffi_vertex_buffer.dart';
 import 'package:thermion_dart/thermion_dart.dart';
 
+/// Cached reflection metadata for a single native `filament::Material`.
+class MaterialReflectionCache {
+  MaterialReflectionCache({required this.name, required this.parameters})
+    : byName = {for (final p in parameters) p.name: p};
+
+  final String name;
+  final List<MaterialParameterInfo> parameters;
+  final Map<String, MaterialParameterInfo> byName;
+
+  /// `(parameterName, setterKind)` pairs already validated against [byName].
+  final Set<(String, MaterialParameterSetterKind)> validated = {};
+}
+
+enum MaterialParameterSetterKind {
+  float('float', MaterialParameterType.float),
+  float2('float2', MaterialParameterType.float2),
+  float3('float3', MaterialParameterType.float3),
+  float3Array('float3[]', MaterialParameterType.float3),
+  float4('float4', MaterialParameterType.float4),
+  integer('int', MaterialParameterType.integer),
+  boolean('bool', MaterialParameterType.boolean),
+  mat3('mat3', MaterialParameterType.mat3),
+  mat4('mat4', MaterialParameterType.mat4),
+  texture('sampler', null);
+
+  const MaterialParameterSetterKind(this.displayName, this.uniformType);
+
+  final String displayName;
+  final MaterialParameterType? uniformType;
+}
+
 /// Allocates [name] as a native UTF-8 string for the duration of one
 /// synchronous native call, then releases it (free on native, stackRestore on
 /// wasm, where toNativeUtf8 is a stack allocation). [body] must be synchronous
@@ -82,9 +113,20 @@ class FFIMaterial extends Material<Pointer<TMaterial>> {
   }
 
   Future destroy() async {
+    (_app as FFIFilamentApp).evictMaterialMetadata(pointer);
     await withVoidCallback((requestId, cb) {
-      Engine_destroyMaterialJobThread((_app as FFIFilamentApp).jobThreadHandle, _app.engine, pointer, requestId, cb);
+      Engine_destroyMaterialJobThread(_app.jobThreadHandle, _app.engine, pointer, requestId, cb);
     });
+  }
+
+  @override
+  Future<String> getName() async {
+    return (_app as FFIFilamentApp).reflectMaterial(pointer).name;
+  }
+
+  @override
+  Future<List<MaterialParameterInfo>> getParameters() async {
+    return (_app as FFIFilamentApp).reflectMaterial(pointer).parameters;
   }
 
   @override
@@ -108,10 +150,66 @@ class FFIMaterialInstance extends MaterialInstance<Pointer<TMaterialInstance>> {
 
   final FilamentApp _app;
 
+  Pointer<TMaterial>? _cachedMaterialPtr;
+
   FFIMaterialInstance(this.pointer, this._app) {
     if (pointer == nullptr) {
       throw Exception("MaterialInstance not found");
     }
+  }
+
+  void _validateParameter(String name, MaterialParameterSetterKind setter, {int? arrayLength}) {
+    final ffiApp = _app as FFIFilamentApp;
+    if (!ffiApp.validateMaterialParameters) {
+      return;
+    }
+    final materialPtr = _cachedMaterialPtr ??= MaterialInstance_getMaterial(pointer);
+    if (materialPtr == nullptr) {
+      return;
+    }
+    final meta = ffiApp.reflectMaterial(materialPtr);
+    final key = (name, setter);
+    if (meta.validated.contains(key)) {
+      if (arrayLength != null) {
+        final param = meta.byName[name]!;
+        if (arrayLength > param.count) {
+          throw ArgumentError(
+            'Material "${meta.name}" parameter "$name" has capacity ${param.count}, '
+            'but received $arrayLength elements.',
+          );
+        }
+      }
+      return;
+    }
+
+    final param = meta.byName[name];
+    if (param == null) {
+      final known = meta.parameters.map((p) => p.name).toList()..sort();
+      final hint = known.isEmpty ? ' (material declares no parameters)' : ' (available: ${known.join(', ')})';
+      throw ArgumentError('Material "${meta.name}" has no parameter named "$name"$hint.');
+    }
+
+    final bool matches;
+    if (setter == MaterialParameterSetterKind.texture) {
+      matches = param.isSampler;
+    } else {
+      matches = !param.isSampler && !param.isSubpass && param.type == setter.uniformType;
+    }
+    if (!matches) {
+      throw ArgumentError(
+        'Material "${meta.name}" parameter "$name" expects ${param.typeDescription}, '
+        'but ${setter.displayName} was supplied.',
+      );
+    }
+
+    if (arrayLength != null && arrayLength > param.count) {
+      throw ArgumentError(
+        'Material "${meta.name}" parameter "$name" has capacity ${param.count}, '
+        'but received $arrayLength elements.',
+      );
+    }
+
+    meta.validated.add(key);
   }
 
   Future setDoubleSided(bool doubleSided) async {
@@ -130,21 +228,25 @@ class FFIMaterialInstance extends MaterialInstance<Pointer<TMaterialInstance>> {
 
   @override
   Future setParameterFloat(String name, double value) async {
+    _validateParameter(name, MaterialParameterSetterKind.float);
     _withParameterName(name, (ptr) => MaterialInstance_setParameterFloat(pointer, ptr, value));
   }
 
   @override
   Future setParameterFloat2(String name, double x, double y) async {
+    _validateParameter(name, MaterialParameterSetterKind.float2);
     _withParameterName(name, (ptr) => MaterialInstance_setParameterFloat2(pointer, ptr, x, y));
   }
 
   @override
   Future setParameterFloat3(String name, double x, double y, double z) async {
+    _validateParameter(name, MaterialParameterSetterKind.float3);
     _withParameterName(name, (ptr) => MaterialInstance_setParameterFloat3(pointer, ptr, x, y, z));
   }
 
   @override
   Future setParameterFloat3Array(String name, List<Vector3> array) async {
+    _validateParameter(name, MaterialParameterSetterKind.float3Array, arrayLength: array.length);
     final data = Float64List(array.length * 3);
     int i = 0;
     for (final item in array) {
@@ -165,11 +267,13 @@ class FFIMaterialInstance extends MaterialInstance<Pointer<TMaterialInstance>> {
 
   @override
   Future setParameterFloat4(String name, double x, double y, double z, double w) async {
+    _validateParameter(name, MaterialParameterSetterKind.float4);
     _withParameterName(name, (ptr) => MaterialInstance_setParameterFloat4(pointer, ptr, x, y, z, w));
   }
 
   @override
   Future setParameterInt(String name, int value) async {
+    _validateParameter(name, MaterialParameterSetterKind.integer);
     _withParameterName(name, (ptr) => MaterialInstance_setParameterInt(pointer, ptr, value));
   }
 
@@ -258,6 +362,7 @@ class FFIMaterialInstance extends MaterialInstance<Pointer<TMaterialInstance>> {
 
   @override
   Future setParameterTexture(String name, covariant FFITexture texture, covariant FFITextureSampler sampler) async {
+    _validateParameter(name, MaterialParameterSetterKind.texture);
     _withParameterName(
       name,
       (ptr) => MaterialInstance_setParameterTexture(pointer, ptr, texture.pointer, sampler.pointer),
@@ -266,11 +371,13 @@ class FFIMaterialInstance extends MaterialInstance<Pointer<TMaterialInstance>> {
 
   @override
   Future setParameterBool(String name, bool value) async {
+    _validateParameter(name, MaterialParameterSetterKind.boolean);
     _withParameterName(name, (ptr) => MaterialInstance_setParameterBool(pointer, ptr, value));
   }
 
   @override
   Future setParameterMat3(String name, Matrix3 matrix) async {
+    _validateParameter(name, MaterialParameterSetterKind.mat3);
     _withParameterName(name, (ptr) => MaterialInstance_setParameterMat3(pointer, ptr, matrix.storage.address));
 
     if (FILAMENT_WASM) {
@@ -280,6 +387,7 @@ class FFIMaterialInstance extends MaterialInstance<Pointer<TMaterialInstance>> {
 
   @override
   Future setParameterMat4(String name, Matrix4 matrix) async {
+    _validateParameter(name, MaterialParameterSetterKind.mat4);
     _withParameterName(name, (ptr) => MaterialInstance_setParameterMat4(pointer, ptr, matrix.storage.address));
   }
 

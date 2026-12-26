@@ -168,6 +168,17 @@ abstract class FilamentApp<T> {
   int getMaxAutomaticInstances();
   void setAutomaticInstancingEnabled(bool enabled);
 
+  /// When `true`, [MaterialInstance] parameter setters validate parameter names
+  /// and types against cached material reflection metadata before calling into
+  /// Filament, throwing a descriptive [ArgumentError] instead of triggering a
+  /// fatal native precondition abort.
+  ///
+  /// Defaults to `false`. Reflected metadata is cached per [Material] and each
+  /// valid `(name, setter)` pair is checked on first use so steady-state frame
+  /// updates avoid repeated native reflection calls.
+  bool get validateMaterialParameters;
+  set validateMaterialParameters(bool enabled);
+
   //
   Future<Uint8List> loadResource(String uri);
 

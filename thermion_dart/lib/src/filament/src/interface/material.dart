@@ -197,8 +197,120 @@ enum UserVariantFilterBit {
   }
 }
 
+/// Uniform parameter type declared in a [Material], mirroring
+/// `filament::backend::UniformType` (order matches native ordinals).
+enum MaterialParameterType {
+  boolean('bool'),
+  bool2('bool2'),
+  bool3('bool3'),
+  bool4('bool4'),
+  float('float'),
+  float2('float2'),
+  float3('float3'),
+  float4('float4'),
+  integer('int'),
+  int2('int2'),
+  int3('int3'),
+  int4('int4'),
+  uint('uint'),
+  uint2('uint2'),
+  uint3('uint3'),
+  uint4('uint4'),
+  mat3('mat3'),
+  mat4('mat4'),
+  struct('struct');
+
+  const MaterialParameterType(this.displayName);
+
+  /// GLSL/Filament name for this uniform type (e.g. `'float4'`, `'int'`).
+  final String displayName;
+}
+
+/// Requested shader precision for a [Material] parameter, mirroring
+/// `filament::backend::Precision` (order matches native ordinals).
+enum MaterialParameterPrecision { low, medium, high, defaultPrecision }
+
+/// Reflected metadata for a single parameter declared on a [Material].
+class MaterialParameterInfo {
+  /// Parameter name as declared in the `.mat` file.
+  final String name;
+
+  /// Whether this parameter is a texture sampler.
+  final bool isSampler;
+
+  /// Whether this parameter is a subpass input.
+  final bool isSubpass;
+
+  /// Uniform type when neither [isSampler] nor [isSubpass] is true.
+  final MaterialParameterType? type;
+
+  /// Sampler type when [isSampler] is true.
+  final TextureSamplerType? samplerType;
+
+  /// Array length (`1` for non-array parameters).
+  final int count;
+
+  /// Requested precision for this parameter.
+  final MaterialParameterPrecision precision;
+
+  const MaterialParameterInfo({
+    required this.name,
+    required this.isSampler,
+    required this.isSubpass,
+    this.type,
+    this.samplerType,
+    required this.count,
+    required this.precision,
+  });
+
+  /// Human-readable description of this parameter's type (e.g. `'float4'`,
+  /// `'float3[8]'`, `'sampler2d'`).
+  String get typeDescription {
+    if (isSampler) {
+      return switch (samplerType) {
+        TextureSamplerType.SAMPLER_2D => 'sampler2d',
+        TextureSamplerType.SAMPLER_2D_ARRAY => 'sampler2dArray',
+        TextureSamplerType.SAMPLER_CUBEMAP => 'samplerCubemap',
+        TextureSamplerType.SAMPLER_EXTERNAL => 'samplerExternal',
+        TextureSamplerType.SAMPLER_3D => 'sampler3d',
+        TextureSamplerType.SAMPLER_CUBEMAP_ARRAY => 'samplerCubemapArray',
+        null => 'sampler',
+      };
+    }
+    if (isSubpass) {
+      return 'subpassInput';
+    }
+    final base = type?.displayName ?? 'unknown';
+    return count > 1 ? '$base[$count]' : base;
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is MaterialParameterInfo &&
+          name == other.name &&
+          isSampler == other.isSampler &&
+          isSubpass == other.isSubpass &&
+          type == other.type &&
+          samplerType == other.samplerType &&
+          count == other.count &&
+          precision == other.precision;
+
+  @override
+  int get hashCode => Object.hash(name, isSampler, isSubpass, type, samplerType, count, precision);
+
+  @override
+  String toString() => 'MaterialParameterInfo(name: $name, type: $typeDescription, precision: ${precision.name})';
+}
+
 abstract class Material<T> extends NativeHandle<T> {
   Future<MaterialInstance> createInstance();
+
+  /// Returns the material's declared name.
+  Future<String> getName();
+
+  /// Returns reflected metadata for every parameter declared by this material.
+  Future<List<MaterialParameterInfo>> getParameters();
 
   /// Asynchronously compiles this material's shaders for [variants] so later
   /// renders do not stall on shader compilation.

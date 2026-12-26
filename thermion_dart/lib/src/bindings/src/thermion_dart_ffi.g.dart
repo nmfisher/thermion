@@ -2616,6 +2616,9 @@ external int MaterialCompiler_getPackageSize(ffi.Pointer<TMaterialCompilerPackag
 @ffi.Native<ffi.Uint8 Function()>(isLeaf: true)
 external int MaterialCompiler_isSupported();
 
+@ffi.Native<ffi.Pointer<TMaterial> Function(ffi.Pointer<TMaterialInstance>)>(isLeaf: true)
+external ffi.Pointer<TMaterial> MaterialInstance_getMaterial(ffi.Pointer<TMaterialInstance> tMaterialInstance);
+
 @ffi.Native<ffi.Uint32 Function(ffi.Pointer<TMaterialInstance>)>(isLeaf: true)
 external int MaterialInstance_getRequiredAttributes(ffi.Pointer<TMaterialInstance> materialInstance);
 
@@ -3175,6 +3178,9 @@ external int Material_getBlendingMode(ffi.Pointer<TMaterial> material);
 @ffi.Native<ffi.UnsignedInt Function(ffi.Pointer<TMaterial>)>(isLeaf: true)
 external int Material_getFeatureLevel(ffi.Pointer<TMaterial> tMaterial);
 
+@ffi.Native<ffi.Pointer<ffi.Char> Function(ffi.Pointer<TMaterial>)>(isLeaf: true)
+external ffi.Pointer<ffi.Char> Material_getName(ffi.Pointer<TMaterial> tMaterial);
+
 /// Reads the material format version, or returns -1 for an invalid chunk layout
 /// or a missing, duplicate, or incorrectly sized MAT_VERS chunk.
 /// Checks chunk boundaries without parsing their payloads. A nonnegative result
@@ -3182,6 +3188,16 @@ external int Material_getFeatureLevel(ffi.Pointer<TMaterial> tMaterial);
 /// Reads synchronously and does not retain data. No engine is required.
 @ffi.Native<ffi.Int64 Function(ffi.Pointer<ffi.Uint8>, ffi.Size)>(isLeaf: true)
 external int Material_getPackageVersion(ffi.Pointer<ffi.Uint8> data, int length);
+
+@ffi.Native<ffi.Size Function(ffi.Pointer<TMaterial>)>(isLeaf: true)
+external int Material_getParameterCount(ffi.Pointer<TMaterial> tMaterial);
+
+@ffi.Native<ffi.Size Function(ffi.Pointer<TMaterial>, ffi.Pointer<TMaterialParameterInfo>, ffi.Size)>(isLeaf: true)
+external int Material_getParameters(
+  ffi.Pointer<TMaterial> tMaterial,
+  ffi.Pointer<TMaterialParameterInfo> outParameters,
+  int count,
+);
 
 /// Material package format version expected by the linked Filament build.
 /// This is distinct from the Filament release version.
@@ -7149,6 +7165,25 @@ final class TMaterialBuilder extends ffi.Opaque {}
 final class TMaterialCompilerPackage extends ffi.Opaque {}
 
 final class TMaterialInstance extends ffi.Opaque {}
+
+final class TMaterialParameterInfo extends ffi.Struct {
+  external ffi.Pointer<ffi.Char> name;
+
+  @ffi.Bool()
+  external bool isSampler;
+
+  @ffi.Bool()
+  external bool isSubpass;
+
+  @ffi.Uint8()
+  external int type;
+
+  @ffi.Uint32()
+  external int count;
+
+  @ffi.Uint8()
+  external int precision;
+}
 
 final class TMaterialProvider extends ffi.Opaque {}
 

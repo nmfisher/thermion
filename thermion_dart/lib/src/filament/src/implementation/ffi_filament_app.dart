@@ -583,6 +583,77 @@ class FFIFilamentApp extends FilamentApp<Pointer> {
     }
 
     _onDestroy.clear();
+    _materialMetadataCache.clear();
+  }
+
+  bool _validateMaterialParameters = false;
+
+  @override
+  bool get validateMaterialParameters => _validateMaterialParameters;
+
+  @override
+  set validateMaterialParameters(bool enabled) {
+    _validateMaterialParameters = enabled;
+  }
+
+  final _materialMetadataCache = <int, MaterialReflectionCache>{};
+
+  MaterialReflectionCache reflectMaterial(Pointer<TMaterial> materialPtr) {
+    final existing = _materialMetadataCache[materialPtr.address];
+    if (existing != null) {
+      return existing;
+    }
+    final namePtr = Material_getName(materialPtr);
+    final materialName = namePtr == nullptr ? '<unnamed>' : namePtr.cast<Utf8>().toDartString();
+    final count = Material_getParameterCount(materialPtr);
+    final parameters = <MaterialParameterInfo>[];
+    if (count > 0) {
+      final out = allocate<TMaterialParameterInfo>(sizeOf<TMaterialParameterInfo>() * count);
+      if (out == nullptr) {
+        throw StateError('Failed to allocate parameter reflection buffer');
+      }
+      try {
+        final written = Material_getParameters(materialPtr, out, count);
+        for (var i = 0; i < written; i++) {
+          final entry = out[i];
+          final paramNamePtr = entry.name;
+          final paramName = paramNamePtr == nullptr ? '' : paramNamePtr.cast<Utf8>().toDartString();
+          final isSampler = entry.isSampler;
+          final isSubpass = entry.isSubpass;
+          final rawType = entry.type;
+          final rawPrecision = entry.precision;
+          parameters.add(
+            MaterialParameterInfo(
+              name: paramName,
+              isSampler: isSampler,
+              isSubpass: isSubpass,
+              type: (!isSampler && !isSubpass && rawType >= 0 && rawType < MaterialParameterType.values.length)
+                  ? MaterialParameterType.values[rawType]
+                  : null,
+              samplerType: (isSampler && rawType >= 0 && rawType < TextureSamplerType.values.length)
+                  ? TextureSamplerType.values[rawType]
+                  : null,
+              count: entry.count,
+              precision: (rawPrecision >= 0 && rawPrecision < MaterialParameterPrecision.values.length)
+                  ? MaterialParameterPrecision.values[rawPrecision]
+                  : MaterialParameterPrecision.defaultPrecision,
+            ),
+          );
+        }
+      } finally {
+        free(out);
+      }
+    }
+    final reflected = MaterialReflectionCache(
+      name: materialName,
+      parameters: List<MaterialParameterInfo>.unmodifiable(parameters),
+    );
+    _materialMetadataCache[materialPtr.address] = reflected;
+    return reflected;
+  }
+
+  void evictMaterialMetadata(Pointer<TMaterial> materialPtr) {
+    _materialMetadataCache.remove(materialPtr.address);
   }
 
   // If [asset] is actually an instance (i.e. was created via createInstance),

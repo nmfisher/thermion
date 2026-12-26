@@ -137,6 +137,23 @@ extern "C"
 	EMSCRIPTEN_KEEPALIVE TMaterial *Material_createWireframeMaterial(TEngine *tEngine);
 	EMSCRIPTEN_KEEPALIVE TMaterial *Material_createTranslationAxisMaterial(TEngine *tEngine);
 	EMSCRIPTEN_KEEPALIVE TMaterial *Material_createBoneOverlayMaterial(TEngine *tEngine);
+	struct TMaterialParameterInfo {
+		const char *name;
+		bool isSampler;
+		bool isSubpass;
+		uint8_t type;
+		uint32_t count;
+		uint8_t precision;
+	};
+	typedef struct TMaterialParameterInfo TMaterialParameterInfo;
+
+	EMSCRIPTEN_KEEPALIVE const char *Material_getName(TMaterial *tMaterial);
+	EMSCRIPTEN_KEEPALIVE TMaterial *MaterialInstance_getMaterial(TMaterialInstance *tMaterialInstance);
+	EMSCRIPTEN_KEEPALIVE size_t Material_getParameterCount(TMaterial *tMaterial);
+	EMSCRIPTEN_KEEPALIVE size_t Material_getParameters(
+		TMaterial *tMaterial,
+		TMaterialParameterInfo *outParameters,
+		size_t count);
 	EMSCRIPTEN_KEEPALIVE bool Material_hasParameter(TMaterial *tMaterial, const char *propertyName);
 	EMSCRIPTEN_KEEPALIVE uint32_t MaterialInstance_getRequiredAttributes(TMaterialInstance *materialInstance);
 	EMSCRIPTEN_KEEPALIVE bool MaterialInstance_isStencilWriteEnabled(TMaterialInstance *materialInstance);

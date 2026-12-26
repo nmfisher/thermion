@@ -220,6 +220,62 @@ namespace thermion
         }
 #endif
 
+        EMSCRIPTEN_KEEPALIVE const char *Material_getName(TMaterial *tMaterial) {
+            THERMION_ENGINE_API_GUARD;
+            if (!tMaterial) {
+                return nullptr;
+            }
+            auto *material = reinterpret_cast<filament::Material *>(tMaterial);
+            return material->getName();
+        }
+
+        EMSCRIPTEN_KEEPALIVE TMaterial *MaterialInstance_getMaterial(TMaterialInstance *tMaterialInstance) {
+            THERMION_ENGINE_API_GUARD;
+            if (!tMaterialInstance) {
+                return nullptr;
+            }
+            auto *instance = reinterpret_cast<filament::MaterialInstance *>(tMaterialInstance);
+            return reinterpret_cast<TMaterial *>(const_cast<filament::Material *>(instance->getMaterial()));
+        }
+
+        EMSCRIPTEN_KEEPALIVE size_t Material_getParameterCount(TMaterial *tMaterial) {
+            THERMION_ENGINE_API_GUARD;
+            if (!tMaterial) {
+                return 0;
+            }
+            auto *material = reinterpret_cast<filament::Material *>(tMaterial);
+            return material->getParameterCount();
+        }
+
+        EMSCRIPTEN_KEEPALIVE size_t Material_getParameters(
+            TMaterial *tMaterial,
+            TMaterialParameterInfo *outParameters,
+            size_t count) {
+            THERMION_ENGINE_API_GUARD;
+            if (!tMaterial || !outParameters || count == 0) {
+                return 0;
+            }
+            auto *material = reinterpret_cast<filament::Material *>(tMaterial);
+            std::vector<filament::Material::ParameterInfo> params(count);
+            const size_t written = material->getParameters(params.data(), count);
+            for (size_t i = 0; i < written; ++i) {
+                const auto &p = params[i];
+                outParameters[i].name = p.name;
+                outParameters[i].isSampler = p.isSampler;
+                outParameters[i].isSubpass = p.isSubpass;
+                if (p.isSampler) {
+                    outParameters[i].type = static_cast<uint8_t>(p.samplerType);
+                } else if (p.isSubpass) {
+                    outParameters[i].type = static_cast<uint8_t>(p.subpassType);
+                } else {
+                    outParameters[i].type = static_cast<uint8_t>(p.type);
+                }
+                outParameters[i].count = p.count;
+                outParameters[i].precision = static_cast<uint8_t>(p.precision);
+            }
+            return written;
+        }
+
         EMSCRIPTEN_KEEPALIVE bool Material_hasParameter(TMaterial *tMaterial, const char *propertyName) {
             THERMION_ENGINE_API_GUARD;
             auto *material = reinterpret_cast<filament::Material *>(tMaterial);

@@ -1316,6 +1316,7 @@ extension type GeneratedBindings(NativeLibrary _) implements JSObject {
   /// When 0, MaterialCompiler_compileMaterialSource returns null and callers
   /// should fall back to precompiled .filamat packages.
   external int _MaterialCompiler_isSupported();
+  external Pointer<TMaterial> _MaterialInstance_getMaterial(Pointer<TMaterialInstance> tMaterialInstance);
   external int _MaterialInstance_getRequiredAttributes(Pointer<TMaterialInstance> materialInstance);
   external int _MaterialInstance_getTransparencyMode(Pointer<TMaterialInstance> materialInstance);
   external int _MaterialInstance_isStencilWriteEnabled(Pointer<TMaterialInstance> materialInstance);
@@ -1576,6 +1577,7 @@ extension type GeneratedBindings(NativeLibrary _) implements JSObject {
   );
   external int _Material_getBlendingMode(Pointer<TMaterial> material);
   external int _Material_getFeatureLevel(Pointer<TMaterial> tMaterial);
+  external Pointer<Char> _Material_getName(Pointer<TMaterial> tMaterial);
 
   /// Reads the material format version, or returns -1 for an invalid chunk layout
   /// or a missing, duplicate, or incorrectly sized MAT_VERS chunk.
@@ -1583,6 +1585,12 @@ extension type GeneratedBindings(NativeLibrary _) implements JSObject {
   /// does not establish that the package is complete or valid for a given backend.
   /// Reads synchronously and does not retain data. No engine is required.
   external JSBigInt _Material_getPackageVersion(Pointer<Uint8> data, size_t length);
+  external size_t _Material_getParameterCount(Pointer<TMaterial> tMaterial);
+  external size_t _Material_getParameters(
+    Pointer<TMaterial> tMaterial,
+    Pointer<TMaterialParameterInfo> outParameters,
+    size_t count,
+  );
 
   /// Material package format version expected by the linked Filament build.
   /// This is distinct from the Filament release version.
@@ -6603,6 +6611,11 @@ int MaterialCompiler_isSupported() {
   return result;
 }
 
+Pointer<TMaterial> MaterialInstance_getMaterial(Pointer<TMaterialInstance> tMaterialInstance) {
+  final result = GeneratedBindings.instance._MaterialInstance_getMaterial(tMaterialInstance.cast());
+  return Pointer<TMaterial>(result);
+}
+
 int MaterialInstance_getRequiredAttributes(Pointer<TMaterialInstance> materialInstance) {
   final result = GeneratedBindings.instance._MaterialInstance_getRequiredAttributes(materialInstance.cast());
   return result;
@@ -7260,6 +7273,11 @@ int Material_getFeatureLevel(Pointer<TMaterial> tMaterial) {
   return result;
 }
 
+Pointer<Char> Material_getName(Pointer<TMaterial> tMaterial) {
+  final result = GeneratedBindings.instance._Material_getName(tMaterial.cast());
+  return Pointer<Char>(result);
+}
+
 /// Reads the material format version, or returns -1 for an invalid chunk layout
 /// or a missing, duplicate, or incorrectly sized MAT_VERS chunk.
 /// Checks chunk boundaries without parsing their payloads. A nonnegative result
@@ -7268,6 +7286,20 @@ int Material_getFeatureLevel(Pointer<TMaterial> tMaterial) {
 BigInt Material_getPackageVersion(Pointer<Uint8> data, Dartsize_t length) {
   final result = GeneratedBindings.instance._Material_getPackageVersion(data, length);
   return result.toDart;
+}
+
+Dartsize_t Material_getParameterCount(Pointer<TMaterial> tMaterial) {
+  final result = GeneratedBindings.instance._Material_getParameterCount(tMaterial.cast());
+  return result;
+}
+
+Dartsize_t Material_getParameters(
+  Pointer<TMaterial> tMaterial,
+  Pointer<TMaterialParameterInfo> outParameters,
+  Dartsize_t count,
+) {
+  final result = GeneratedBindings.instance._Material_getParameters(tMaterial.cast(), outParameters.cast(), count);
+  return result;
 }
 
 /// Material package format version expected by the linked Filament build.
@@ -14159,6 +14191,110 @@ final class TMaterialInstance extends Struct {
   }
 }
 
+extension TMaterialParameterInfoExt on Pointer<TMaterialParameterInfo> {
+  TMaterialParameterInfo toDart() {
+    return TMaterialParameterInfo(this);
+  }
+
+  TMaterialParameterInfo operator [](int index) {
+    return TMaterialParameterInfo(Pointer<TMaterialParameterInfo>(addr + index * TMaterialParameterInfo.byteSize));
+  }
+}
+
+final class TMaterialParameterInfo extends Struct {
+  Pointer<TMaterialParameterInfo> get address => super.address.cast();
+  static const int byteSize = 16;
+  Pointer<Char> get name {
+    final addr = Pointer<TMaterialParameterInfo>(this.address.addr + 0);
+    if (addr.addr % 4 != 0) {
+      final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
+      return Pointer<Char>(data.getUint32(addr.addr, Endian.little));
+    }
+    final value = NativeLibrary.instance.getValue(addr, '*');
+    return Pointer<Char>(value.toDartInt);
+  }
+
+  set name(Pointer<Char> val) {
+    final addr = Pointer<TMaterialParameterInfo>(this.address.addr + 0);
+    if (addr.addr % 4 != 0) {
+      final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
+      data.setUint32(addr.addr, val.addr, Endian.little);
+      return;
+    }
+    NativeLibrary.instance.setValue(addr, val.toJS, '*');
+  }
+
+  bool get isSampler {
+    final addr = Pointer<TMaterialParameterInfo>(this.address.addr + 4);
+    final value = NativeLibrary.instance.getValue(addr, 'i8');
+    return value.toDartInt == 1;
+  }
+
+  set isSampler(bool val) {
+    final addr = Pointer<TMaterialParameterInfo>(this.address.addr + 4);
+    NativeLibrary.instance.setValue(addr, (val ? 1 : 0).toJS, 'i8');
+  }
+
+  bool get isSubpass {
+    final addr = Pointer<TMaterialParameterInfo>(this.address.addr + 5);
+    final value = NativeLibrary.instance.getValue(addr, 'i8');
+    return value.toDartInt == 1;
+  }
+
+  set isSubpass(bool val) {
+    final addr = Pointer<TMaterialParameterInfo>(this.address.addr + 5);
+    NativeLibrary.instance.setValue(addr, (val ? 1 : 0).toJS, 'i8');
+  }
+
+  int get type {
+    final addr = Pointer<TMaterialParameterInfo>(this.address.addr + 6);
+    final value = NativeLibrary.instance.getValue(addr, 'i8').toDartInt;
+    return value;
+  }
+
+  set type(int val) {
+    final addr = Pointer<TMaterialParameterInfo>(this.address.addr + 6);
+    NativeLibrary.instance.setValue(addr, val.toJS, 'i8');
+  }
+
+  int get count {
+    final addr = Pointer<TMaterialParameterInfo>(this.address.addr + 8);
+    if (addr.addr % 4 != 0) {
+      final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
+      return data.getUint32(addr.addr, Endian.little);
+    }
+    final value = NativeLibrary.instance.getValue(addr, 'i32').toDartInt;
+    return value;
+  }
+
+  set count(int val) {
+    final addr = Pointer<TMaterialParameterInfo>(this.address.addr + 8);
+    if (addr.addr % 4 != 0) {
+      final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
+      data.setUint32(addr.addr, val, Endian.little);
+      return;
+    }
+    NativeLibrary.instance.setValue(addr, val.toJS, 'i32');
+  }
+
+  int get precision {
+    final addr = Pointer<TMaterialParameterInfo>(this.address.addr + 12);
+    final value = NativeLibrary.instance.getValue(addr, 'i8').toDartInt;
+    return value;
+  }
+
+  set precision(int val) {
+    final addr = Pointer<TMaterialParameterInfo>(this.address.addr + 12);
+    NativeLibrary.instance.setValue(addr, val.toJS, 'i8');
+  }
+
+  TMaterialParameterInfo(super.address);
+
+  static Pointer<TMaterialParameterInfo> stackAlloc() {
+    return Pointer<TMaterialParameterInfo>(NativeLibrary.instance.stackAlloc<TMaterialParameterInfo>(16));
+  }
+}
+
 extension TMaterialProviderExt on Pointer<TMaterialProvider> {
   TMaterialProvider toDart() {
     return TMaterialProvider(this);
@@ -16547,6 +16683,7 @@ int sizeOf<T extends NativeType>() {
   if (T == TFogOptions) return TFogOptions.byteSize;
   if (T == TFrameInfo) return TFrameInfo.byteSize;
   if (T == TGtao) return TGtao.byteSize;
+  if (T == TMaterialParameterInfo) return TMaterialParameterInfo.byteSize;
   if (T == TMipLevel) return TMipLevel.byteSize;
   if (T == TMultiSampleAntiAliasingOptions) return TMultiSampleAntiAliasingOptions.byteSize;
   if (T == TShadowOptions) return TShadowOptions.byteSize;
@@ -16673,6 +16810,9 @@ extension StructAllocator on Struct {
         return ptr.toDart() as T;
       case TMaterialInstance:
         final ptr = TMaterialInstance.stackAlloc();
+        return ptr.toDart() as T;
+      case TMaterialParameterInfo:
+        final ptr = TMaterialParameterInfo.stackAlloc();
         return ptr.toDart() as T;
       case TMaterialProvider:
         final ptr = TMaterialProvider.stackAlloc();
