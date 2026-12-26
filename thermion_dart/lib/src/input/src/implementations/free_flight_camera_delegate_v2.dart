@@ -135,9 +135,13 @@ class FreeFlightInputHandlerDelegateV2 extends InputHandlerDelegate {
               if (!moveOnHover) {
                 continue;
               }
-              _addRotation(Vector2(delta.x * sensitivity.mouseSensitivity, ySign * delta.y * sensitivity.mouseSensitivity));
+              _addRotation(
+                Vector2(delta.x * sensitivity.mouseSensitivity, ySign * delta.y * sensitivity.mouseSensitivity),
+              );
             case MouseEventType.move:
-              _addRotation(Vector2(delta.x * sensitivity.mouseSensitivity, ySign * delta.y * sensitivity.mouseSensitivity));
+              _addRotation(
+                Vector2(delta.x * sensitivity.mouseSensitivity, ySign * delta.y * sensitivity.mouseSensitivity),
+              );
             default:
               break;
           }
