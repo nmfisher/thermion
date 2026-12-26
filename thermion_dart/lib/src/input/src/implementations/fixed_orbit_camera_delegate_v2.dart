@@ -3,14 +3,12 @@ import 'dart:math' as math;
 import 'package:vector_math/vector_math_64.dart';
 import '../../../viewer/viewer.dart';
 import '../../input.dart';
-import 'frame_hook_registration.dart';
 
 class OrbitInputHandlerDelegate extends InputHandlerDelegate {
   final View view;
 
   /// When supplied, apply accumulated input on the app's next frame.
   final FilamentApp? app;
-  late final FrameHookRegistration? _frameHook;
   bool _disposed = false;
   final InputSensitivityOptions sensitivity;
   final Vector3 targetPoint;
@@ -51,9 +49,18 @@ class OrbitInputHandlerDelegate extends InputHandlerDelegate {
        _azimuth = 0.0,
        _elevation = math.pi / 4 {
     final app = this.app;
-    _frameHook = app == null
-        ? null
-        : FrameHookRegistration(app, _applyPending, viewer: viewer, onViewerDisposed: dispose);
+    if (app != null) {
+      if (viewer != null) {
+        try {
+          viewer.onDispose(dispose);
+        } on ViewerDisposedException {
+          _disposed = true;
+        }
+      }
+      if (!_disposed) {
+        unawaited(app.registerRequestFrameHook(_applyPending));
+      }
+    }
   }
 
   bool get _hasPending => _pendingAzimuth != 0 || _pendingElevation != 0 || _pendingRadius != 0 || _pendingScale != 1.0;
@@ -188,24 +195,12 @@ class OrbitInputHandlerDelegate extends InputHandlerDelegate {
       }
     }
 
-    final frameHook = _frameHook;
-    if (frameHook == null) {
+    if (app == null) {
       await _applyPending();
-    } else {
-      await frameHook.update(_hasPending);
     }
   }
 
   Future<void> _applyPending() async {
-    try {
-      await _applyPendingOnce();
-    } finally {
-      // Do not await: the app defers registration changes until hooks finish.
-      unawaited(_frameHook?.update(_hasPending));
-    }
-  }
-
-  Future<void> _applyPendingOnce() async {
     while (_applying != null) {
       await _applying;
     }
@@ -273,10 +268,14 @@ class OrbitInputHandlerDelegate extends InputHandlerDelegate {
   /// the delegate was created with a viewer.
   @override
   Future<void> dispose() async {
+    if (_disposed) {
+      await _applying;
+      return;
+    }
     _disposed = true;
     _pendingAzimuth = _pendingElevation = _pendingRadius = 0;
     _pendingScale = 1.0;
-    await _frameHook?.close();
+    await app?.unregisterRequestFrameHook(_applyPending);
     await _applying;
   }
 }

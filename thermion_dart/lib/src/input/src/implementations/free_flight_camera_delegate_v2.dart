@@ -2,7 +2,6 @@ import 'dart:async';
 import 'package:vector_math/vector_math_64.dart';
 import '../../../viewer/viewer.dart';
 import '../../input.dart';
-import 'frame_hook_registration.dart';
 
 /// A camera-local step. Steps are replayed in input order on the next frame.
 class _FlightStep {
@@ -25,7 +24,6 @@ class FreeFlightInputHandlerDelegateV2 extends InputHandlerDelegate {
 
   final _heldKeys = <PhysicalKey>{};
   final _steps = <_FlightStep>[];
-  late final FrameHookRegistration _frameHook;
   Future<void>? _applying;
   bool _disposed = false;
 
@@ -38,7 +36,16 @@ class FreeFlightInputHandlerDelegateV2 extends InputHandlerDelegate {
     this.sensitivity = const InputSensitivityOptions(),
     this.moveOnHover = false,
   }) {
-    _frameHook = FrameHookRegistration(app, _handleFrame, viewer: viewer, onViewerDisposed: dispose);
+    if (viewer != null) {
+      try {
+        viewer.onDispose(dispose);
+      } on ViewerDisposedException {
+        _disposed = true;
+      }
+    }
+    if (!_disposed) {
+      unawaited(app.registerRequestFrameHook(_handleFrame));
+    }
   }
 
   bool get _hasWork => _heldKeys.isNotEmpty || _steps.isNotEmpty;
@@ -64,38 +71,33 @@ class FreeFlightInputHandlerDelegateV2 extends InputHandlerDelegate {
   }
 
   Future<void> _handleFrame() async {
-    if (_applying != null || _disposed) return;
-    try {
-      final steps = List.of(_steps);
-      _steps.clear();
-      final keyTranslation = Vector3.zero();
-      for (final key in _heldKeys) {
-        switch (key) {
-          case PhysicalKey.w:
-            keyTranslation.z -= sensitivity.keySensitivity;
-          case PhysicalKey.s:
-            keyTranslation.z += sensitivity.keySensitivity;
-          case PhysicalKey.a:
-            keyTranslation.x -= sensitivity.keySensitivity;
-          case PhysicalKey.d:
-            keyTranslation.x += sensitivity.keySensitivity;
-          default:
-            break;
-        }
+    if (_applying != null || _disposed || !_hasWork) return;
+    final steps = List.of(_steps);
+    _steps.clear();
+    final keyTranslation = Vector3.zero();
+    for (final key in _heldKeys) {
+      switch (key) {
+        case PhysicalKey.w:
+          keyTranslation.z -= sensitivity.keySensitivity;
+        case PhysicalKey.s:
+          keyTranslation.z += sensitivity.keySensitivity;
+        case PhysicalKey.a:
+          keyTranslation.x -= sensitivity.keySensitivity;
+        case PhysicalKey.d:
+          keyTranslation.x += sensitivity.keySensitivity;
+        default:
+          break;
       }
-      if (keyTranslation.length2 > 0) steps.add(_FlightStep.transform(Matrix4.translation(keyTranslation)));
-      if (steps.isEmpty) return;
+    }
+    if (keyTranslation.length2 > 0) steps.add(_FlightStep.transform(Matrix4.translation(keyTranslation)));
+    if (steps.isEmpty) return;
 
-      final applying = _apply(steps);
-      _applying = applying;
-      try {
-        await applying;
-      } finally {
-        _applying = null;
-      }
+    final applying = _apply(steps);
+    _applying = applying;
+    try {
+      await applying;
     } finally {
-      // Do not await: the app defers registration changes until hooks finish.
-      unawaited(_frameHook.update(_hasWork));
+      _applying = null;
     }
   }
 
@@ -181,7 +183,6 @@ class FreeFlightInputHandlerDelegateV2 extends InputHandlerDelegate {
           break;
       }
     }
-    await _frameHook.update(_hasWork);
   }
 
   /// Discards pending input, unregisters the frame hook and waits for any
@@ -189,10 +190,14 @@ class FreeFlightInputHandlerDelegateV2 extends InputHandlerDelegate {
   /// the delegate was created with a viewer.
   @override
   Future dispose() async {
+    if (_disposed) {
+      await _applying;
+      return;
+    }
     _disposed = true;
     _heldKeys.clear();
     _steps.clear();
-    await _frameHook.close();
+    await app.unregisterRequestFrameHook(_handleFrame);
     await _applying;
   }
 }

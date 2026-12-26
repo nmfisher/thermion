@@ -199,24 +199,21 @@ void main() {
     DelegateInputHandler create(_Viewer viewer) =>
         orbit ? DelegateInputHandler.fixedOrbit(viewer) : DelegateInputHandler.flight(viewer);
 
-    test('$name registers a frame hook only while input is pending', () async {
+    test('$name idle frames do not touch the camera', () async {
       final viewer = _Viewer();
       final handler = create(viewer);
-      expect(viewer.app.hooks, isEmpty);
-      await handler.handle(_scroll());
       expect(viewer.app.hooks, hasLength(1));
       await _frame(viewer);
-      // An undisposed handler, such as one replaced by a rebuild, is no
-      // longer referenced by the app.
-      expect(viewer.app.hooks, isEmpty);
-      expect(viewer.view.active.writes, 1);
+      expect(viewer.view.lookups, 0);
+      expect(viewer.view.active.writes, 0);
 
       await handler.handle(_scroll());
-      expect(viewer.app.hooks, hasLength(1));
       await _frame(viewer);
-      expect(viewer.app.hooks, isEmpty);
-      expect(viewer.view.active.writes, 2);
+      await _frame(viewer);
+      expect(viewer.view.lookups, 1);
+      expect(viewer.view.active.writes, 1);
       await handler.dispose();
+      expect(viewer.app.hooks, isEmpty);
     });
 
     test('$name dispose discards pending input', () async {
@@ -275,7 +272,7 @@ void main() {
     });
   }
 
-  test('flight keeps its frame hook while a key is held', () async {
+  test('flight moves each frame while a key is held and stops on key up', () async {
     final viewer = _Viewer();
     final handler = DelegateInputHandler.flight(viewer);
     await handler.handle(KeyEvent(KeyEventType.down, LogicalKey.w, PhysicalKey.w));
@@ -283,10 +280,11 @@ void main() {
     await _frame(viewer);
     expect(viewer.view.active.writes, 2);
     expect(viewer.view.active.matrix.getTranslation().z, closeTo(4.8, 1e-8));
-    expect(viewer.app.hooks, hasLength(1));
 
     await handler.handle(KeyEvent(KeyEventType.up, LogicalKey.w, PhysicalKey.w));
-    expect(viewer.app.hooks, isEmpty);
+    await _frame(viewer);
+    expect(viewer.view.active.writes, 2);
     await handler.dispose();
+    expect(viewer.app.hooks, isEmpty);
   });
 }
