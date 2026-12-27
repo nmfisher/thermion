@@ -1,7 +1,5 @@
-import 'package:thermion_dart/src/bindings/heap_buffer.dart';
 import 'package:thermion_dart/src/filament/src/implementation/ffi_filament_app.dart';
 import 'package:thermion_dart/src/filament/src/implementation/ffi_texture.dart';
-import 'package:thermion_dart/src/filament/src/interface/ktx1_bundle.dart';
 import 'package:thermion_dart/thermion_dart.dart';
 
 class FFIKtx1Bundle extends Ktx1Bundle {

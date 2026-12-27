@@ -1,4 +1,3 @@
-import '../../../bindings/heap_buffer.dart';
 import '../../../bindings/bindings.dart' as bindings;
 import 'package:thermion_dart/thermion_dart.dart';
 

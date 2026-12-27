@@ -1,5 +1,4 @@
 import 'package:thermion_dart/src/filament/src/interface/defaults.dart';
-import 'package:thermion_dart/src/filament/src/interface/scene.dart';
 import 'package:thermion_dart/thermion_dart.dart';
 import 'ffi_filament_app.dart';
 

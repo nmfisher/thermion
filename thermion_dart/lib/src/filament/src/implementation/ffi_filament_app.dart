@@ -4,8 +4,6 @@ import 'dart:math' as math;
 
 import 'package:thermion_dart/src/filament/src/implementation/ffi_render_manager.dart';
 
-import '../../../bindings/heap_buffer.dart';
-
 import '../../../bindings/bindings.dart' as bindings;
 
 import 'package:thermion_dart/src/filament/src/implementation/ffi_animation_manager.dart';
@@ -19,8 +17,9 @@ import 'package:thermion_dart/src/filament/src/implementation/ffi_transform_mana
 import 'package:thermion_dart/src/filament/src/implementation/ffi_skybox.dart';
 import 'package:thermion_dart/src/filament/src/implementation/ffi_textured_quad.dart';
 import 'package:thermion_dart/src/filament/src/implementation/ffi_vertex_buffer.dart';
-import 'package:thermion_dart/src/filament/src/interface/scene.dart';
 import 'package:thermion_dart/src/filament/src/implementation/ffi_asset.dart';
+import 'package:thermion_dart/src/filament/src/implementation/ffi_indirect_light.dart';
+import 'package:thermion_dart/src/filament/src/implementation/ffi_ktx1_bundle.dart';
 import 'package:thermion_dart/src/filament/src/implementation/ffi_material.dart';
 import 'package:thermion_dart/src/filament/src/implementation/ffi_render_target.dart';
 import 'package:thermion_dart/src/filament/src/implementation/ffi_scene.dart';
@@ -203,7 +202,11 @@ class FFIFilamentApp extends FilamentApp<Pointer> {
     return FFIDebugRegistry(debugRegistryPtr);
   }
 
-  static Future create({FFIFilamentConfig? config, String? canvasSelector, bool destroyExisting = true}) async {
+  static Future<FFIFilamentApp> create({
+    FilamentConfig? config,
+    String? canvasSelector,
+    bool destroyExisting = true,
+  }) async {
     config ??= FFIFilamentConfig();
 
     // Multi-engine web (engine per viewer) creates additional engines while
@@ -316,7 +319,7 @@ class FFIFilamentApp extends FilamentApp<Pointer> {
           RenderManager_addAnimationManagerJobThread(jobThreadHandle, renderManager, animationManager, requestId, cb),
     );
 
-    FilamentApp.instance = FFIFilamentApp(
+    final app = FFIFilamentApp(
       engine,
       gltfAssetLoader,
       renderer,
@@ -332,8 +335,10 @@ class FFIFilamentApp extends FilamentApp<Pointer> {
       gltfAnimationManager,
       backend: config.backend,
     );
+    FilamentApp.instance = app;
 
     _logger.info("Initialization complete");
+    return app;
   }
 
   @override
@@ -2197,6 +2202,39 @@ class FFIFilamentApp extends FilamentApp<Pointer> {
       throw Exception("Failed to load KTX2 texture");
     }
     return FFITexture(engine, texturePtr, this);
+  }
+
+  @override
+  Future<Ktx1Bundle> createKtx1Bundle(Uint8List data) {
+    return FFIKtx1Bundle.create(this, data);
+  }
+
+  @override
+  Future<IndirectLight> createIndirectLightFromIrradianceTexture(
+    Texture irradianceTexture, {
+    Texture? reflectionsTexture,
+    double intensity = 30000,
+  }) {
+    return FFIIndirectLight.fromIrradianceTexture(
+      this,
+      irradianceTexture,
+      reflectionsTexture: reflectionsTexture,
+      intensity: intensity,
+    );
+  }
+
+  @override
+  Future<IndirectLight> createIndirectLightFromIrradianceHarmonics(
+    Float32List irradianceHarmonics, {
+    Texture? reflectionsTexture,
+    double intensity = 30000,
+  }) {
+    return FFIIndirectLight.fromIrradianceHarmonics(
+      this,
+      irradianceHarmonics,
+      reflectionsTexture: reflectionsTexture,
+      intensity: intensity,
+    );
   }
 
   @override

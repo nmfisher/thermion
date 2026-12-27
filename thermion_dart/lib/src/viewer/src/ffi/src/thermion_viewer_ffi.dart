@@ -5,7 +5,6 @@ import 'package:thermion_dart/src/filament/src/implementation/ffi_indirect_light
 import 'package:thermion_dart/src/filament/src/implementation/ffi_ktx1_bundle.dart';
 import 'package:thermion_dart/src/filament/src/implementation/ffi_skybox.dart';
 import 'package:thermion_dart/src/filament/src/implementation/ffi_texture.dart';
-import 'package:thermion_dart/src/filament/src/interface/scene.dart';
 
 import '../../../../filament/src/implementation/grid_overlay.dart';
 
@@ -46,9 +45,9 @@ class ThermionViewerFFI extends ThermionViewer {
   FilamentApp get app => _app;
 
   //
-  ThermionViewerFFI({bool createOverlay = false, required FFIFilamentApp app})
+  ThermionViewerFFI({bool createOverlay = false, required FilamentApp app})
     : _createOverlay = createOverlay,
-      _app = app {
+      _app = app as FFIFilamentApp {
     _initialize();
   }
 
