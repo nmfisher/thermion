@@ -583,7 +583,7 @@ class FFIFilamentApp extends FilamentApp<Pointer> {
     }
 
     _onDestroy.clear();
-    _materialMetadataCache.clear();
+    _materialParameterSchemaCache.clear();
   }
 
   bool _validateMaterialParameters = false;
@@ -596,10 +596,10 @@ class FFIFilamentApp extends FilamentApp<Pointer> {
     _validateMaterialParameters = enabled;
   }
 
-  final _materialMetadataCache = <int, MaterialReflectionCache>{};
+  final _materialParameterSchemaCache = <int, MaterialParameterSchema>{};
 
-  MaterialReflectionCache reflectMaterial(Pointer<TMaterial> materialPtr) {
-    final existing = _materialMetadataCache[materialPtr.address];
+  MaterialParameterSchema getMaterialParameterSchema(Pointer<TMaterial> materialPtr) {
+    final existing = _materialParameterSchemaCache[materialPtr.address];
     if (existing != null) {
       return existing;
     }
@@ -610,7 +610,7 @@ class FFIFilamentApp extends FilamentApp<Pointer> {
     if (count > 0) {
       final out = allocate<TMaterialParameterInfo>(sizeOf<TMaterialParameterInfo>() * count);
       if (out == nullptr) {
-        throw StateError('Failed to allocate parameter reflection buffer');
+        throw StateError('Failed to allocate parameter schema buffer');
       }
       try {
         final written = Material_getParameters(materialPtr, out, count);
@@ -644,16 +644,16 @@ class FFIFilamentApp extends FilamentApp<Pointer> {
         free(out);
       }
     }
-    final reflected = MaterialReflectionCache(
+    final schema = MaterialParameterSchema(
       name: materialName,
       parameters: List<MaterialParameterInfo>.unmodifiable(parameters),
     );
-    _materialMetadataCache[materialPtr.address] = reflected;
-    return reflected;
+    _materialParameterSchemaCache[materialPtr.address] = schema;
+    return schema;
   }
 
-  void evictMaterialMetadata(Pointer<TMaterial> materialPtr) {
-    _materialMetadataCache.remove(materialPtr.address);
+  void evictMaterialParameterSchema(Pointer<TMaterial> materialPtr) {
+    _materialParameterSchemaCache.remove(materialPtr.address);
   }
 
   // If [asset] is actually an instance (i.e. was created via createInstance),

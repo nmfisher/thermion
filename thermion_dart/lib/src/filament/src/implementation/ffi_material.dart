@@ -5,9 +5,9 @@ import 'package:thermion_dart/src/filament/src/implementation/ffi_texture.dart';
 import 'package:thermion_dart/src/filament/src/implementation/ffi_vertex_buffer.dart';
 import 'package:thermion_dart/thermion_dart.dart';
 
-/// Cached reflection metadata for a single native `filament::Material`.
-class MaterialReflectionCache {
-  MaterialReflectionCache({required this.name, required this.parameters})
+/// Cached parameter schema for a single native `filament::Material`.
+class MaterialParameterSchema {
+  MaterialParameterSchema({required this.name, required this.parameters})
     : byName = {for (final p in parameters) p.name: p};
 
   final String name;
@@ -113,7 +113,7 @@ class FFIMaterial extends Material<Pointer<TMaterial>> {
   }
 
   Future destroy() async {
-    (_app as FFIFilamentApp).evictMaterialMetadata(pointer);
+    (_app as FFIFilamentApp).evictMaterialParameterSchema(pointer);
     await withVoidCallback((requestId, cb) {
       Engine_destroyMaterialJobThread(_app.jobThreadHandle, _app.engine, pointer, requestId, cb);
     });
@@ -121,12 +121,12 @@ class FFIMaterial extends Material<Pointer<TMaterial>> {
 
   @override
   Future<String> getName() async {
-    return (_app as FFIFilamentApp).reflectMaterial(pointer).name;
+    return (_app as FFIFilamentApp).getMaterialParameterSchema(pointer).name;
   }
 
   @override
   Future<List<MaterialParameterInfo>> getParameters() async {
-    return (_app as FFIFilamentApp).reflectMaterial(pointer).parameters;
+    return (_app as FFIFilamentApp).getMaterialParameterSchema(pointer).parameters;
   }
 
   @override
@@ -167,14 +167,14 @@ class FFIMaterialInstance extends MaterialInstance<Pointer<TMaterialInstance>> {
     if (materialPtr == nullptr) {
       return;
     }
-    final meta = ffiApp.reflectMaterial(materialPtr);
+    final schema = ffiApp.getMaterialParameterSchema(materialPtr);
     final key = (name, setter);
-    if (meta.validated.contains(key)) {
+    if (schema.validated.contains(key)) {
       if (arrayLength != null) {
-        final param = meta.byName[name]!;
+        final param = schema.byName[name]!;
         if (arrayLength > param.count) {
           throw ArgumentError(
-            'Material "${meta.name}" parameter "$name" has capacity ${param.count}, '
+            'Material "${schema.name}" parameter "$name" has capacity ${param.count}, '
             'but received $arrayLength elements.',
           );
         }
@@ -182,11 +182,11 @@ class FFIMaterialInstance extends MaterialInstance<Pointer<TMaterialInstance>> {
       return;
     }
 
-    final param = meta.byName[name];
+    final param = schema.byName[name];
     if (param == null) {
-      final known = meta.parameters.map((p) => p.name).toList()..sort();
+      final known = schema.parameters.map((p) => p.name).toList()..sort();
       final hint = known.isEmpty ? ' (material declares no parameters)' : ' (available: ${known.join(', ')})';
-      throw ArgumentError('Material "${meta.name}" has no parameter named "$name"$hint.');
+      throw ArgumentError('Material "${schema.name}" has no parameter named "$name"$hint.');
     }
 
     final bool matches;
@@ -197,19 +197,19 @@ class FFIMaterialInstance extends MaterialInstance<Pointer<TMaterialInstance>> {
     }
     if (!matches) {
       throw ArgumentError(
-        'Material "${meta.name}" parameter "$name" expects ${param.typeDescription}, '
+        'Material "${schema.name}" parameter "$name" expects ${param.typeDescription}, '
         'but ${setter.displayName} was supplied.',
       );
     }
 
     if (arrayLength != null && arrayLength > param.count) {
       throw ArgumentError(
-        'Material "${meta.name}" parameter "$name" has capacity ${param.count}, '
+        'Material "${schema.name}" parameter "$name" has capacity ${param.count}, '
         'but received $arrayLength elements.',
       );
     }
 
-    meta.validated.add(key);
+    schema.validated.add(key);
   }
 
   Future setDoubleSided(bool doubleSided) async {

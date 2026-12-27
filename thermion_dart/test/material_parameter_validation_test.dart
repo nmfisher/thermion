@@ -10,7 +10,7 @@ void main() async {
   final testHelper = TestHelper('material_parameter_validation');
   await testHelper.setup();
 
-  group('Material reflection and opt-in parameter validation', () {
+  group('Material parameter schema and opt-in parameter validation', () {
     late FilamentApp app;
 
     setUp(() {
@@ -22,7 +22,7 @@ void main() async {
       app.validateMaterialParameters = false;
     });
 
-    test('Material.getName and Material.getParameters reflect uniforms and samplers', () async {
+    test('Material.getName and Material.getParameters return declared uniforms and samplers', () async {
       final bytes = await loadResourceBytes('${testHelper.materialAssetsDir}/solidcolor.filamat');
       final material = await app.createMaterial(bytes);
       addTearDown(material.destroy);
@@ -138,7 +138,7 @@ void main() async {
       await ubershader.setParameterTexture('baseColorMap', texture, sampler);
     });
 
-    test('destroying a material evicts cached reflection metadata', () async {
+    test('destroying a material evicts its cached parameter schema', () async {
       final bytes = await loadResourceBytes('${testHelper.materialAssetsDir}/solidcolor.filamat');
       final first = await app.createMaterial(bytes);
       final firstParams = await first.getParameters();

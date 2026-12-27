@@ -230,7 +230,7 @@ enum MaterialParameterType {
 /// `filament::backend::Precision` (order matches native ordinals).
 enum MaterialParameterPrecision { low, medium, high, defaultPrecision }
 
-/// Reflected metadata for a single parameter declared on a [Material].
+/// Schema entry for a single parameter declared on a [Material].
 class MaterialParameterInfo {
   /// Parameter name as declared in the `.mat` file.
   final String name;
@@ -309,7 +309,7 @@ abstract class Material<T> extends NativeHandle<T> {
   /// Returns the material's declared name.
   Future<String> getName();
 
-  /// Returns reflected metadata for every parameter declared by this material.
+  /// Returns the parameter schema entries declared by this material.
   Future<List<MaterialParameterInfo>> getParameters();
 
   /// Asynchronously compiles this material's shaders for [variants] so later
