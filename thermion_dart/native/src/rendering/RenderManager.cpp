@@ -109,6 +109,9 @@ namespace thermion
       return;
     }
     std::lock_guard lock(mMutex);
+    if (!enabled && mAutoGenerateMipmapsViews.empty()) {
+      return;
+    }
     auto it = std::find(mAutoGenerateMipmapsViews.begin(), mAutoGenerateMipmapsViews.end(), view);
     if (enabled) {
       if (it == mAutoGenerateMipmapsViews.end()) {

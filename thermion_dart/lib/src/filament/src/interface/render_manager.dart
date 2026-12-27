@@ -154,6 +154,9 @@ abstract class RenderManager<T> extends NativeHandle<T> {
   /// [TextureUsage.TEXTURE_USAGE_GEN_MIPMAPPABLE] (matching
   /// [Texture.generateMipmaps]); omitting it on a `levels > 1` target triggers
   /// Filament's backend precondition failure.
+  ///
+  /// The setting is retained across attachments until disabled or cleared by
+  /// [detach] without a [SwapChain].
   Future<void> setAutoGenerateMipmaps(View view, bool enabled);
 
   /// Removes [view] from one or all swapchains.

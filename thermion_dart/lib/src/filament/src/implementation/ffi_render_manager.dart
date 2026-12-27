@@ -232,7 +232,6 @@ class FFIRenderManager extends RenderManager<Pointer<TRenderManager>> {
   /// hangs (the second-viewer quickstart hang). Per-engine state also means
   /// `destroy()` on one app no longer clears another app's attachments.
   final _attachmentState = RenderAttachmentState();
-  final _autoGenerateMipmapsViews = <View>{};
 
   /// Serialises every operation that mutates attachment state and runs
   /// `_syncViews` (attach / detach / detachAll). Concurrent calls from
@@ -335,24 +334,14 @@ class FFIRenderManager extends RenderManager<Pointer<TRenderManager>> {
           cb,
         ),
       );
-      if (enabled) {
-        _autoGenerateMipmapsViews.add(view);
-      } else {
-        _autoGenerateMipmapsViews.remove(view);
-      }
     });
-  }
-
-  Future<void> clearAutoGenerateMipmapsIfSet(View view) async {
-    if (!_autoGenerateMipmapsViews.contains(view)) return;
-    await setAutoGenerateMipmaps(view, false);
   }
 
   @override
   Future detach(View view, {SwapChain? swapChain}) async {
     await _mutate(() => _attachmentState.detach(view, swapChain: swapChain?.getNativeHandle()));
     if (swapChain == null) {
-      await clearAutoGenerateMipmapsIfSet(view);
+      await setAutoGenerateMipmaps(view, false);
     }
   }
 
@@ -419,7 +408,6 @@ class FFIRenderManager extends RenderManager<Pointer<TRenderManager>> {
       RenderManager_destroyJobThread(app.jobThreadHandle, pointer, requestId, callback);
     });
     _attachmentState.clear();
-    _autoGenerateMipmapsViews.clear();
   });
 
   Future render({int? frameTimeInNanos}) async {
