@@ -16,25 +16,8 @@ class FFIRenderableManager extends RenderableManager<Pointer<TRenderableManager>
 
   final Pointer<TRenderableManager> renderableManager;
   final FFIFilamentApp app;
-  final _instanceBufferCapacities = <ThermionEntity, int>{};
 
   FFIRenderableManager(this.renderableManager, this.app);
-
-  void recordInstanceBufferCapacity(ThermionEntity entity, int? capacity) {
-    if (capacity == null) {
-      _instanceBufferCapacities.remove(entity);
-    } else {
-      _instanceBufferCapacities[entity] = capacity;
-    }
-  }
-
-  void clearEntityState(ThermionEntity entity) {
-    _instanceBufferCapacities.remove(entity);
-  }
-
-  void clearAllEntityState() {
-    _instanceBufferCapacities.clear();
-  }
 
   @override
   Pointer<TRenderableManager> getNativeHandle() => renderableManager;
@@ -150,29 +133,8 @@ class FFIRenderableManager extends RenderableManager<Pointer<TRenderableManager>
     if (instanceCount < 0) {
       throw ArgumentError.value(instanceCount, 'instanceCount', 'must be non-negative');
     }
-    final bufferCapacity = _instanceBufferCapacities[entity];
-    if (bufferCapacity != null) {
-      final maxInstances = app.getMaxAutomaticInstances();
-      if (instanceCount > maxInstances) {
-        throw ArgumentError.value(
-          instanceCount,
-          'instanceCount',
-          'must not exceed getMaxAutomaticInstances() ($maxInstances)',
-        );
-      }
-      if (instanceCount > bufferCapacity) {
-        throw ArgumentError.value(
-          instanceCount,
-          'instanceCount',
-          "must not exceed the buffer's instanceCount ($bufferCapacity)",
-        );
-      }
-    } else if (instanceCount > _maxManualInstances) {
-      throw ArgumentError.value(
-        instanceCount,
-        'instanceCount',
-        'must not exceed $_maxManualInstances for manual instancing',
-      );
+    if (instanceCount > _maxManualInstances) {
+      throw ArgumentError.value(instanceCount, 'instanceCount', 'must not exceed $_maxManualInstances');
     }
     await withVoidCallback(
       (requestId, cb) => RenderableManager_setInstanceCountJobThread(
@@ -603,7 +565,6 @@ class FFIRenderableBuilder implements RenderableBuilder {
   // only when build() submits the data for a native copy.
   Float32List? _skinningMatrices;
   Float32List? _skinningBones;
-  int? _instanceBufferCapacity;
 
   FFIRenderableBuilder(int primitiveCount, this._app) {
     _builderPtr = bindings.RenderableBuilder_create(primitiveCount);
@@ -764,7 +725,6 @@ class FFIRenderableBuilder implements RenderableBuilder {
       throw ArgumentError.value(instanceCount, 'instanceCount', 'must be at least 1');
     }
     if (buffer == null) {
-      _instanceBufferCapacity = null;
       bindings.RenderableBuilder_instances(_builderPtr!, instanceCount);
       return;
     }
@@ -792,7 +752,6 @@ class FFIRenderableBuilder implements RenderableBuilder {
         "must not exceed the buffer's instanceCount (${buffer.instanceCount})",
       );
     }
-    _instanceBufferCapacity = buffer.instanceCount;
     bindings.RenderableBuilder_instancesWithBuffer(_builderPtr!, instanceCount, buffer.getNativeHandle());
   }
 
@@ -890,14 +849,8 @@ class FFIRenderableBuilder implements RenderableBuilder {
     _skinningMatrices = null;
     _skinningBones = null;
 
-    final built = result == 0;
-    if (built) {
-      _app.renderableManager.recordInstanceBufferCapacity(entity, _instanceBufferCapacity);
-    }
-    _instanceBufferCapacity = null;
-
     // Result: 0 = Success, -1 = Error
-    return built;
+    return result == 0;
   }
 }
 

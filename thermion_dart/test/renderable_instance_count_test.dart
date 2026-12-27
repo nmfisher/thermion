@@ -187,7 +187,7 @@ void main() async {
         });
   });
 
-  test('InstanceBuffer route setInstanceCount(3 -> 0 -> 2) and bounds validation', () async {
+  test('InstanceBuffer route setInstanceCount(3 -> 0 -> 2)', () async {
     const spacing = 1.2;
     const centreRow = viewportSize ~/ 2;
 
@@ -250,11 +250,7 @@ void main() async {
       final frame2 = asFloats((await testHelper.capture(result.viewer.view, 'buffer_2'))[result.viewer.view]!);
       expect(findRunsOnRow(centreRow, (x) => isQuad(frame2, x)).length, 2);
 
-      // Guardrails reject invalid counts before touching Filament (preventing
-      // PreconditionPanic on InstanceBuffer overflow).
       await expectLater(rm.setInstanceCount(entity, -1), throwsArgumentError);
-      await expectLater(rm.setInstanceCount(entity, 4), throwsArgumentError);
-      await expectLater(rm.setInstanceCount(entity, app.getMaxAutomaticInstances() + 1), throwsArgumentError);
       expect(await rm.getInstanceCount(entity), 2);
 
       await scene.removeEntity(entity);

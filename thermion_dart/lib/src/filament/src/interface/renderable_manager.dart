@@ -112,11 +112,14 @@ abstract class RenderableManager<T> extends NativeHandle<T> {
   /// shadow passes) while leaving the renderable component, materials, layer
   /// mask, bounding box, and buffers untouched.
   ///
-  /// Throws an [ArgumentError] if [instanceCount] is negative, if [entity]
-  /// uses manual instancing and [instanceCount] exceeds `32767`, or if
-  /// [entity] was built with an [InstanceBuffer] and [instanceCount] exceeds
-  /// either the buffer's [InstanceBuffer.instanceCount] or
-  /// [FilamentApp.getMaxAutomaticInstances].
+  /// Throws an [ArgumentError] if [instanceCount] is negative or exceeds
+  /// `32767` (Filament's maximum for manual instancing).
+  ///
+  /// For renderables built with an [InstanceBuffer], callers are responsible
+  /// for ensuring [instanceCount] does not exceed either the buffer's
+  /// [InstanceBuffer.instanceCount] or [FilamentApp.getMaxAutomaticInstances];
+  /// exceeding the buffer's capacity triggers a fatal Filament precondition
+  /// panic (`utils::PreConditionPanic`).
   Future<void> setInstanceCount(ThermionEntity entity, int instanceCount);
 
   // ============================================================================
