@@ -264,9 +264,8 @@ extern "C"
 
     EMSCRIPTEN_KEEPALIVE void TransformManager_openLocalTransformTransaction(TTransformManager *tTransformManager)
     {
-        THERMION_ENGINE_API_GUARD;
-        auto tm = reinterpret_cast<TransformManager *>(tTransformManager);
-        tm->openLocalTransformTransaction();
+        // Obsolete no-op in Filament (openLocalTransformTransaction is deprecated).
+        (void)tTransformManager;
     }
 
     EMSCRIPTEN_KEEPALIVE int TransformManager_getChildCount(TTransformManager *tTransformManager, EntityId entityId)
@@ -312,8 +311,7 @@ extern "C"
 
     EMSCRIPTEN_KEEPALIVE void TransformManager_commitLocalTransformTransaction(TTransformManager *tTransformManager)
     {
-        THERMION_ENGINE_API_GUARD;
-        auto tm = reinterpret_cast<TransformManager *>(tTransformManager);
-        tm->commitLocalTransformTransaction();
+        // Obsolete no-op in Filament (commitLocalTransformTransaction is deprecated).
+        (void)tTransformManager;
     }
 }

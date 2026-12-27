@@ -190,11 +190,13 @@ class FFITransformManager extends TransformManager<bindings.Pointer<bindings.TTr
   // Transform transactions
   // ============================================================================
 
+  @Deprecated('No-op in Filament; local transform transactions are obsolete.')
   @override
   void openLocalTransformTransaction() {
     bindings.TransformManager_openLocalTransformTransaction(transformManager);
   }
 
+  @Deprecated('No-op in Filament; local transform transactions are obsolete.')
   @override
   void commitLocalTransformTransaction() {
     bindings.TransformManager_commitLocalTransformTransaction(transformManager);
