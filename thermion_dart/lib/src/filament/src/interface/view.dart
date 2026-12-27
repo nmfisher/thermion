@@ -814,6 +814,15 @@ abstract class View<T> extends NativeHandle<T> {
   /// defaults if nothing has been set), copied on the job thread. The dirt
   /// texture comes back as a borrowed wrapper; see [BloomOptions.dirt].
   Future<BloomOptions> getBloomOptions();
+
+  /// Sets how this view composites into its render target or swapchain.
+  ///
+  /// Views created via [FilamentApp.createView] start in
+  /// [BlendMode.transparent]. When rendering to an offscreen [RenderTarget]
+  /// whose hardware depth attachment will be sampled in a later pass, set
+  /// [BlendMode.opaque] (together with `setPostProcessing(false)` and MSAA
+  /// disabled); [BlendMode.transparent] routes through an internal color blit
+  /// that does not populate the external depth attachment.
   Future setBlendMode(BlendMode blendMode);
   Future setRenderQuality(QualityLevel quality);
   Future setShadowsEnabled(bool enabled);

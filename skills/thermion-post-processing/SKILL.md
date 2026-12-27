@@ -15,8 +15,9 @@ description: >
 
 Set the view state explicitly. Enable post-processing for tone mapping,
 grading, bloom and post AA. Start with a neutral baseline and add one pass
-at a time. Compare identical poses and exposure. The current FFI view
-starts with bloom, shadows, dithering and all three AA flags disabled.
+at a time. Compare identical poses and exposure. `FilamentApp.createView()`
+starts with `BlendMode.transparent` and bloom, shadows, stencil, dithering
+and all three AA flags disabled.
 
 ```dart
 await viewer.setPostProcessing(true);
@@ -132,6 +133,12 @@ await viewer.view.setAmbientOcclusionOptions(
   other fields matter.
 - Grading quality: use `QualityLevel.HIGH` for stills, lower for mobile.
 - Fog with `fogColorFromIbl: true` ignores `linearColor`.
+- Sampling an offscreen `RenderTarget`'s hardware `DEPTH32F` attachment only
+  receives scene depth with `setPostProcessing(false)`, `BlendMode.opaque`,
+  and MSAA disabled (`1x`). Under `BlendMode.transparent` (the `createView`
+  default) or MSAA, Filament blits only color to the target and leaves the
+  external depth attachment zeroed—render linear depth to a separate `R32F`
+  color pass when MSAA or translucent compositing is needed.
 
 ## References
 
