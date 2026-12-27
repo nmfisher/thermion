@@ -6,24 +6,56 @@ import 'package:web/web.dart';
 import '../bindings/src/thermion_dart_js_interop.g.dart' as js;
 import 'canvas_viewport.dart';
 
-WebCanvasViewport observeCanvas(String id) {
+WebCanvasViewport observeCanvas(String id, {CanvasSizeResolver? resolveSize}) {
   final canvas = document.getElementById(id) as HTMLCanvasElement;
-  return _WebCanvasViewport(canvas);
+  return _WebCanvasViewport(canvas, resolveSize: resolveSize);
+}
+
+void setCanvasDrawingBufferSize(String id, int width, int height) {
+  final trimmed = id.trim();
+  if (trimmed.isEmpty || trimmed == '#') {
+    throw ArgumentError.value(id, 'id', 'must be a non-empty canvas id or #id selector');
+  }
+  if (width <= 0) {
+    throw ArgumentError.value(width, 'width', 'must be positive');
+  }
+  if (height <= 0) {
+    throw ArgumentError.value(height, 'height', 'must be positive');
+  }
+  final selector = trimmed.startsWith('#') ? trimmed : '#$trimmed';
+  // Emscripten forwards the resize to the thread that owns the canvas.
+  final lib = js.NativeLibrary.instance;
+  final stack = lib.stackSave();
+  try {
+    js.Thermion_setCanvasElementSize(js.StringUtils(selector).toNativeUtf8(), width, height);
+  } finally {
+    lib.stackRestore(stack);
+  }
+}
+
+(int, int) _resolveCanvasSize(int cssWidth, int cssHeight, CanvasSizeResolver? resolveSize) {
+  if (resolveSize == null) {
+    return (cssWidth, cssHeight);
+  }
+  return resolveSize(cssWidth, cssHeight, window.devicePixelRatio);
 }
 
 class _WebCanvasViewport implements WebCanvasViewport {
   final String _selector;
+  final CanvasSizeResolver? _resolveSize;
   @override
   final (int, int) initialSize;
   late final ResizeObserver _observer;
-  late (int, int) _layoutSize = initialSize;
+  late (int, int) _layoutSize;
   late (int, int)? _appliedSize = initialSize;
   Future<void>? _updating;
   bool _disposed = false;
 
-  _WebCanvasViewport(HTMLCanvasElement canvas)
+  _WebCanvasViewport(HTMLCanvasElement canvas, {CanvasSizeResolver? resolveSize})
     : _selector = '#${canvas.id}',
-      initialSize = (math.max(1, canvas.clientWidth), math.max(1, canvas.clientHeight)) {
+      _resolveSize = resolveSize,
+      initialSize = _initialBufferSize(canvas, resolveSize) {
+    _layoutSize = (math.max(1, canvas.clientWidth), math.max(1, canvas.clientHeight));
     canvas.width = initialSize.$1;
     canvas.height = initialSize.$2;
     _observer = ResizeObserver(
@@ -34,24 +66,32 @@ class _WebCanvasViewport implements WebCanvasViewport {
     )..observe(canvas);
   }
 
+  static (int, int) _initialBufferSize(HTMLCanvasElement canvas, CanvasSizeResolver? resolveSize) {
+    final cssWidth = math.max(1, canvas.clientWidth);
+    final cssHeight = math.max(1, canvas.clientHeight);
+    final size = _resolveCanvasSize(cssWidth, cssHeight, resolveSize);
+    if (size.$1 <= 0 || size.$2 <= 0) {
+      throw ArgumentError('resolveSize must return positive dimensions, got ${size.$1}x${size.$2}');
+    }
+    return size;
+  }
+
   @override
   Future<void> resizeIfNeeded(Future<void> Function(int width, int height) setViewport) async {
     final updating = _updating;
     if (updating != null) return updating;
-    final size = _layoutSize;
+    if (_disposed) return;
+
+    final (cssWidth, cssHeight) = _layoutSize;
+    if (cssWidth <= 0 || cssHeight <= 0) return;
+
+    final size = _resolveCanvasSize(cssWidth, cssHeight, _resolveSize);
     final (width, height) = size;
-    if (_disposed || size == _appliedSize || width <= 0 || height <= 0) return;
+    if (size == _appliedSize || width <= 0 || height <= 0) return;
 
     // The bitmap and view can temporarily differ if the viewport update fails.
     _appliedSize = null;
-    // Emscripten forwards the resize to the thread that owns the canvas.
-    final lib = js.NativeLibrary.instance;
-    final stack = lib.stackSave();
-    try {
-      js.Thermion_setCanvasElementSize(js.StringUtils(_selector).toNativeUtf8(), width, height);
-    } finally {
-      lib.stackRestore(stack);
-    }
+    setCanvasDrawingBufferSize(_selector, width, height);
     try {
       _updating = setViewport(width, height);
       await _updating;
