@@ -49,6 +49,10 @@ Float32List makeFloat32List(int length) {
   return Float32List(length);
 }
 
+Float64List makeFloat64List(int length) {
+  return Float64List(length);
+}
+
 IntPtrList makeIntPtrList(int length) {
   return IntPtrList(length);
 }

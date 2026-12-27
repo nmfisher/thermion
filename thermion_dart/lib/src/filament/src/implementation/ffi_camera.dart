@@ -2,6 +2,7 @@ import 'package:thermion_dart/thermion_dart.dart';
 
 import '../../../bindings/bindings.dart';
 import '../../../bindings/matrix_buffers.dart' as matrixBuffers;
+import '../../../bindings/stack_scope.dart';
 import 'ffi_filament_app.dart';
 import 'native_matrix4.dart';
 
@@ -245,8 +246,11 @@ class FFICamera extends Camera<Pointer<TCamera>> {
   ///
   ///
   Future<Frustum> getFrustum() async {
-    var out = Float64List(24);
-    Camera_getFrustum(camera, out.address);
+    final out = withStackScope(() {
+      final buffer = makeFloat64List(24);
+      Camera_getFrustum(camera, buffer.address);
+      return FILAMENT_WASM ? Float64List.fromList(buffer) : buffer;
+    });
 
     var frustum = Frustum();
 
@@ -294,10 +298,6 @@ class FFICamera extends Camera<Pointer<TCamera>> {
       }
     }
 
-    if (FILAMENT_WASM) {
-      //stackRestore(stackPtr);
-      out.free();
-    }
     return frustum;
   }
 

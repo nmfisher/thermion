@@ -1,4 +1,5 @@
 import 'package:logging/logging.dart';
+import '../../../bindings/stack_scope.dart';
 import 'package:thermion_dart/src/filament/src/implementation/ffi_filament_app.dart';
 import 'package:thermion_dart/thermion_dart.dart';
 import 'package:thermion_dart/src/filament/src/interface/animation_manager.dart';
@@ -214,18 +215,13 @@ class FFIAnimationManager extends AnimationManager<Pointer<TAnimationManager>> {
       );
     }
 
-    late Pointer stackPtr;
-    if (FILAMENT_WASM) {
-      stackPtr = stackSave();
-    }
+    return withStackScope(() {
+      final morphDataPtr = makeFloat32List(morphData.length);
+      final morphIndicesPtr = makeInt32List(morphIndices.length);
 
-    final morphDataPtr = makeFloat32List(morphData.length);
-    final morphIndicesPtr = makeInt32List(morphIndices.length);
+      morphDataPtr.setRange(0, morphData.length, morphData);
+      morphIndicesPtr.setRange(0, morphIndices.length, morphIndices);
 
-    morphDataPtr.setRange(0, morphData.length, morphData);
-    morphIndicesPtr.setRange(0, morphIndices.length, morphIndices);
-
-    try {
       return AnimationManager_setMorphAnimation(
         animationManager,
         entityId,
@@ -235,13 +231,7 @@ class FFIAnimationManager extends AnimationManager<Pointer<TAnimationManager>> {
         numFrames,
         frameLengthInMs,
       );
-    } finally {
-      morphDataPtr.free();
-      morphIndicesPtr.free();
-      if (FILAMENT_WASM) {
-        stackRestore(stackPtr);
-      }
-    }
+    });
   }
 
   @override
@@ -299,15 +289,10 @@ class FFIAnimationManager extends AnimationManager<Pointer<TAnimationManager>> {
       asset = (await asset.getInstances())[0];
     }
 
-    late Pointer stackPtr;
-    if (FILAMENT_WASM) {
-      stackPtr = stackSave();
-    }
+    return withStackScope(() {
+      final frameDataPtr = makeFloat32List(frameData.length);
+      frameDataPtr.setRange(0, frameData.length, frameData);
 
-    final frameDataPtr = makeFloat32List(frameData.length);
-    frameDataPtr.setRange(0, frameData.length, frameData);
-
-    try {
       return AnimationManager_addBoneAnimation(
         animationManager,
         asset.getNativeHandle(),
@@ -321,12 +306,7 @@ class FFIAnimationManager extends AnimationManager<Pointer<TAnimationManager>> {
         maxDelta,
         loop,
       );
-    } finally {
-      frameDataPtr.free();
-      if (FILAMENT_WASM) {
-        stackRestore(stackPtr);
-      }
-    }
+    });
   }
 
   @override
@@ -346,14 +326,9 @@ class FFIAnimationManager extends AnimationManager<Pointer<TAnimationManager>> {
       return [];
     }
 
-    late Pointer stackPtr;
-    if (FILAMENT_WASM) {
-      stackPtr = stackSave();
-    }
-
-    // 16 floats per bone (4x4 matrix)
-    final transformsPtr = makeFloat32List(boneCount * 16);
-    try {
+    return withStackScope(() {
+      // 16 floats per bone (4x4 matrix)
+      final transformsPtr = makeFloat32List(boneCount * 16);
       AnimationManager_getRestLocalTransforms(
         animationManager,
         asset.getNativeHandle(),
@@ -363,12 +338,7 @@ class FFIAnimationManager extends AnimationManager<Pointer<TAnimationManager>> {
       );
 
       return transformsPtr.toList();
-    } finally {
-      transformsPtr.free();
-      if (FILAMENT_WASM) {
-        stackRestore(stackPtr);
-      }
-    }
+    });
   }
 
   @override
@@ -382,13 +352,8 @@ class FFIAnimationManager extends AnimationManager<Pointer<TAnimationManager>> {
       asset = (await asset.getInstances())[0];
     }
 
-    late Pointer stackPtr;
-    if (FILAMENT_WASM) {
-      stackPtr = stackSave();
-    }
-
-    final matrixPtr = makeFloat32List(16); // 4x4 matrix
-    try {
+    return withStackScope(() {
+      final matrixPtr = makeFloat32List(16); // 4x4 matrix
       AnimationManager_getInverseBindMatrix(
         animationManager,
         asset.getNativeHandle(),
@@ -398,12 +363,7 @@ class FFIAnimationManager extends AnimationManager<Pointer<TAnimationManager>> {
       );
 
       return matrixPtr.toList();
-    } finally {
-      matrixPtr.free();
-      if (FILAMENT_WASM) {
-        stackRestore(stackPtr);
-      }
-    }
+    });
   }
 
   @override

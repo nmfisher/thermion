@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:convert';
+import 'package:thermion_dart/src/bindings/stack_scope.dart';
 import 'package:thermion_dart/src/bindings/string_buffer.dart';
 import 'package:logging/logging.dart';
 import 'package:thermion_dart/src/filament/src/implementation/ffi_texture.dart';
@@ -146,8 +148,10 @@ class FFIView extends View<Pointer<TView>> {
 
   @override
   Future<Viewport> getViewport() async {
-    final vp = View_getViewport(view);
-    return Viewport(vp.left, vp.bottom, vp.width, vp.height);
+    return withStackScope(() {
+      final vp = View_getViewport(view);
+      return Viewport(vp.left, vp.bottom, vp.width, vp.height);
+    });
   }
 
   @override
@@ -168,55 +172,61 @@ class FFIView extends View<Pointer<TView>> {
     if (options.sampleCount < 0 || options.sampleCount > 255) {
       throw ArgumentError.value(options.sampleCount, 'sampleCount', 'must be between 0 and 255');
     }
-    final tOptions = StructAllocator.create<TMultiSampleAntiAliasingOptions>();
-    tOptions.sampleCount = options.sampleCount;
-    tOptions.customResolve = options.customResolve;
     await withVoidCallback(
-      (requestId, cb) =>
-          View_setMultiSampleAntiAliasingOptionsJobThread(_app.jobThreadHandle, view, tOptions, requestId, cb),
+      (requestId, cb) => withStackScope(() {
+        final tOptions = StructAllocator.create<TMultiSampleAntiAliasingOptions>();
+        tOptions.sampleCount = options.sampleCount;
+        tOptions.customResolve = options.customResolve;
+        View_setMultiSampleAntiAliasingOptionsJobThread(_app.jobThreadHandle, view, tOptions, requestId, cb);
+      }),
     );
   }
 
   @override
   MultiSampleAntiAliasingOptions getMultiSampleAntiAliasingOptions() {
-    final tOptions = View_getMultiSampleAntiAliasingOptions(view);
-    return MultiSampleAntiAliasingOptions(sampleCount: tOptions.sampleCount, customResolve: tOptions.customResolve);
+    return withStackScope(() {
+      final tOptions = View_getMultiSampleAntiAliasingOptions(view);
+      return MultiSampleAntiAliasingOptions(sampleCount: tOptions.sampleCount, customResolve: tOptions.customResolve);
+    });
   }
 
   @override
   Future setTemporalAntiAliasingOptions(TemporalAntiAliasingOptions options) async {
-    final tOptions = StructAllocator.create<TTemporalAntiAliasingOptions>();
-    tOptions.feedback = options.feedback;
-    tOptions.sharpness = options.sharpness;
-    tOptions.lodBias = options.lodBias;
-    tOptions.varianceGamma = options.varianceGamma;
-    tOptions.preventFlickering = options.preventFlickering;
-    tOptions.boxType = options.boxType.index;
-    tOptions.boxClipping = options.boxClipping.index;
-    tOptions.jitterPattern = options.jitterPattern.index;
-    tOptions.upscaling = options.upscaling;
-    tOptions.depthDisocclusion = options.depthDisocclusion;
     await withVoidCallback(
-      (requestId, cb) =>
-          View_setTemporalAntiAliasingOptionsJobThread(_app.jobThreadHandle, view, tOptions, requestId, cb),
+      (requestId, cb) => withStackScope(() {
+        final tOptions = StructAllocator.create<TTemporalAntiAliasingOptions>();
+        tOptions.feedback = options.feedback;
+        tOptions.sharpness = options.sharpness;
+        tOptions.lodBias = options.lodBias;
+        tOptions.varianceGamma = options.varianceGamma;
+        tOptions.preventFlickering = options.preventFlickering;
+        tOptions.boxType = options.boxType.index;
+        tOptions.boxClipping = options.boxClipping.index;
+        tOptions.jitterPattern = options.jitterPattern.index;
+        tOptions.upscaling = options.upscaling;
+        tOptions.depthDisocclusion = options.depthDisocclusion;
+        View_setTemporalAntiAliasingOptionsJobThread(_app.jobThreadHandle, view, tOptions, requestId, cb);
+      }),
     );
   }
 
   @override
   TemporalAntiAliasingOptions getTemporalAntiAliasingOptions() {
-    final tOptions = View_getTemporalAntiAliasingOptions(view);
-    return TemporalAntiAliasingOptions(
-      feedback: tOptions.feedback,
-      sharpness: tOptions.sharpness,
-      lodBias: tOptions.lodBias,
-      varianceGamma: tOptions.varianceGamma,
-      preventFlickering: tOptions.preventFlickering,
-      boxType: TaaBoxType.values[tOptions.boxType],
-      boxClipping: TaaBoxClipping.values[tOptions.boxClipping],
-      jitterPattern: TaaJitterPattern.values[tOptions.jitterPattern],
-      upscaling: tOptions.upscaling,
-      depthDisocclusion: tOptions.depthDisocclusion,
-    );
+    return withStackScope(() {
+      final tOptions = View_getTemporalAntiAliasingOptions(view);
+      return TemporalAntiAliasingOptions(
+        feedback: tOptions.feedback,
+        sharpness: tOptions.sharpness,
+        lodBias: tOptions.lodBias,
+        varianceGamma: tOptions.varianceGamma,
+        preventFlickering: tOptions.preventFlickering,
+        boxType: TaaBoxType.values[tOptions.boxType],
+        boxClipping: TaaBoxClipping.values[tOptions.boxClipping],
+        jitterPattern: TaaJitterPattern.values[tOptions.jitterPattern],
+        upscaling: tOptions.upscaling,
+        depthDisocclusion: tOptions.depthDisocclusion,
+      );
+    });
   }
 
   @override
@@ -256,10 +266,12 @@ class FFIView extends View<Pointer<TView>> {
 
   @override
   Future setBloomOptions(BloomOptions options) async {
-    final tOptions = StructAllocator.create<TBloomOptions>();
-    _writeBloomOptions(tOptions, options);
     await withVoidCallback(
-      (requestId, cb) => View_setBloomOptionsJobThread(_app.jobThreadHandle, view, tOptions, requestId, cb),
+      (requestId, cb) => withStackScope(() {
+        final tOptions = StructAllocator.create<TBloomOptions>();
+        _writeBloomOptions(tOptions, options);
+        View_setBloomOptionsJobThread(_app.jobThreadHandle, view, tOptions, requestId, cb);
+      }),
     );
   }
 
@@ -497,137 +509,144 @@ class FFIView extends View<Pointer<TView>> {
 
   @override
   Future setFogOptions(FogOptions options) async {
-    final tFogOptions = StructAllocator.create<TFogOptions>();
-
-    tFogOptions.distance = options.distance;
-    tFogOptions.cutOffDistance = options.cutOffDistance;
-    tFogOptions.maximumOpacity = options.maximumOpacity;
-    tFogOptions.height = options.height;
-    tFogOptions.heightFalloff = options.heightFalloff;
-    tFogOptions.density = options.density;
-    tFogOptions.inScatteringStart = options.inScatteringStart;
-    tFogOptions.inScatteringSize = options.inScatteringSize;
-    tFogOptions.fogColorFromIbl = options.fogColorFromIbl;
-    tFogOptions.skyColor = (options.skyColor as FFITexture?)?.pointer ?? nullptr;
-    tFogOptions.linearColorR = options.linearColor.r;
-    tFogOptions.linearColorG = options.linearColor.g;
-    tFogOptions.linearColorB = options.linearColor.b;
-    tFogOptions.enabled = options.enabled;
     await withVoidCallback(
-      (requestId, cb) => View_setFogOptionsJobThread(_app.jobThreadHandle, this.view, tFogOptions, requestId, cb),
+      (requestId, cb) => withStackScope(() {
+        final tFogOptions = StructAllocator.create<TFogOptions>();
+
+        tFogOptions.distance = options.distance;
+        tFogOptions.cutOffDistance = options.cutOffDistance;
+        tFogOptions.maximumOpacity = options.maximumOpacity;
+        tFogOptions.height = options.height;
+        tFogOptions.heightFalloff = options.heightFalloff;
+        tFogOptions.density = options.density;
+        tFogOptions.inScatteringStart = options.inScatteringStart;
+        tFogOptions.inScatteringSize = options.inScatteringSize;
+        tFogOptions.fogColorFromIbl = options.fogColorFromIbl;
+        tFogOptions.skyColor = (options.skyColor as FFITexture?)?.pointer ?? nullptr;
+        tFogOptions.linearColorR = options.linearColor.r;
+        tFogOptions.linearColorG = options.linearColor.g;
+        tFogOptions.linearColorB = options.linearColor.b;
+        tFogOptions.enabled = options.enabled;
+        View_setFogOptionsJobThread(_app.jobThreadHandle, this.view, tFogOptions, requestId, cb);
+      }),
     );
   }
 
   @override
   FogOptions getFogOptions() {
-    final tOptions = View_getFogOptions(view);
+    return withStackScope(() {
+      final tOptions = View_getFogOptions(view);
 
-    Texture? skyColor;
-    if (tOptions.skyColor != nullptr) {
-      skyColor = FFITexture(_app.engine, tOptions.skyColor, _app);
-    }
+      Texture? skyColor;
+      if (tOptions.skyColor != nullptr) {
+        skyColor = FFITexture(_app.engine, tOptions.skyColor, _app);
+      }
 
-    return FogOptions(
-      enabled: tOptions.enabled,
-      distance: tOptions.distance,
-      cutOffDistance: tOptions.cutOffDistance,
-      maximumOpacity: tOptions.maximumOpacity,
-      height: tOptions.height,
-      heightFalloff: tOptions.heightFalloff,
-      linearColor: Vector3(tOptions.linearColorR, tOptions.linearColorG, tOptions.linearColorB),
-      density: tOptions.density,
-      inScatteringStart: tOptions.inScatteringStart,
-      inScatteringSize: tOptions.inScatteringSize,
-      fogColorFromIbl: tOptions.fogColorFromIbl,
-      skyColor: skyColor,
-    );
+      return FogOptions(
+        enabled: tOptions.enabled,
+        distance: tOptions.distance,
+        cutOffDistance: tOptions.cutOffDistance,
+        maximumOpacity: tOptions.maximumOpacity,
+        height: tOptions.height,
+        heightFalloff: tOptions.heightFalloff,
+        linearColor: Vector3(tOptions.linearColorR, tOptions.linearColorG, tOptions.linearColorB),
+        density: tOptions.density,
+        inScatteringStart: tOptions.inScatteringStart,
+        inScatteringSize: tOptions.inScatteringSize,
+        fogColorFromIbl: tOptions.fogColorFromIbl,
+        skyColor: skyColor,
+      );
+    });
   }
 
   @override
   Future setAmbientOcclusionOptions(AmbientOcclusionOptions options) async {
-    final tAmbientOcclusionOptions = StructAllocator.create<TAmbientOcclusionOptions>();
-
-    tAmbientOcclusionOptions.aoType = options.aoType.index;
-    tAmbientOcclusionOptions.radius = options.radius;
-    tAmbientOcclusionOptions.power = options.power;
-    tAmbientOcclusionOptions.bias = options.bias;
-    tAmbientOcclusionOptions.resolution = options.resolution;
-    tAmbientOcclusionOptions.intensity = options.intensity;
-    tAmbientOcclusionOptions.bilateralThreshold = options.bilateralThreshold;
-    tAmbientOcclusionOptions.quality = options.quality.index;
-    tAmbientOcclusionOptions.lowPassFilter = options.lowPassFilter.index;
-    tAmbientOcclusionOptions.upsampling = options.upsampling.index;
-    tAmbientOcclusionOptions.enabled = options.enabled;
-    tAmbientOcclusionOptions.bentNormals = options.bentNormals;
-    tAmbientOcclusionOptions.minHorizonAngleRad = options.minHorizonAngleRad;
-
-    // Copy SSCT options
-    tAmbientOcclusionOptions.ssct.lightConeRad = options.ssct.lightConeRad;
-    tAmbientOcclusionOptions.ssct.shadowDistance = options.ssct.shadowDistance;
-    tAmbientOcclusionOptions.ssct.contactDistanceMax = options.ssct.contactDistanceMax;
-    tAmbientOcclusionOptions.ssct.intensity = options.ssct.intensity;
-    tAmbientOcclusionOptions.ssct.lightDirectionX = options.ssct.lightDirection[0];
-    tAmbientOcclusionOptions.ssct.lightDirectionY = options.ssct.lightDirection[1];
-    tAmbientOcclusionOptions.ssct.lightDirectionZ = options.ssct.lightDirection[2];
-    tAmbientOcclusionOptions.ssct.depthBias = options.ssct.depthBias;
-    tAmbientOcclusionOptions.ssct.depthSlopeBias = options.ssct.depthSlopeBias;
-    tAmbientOcclusionOptions.ssct.sampleCount = options.ssct.sampleCount;
-    tAmbientOcclusionOptions.ssct.rayCount = options.ssct.rayCount;
-    tAmbientOcclusionOptions.ssct.enabled = options.ssct.enabled;
-
-    // Copy GTAO options
-    tAmbientOcclusionOptions.gtao.sampleSliceCount = options.gtao.sampleSliceCount;
-    tAmbientOcclusionOptions.gtao.sampleStepsPerSlice = options.gtao.sampleStepsPerSlice;
-    tAmbientOcclusionOptions.gtao.thicknessHeuristic = options.gtao.thicknessHeuristic;
-    tAmbientOcclusionOptions.gtao.useVisibilityBitmasks = options.gtao.useVisibilityBitmasks;
-    tAmbientOcclusionOptions.gtao.constThickness = options.gtao.constThickness;
-    tAmbientOcclusionOptions.gtao.linearThickness = options.gtao.linearThickness;
-
     await withVoidCallback(
-      (requestId, cb) =>
-          View_setAmbientOcclusionOptionsJobThread(_app.jobThreadHandle, view, tAmbientOcclusionOptions, requestId, cb),
+      (requestId, cb) => withStackScope(() {
+        final tAmbientOcclusionOptions = StructAllocator.create<TAmbientOcclusionOptions>();
+
+        tAmbientOcclusionOptions.aoType = options.aoType.index;
+        tAmbientOcclusionOptions.radius = options.radius;
+        tAmbientOcclusionOptions.power = options.power;
+        tAmbientOcclusionOptions.bias = options.bias;
+        tAmbientOcclusionOptions.resolution = options.resolution;
+        tAmbientOcclusionOptions.intensity = options.intensity;
+        tAmbientOcclusionOptions.bilateralThreshold = options.bilateralThreshold;
+        tAmbientOcclusionOptions.quality = options.quality.index;
+        tAmbientOcclusionOptions.lowPassFilter = options.lowPassFilter.index;
+        tAmbientOcclusionOptions.upsampling = options.upsampling.index;
+        tAmbientOcclusionOptions.enabled = options.enabled;
+        tAmbientOcclusionOptions.bentNormals = options.bentNormals;
+        tAmbientOcclusionOptions.minHorizonAngleRad = options.minHorizonAngleRad;
+
+        // Copy SSCT options
+        tAmbientOcclusionOptions.ssct.lightConeRad = options.ssct.lightConeRad;
+        tAmbientOcclusionOptions.ssct.shadowDistance = options.ssct.shadowDistance;
+        tAmbientOcclusionOptions.ssct.contactDistanceMax = options.ssct.contactDistanceMax;
+        tAmbientOcclusionOptions.ssct.intensity = options.ssct.intensity;
+        tAmbientOcclusionOptions.ssct.lightDirectionX = options.ssct.lightDirection[0];
+        tAmbientOcclusionOptions.ssct.lightDirectionY = options.ssct.lightDirection[1];
+        tAmbientOcclusionOptions.ssct.lightDirectionZ = options.ssct.lightDirection[2];
+        tAmbientOcclusionOptions.ssct.depthBias = options.ssct.depthBias;
+        tAmbientOcclusionOptions.ssct.depthSlopeBias = options.ssct.depthSlopeBias;
+        tAmbientOcclusionOptions.ssct.sampleCount = options.ssct.sampleCount;
+        tAmbientOcclusionOptions.ssct.rayCount = options.ssct.rayCount;
+        tAmbientOcclusionOptions.ssct.enabled = options.ssct.enabled;
+
+        // Copy GTAO options
+        tAmbientOcclusionOptions.gtao.sampleSliceCount = options.gtao.sampleSliceCount;
+        tAmbientOcclusionOptions.gtao.sampleStepsPerSlice = options.gtao.sampleStepsPerSlice;
+        tAmbientOcclusionOptions.gtao.thicknessHeuristic = options.gtao.thicknessHeuristic;
+        tAmbientOcclusionOptions.gtao.useVisibilityBitmasks = options.gtao.useVisibilityBitmasks;
+        tAmbientOcclusionOptions.gtao.constThickness = options.gtao.constThickness;
+        tAmbientOcclusionOptions.gtao.linearThickness = options.gtao.linearThickness;
+
+        View_setAmbientOcclusionOptionsJobThread(_app.jobThreadHandle, view, tAmbientOcclusionOptions, requestId, cb);
+      }),
     );
   }
 
   @override
   AmbientOcclusionOptions getAmbientOcclusionOptions() {
-    final tOptions = View_getAmbientOcclusionOptions(view);
+    return withStackScope(() {
+      final tOptions = View_getAmbientOcclusionOptions(view);
 
-    return AmbientOcclusionOptions(
-      aoType: AmbientOcclusionType.values[tOptions.aoType],
-      radius: tOptions.radius,
-      power: tOptions.power,
-      bias: tOptions.bias,
-      resolution: tOptions.resolution,
-      intensity: tOptions.intensity,
-      bilateralThreshold: tOptions.bilateralThreshold,
-      quality: QualityLevel.values[tOptions.quality],
-      lowPassFilter: QualityLevel.values[tOptions.lowPassFilter],
-      upsampling: QualityLevel.values[tOptions.upsampling],
-      enabled: tOptions.enabled,
-      bentNormals: tOptions.bentNormals,
-      minHorizonAngleRad: tOptions.minHorizonAngleRad,
-      ssct: SsctOptions(
-        lightConeRad: tOptions.ssct.lightConeRad,
-        shadowDistance: tOptions.ssct.shadowDistance,
-        contactDistanceMax: tOptions.ssct.contactDistanceMax,
-        intensity: tOptions.ssct.intensity,
-        lightDirection: [tOptions.ssct.lightDirectionX, tOptions.ssct.lightDirectionY, tOptions.ssct.lightDirectionZ],
-        depthBias: tOptions.ssct.depthBias,
-        depthSlopeBias: tOptions.ssct.depthSlopeBias,
-        sampleCount: tOptions.ssct.sampleCount,
-        rayCount: tOptions.ssct.rayCount,
-        enabled: tOptions.ssct.enabled,
-      ),
-      gtao: GtaoOptions(
-        sampleSliceCount: tOptions.gtao.sampleSliceCount,
-        sampleStepsPerSlice: tOptions.gtao.sampleStepsPerSlice,
-        thicknessHeuristic: tOptions.gtao.thicknessHeuristic,
-        useVisibilityBitmasks: tOptions.gtao.useVisibilityBitmasks,
-        constThickness: tOptions.gtao.constThickness,
-        linearThickness: tOptions.gtao.linearThickness,
-      ),
-    );
+      return AmbientOcclusionOptions(
+        aoType: AmbientOcclusionType.values[tOptions.aoType],
+        radius: tOptions.radius,
+        power: tOptions.power,
+        bias: tOptions.bias,
+        resolution: tOptions.resolution,
+        intensity: tOptions.intensity,
+        bilateralThreshold: tOptions.bilateralThreshold,
+        quality: QualityLevel.values[tOptions.quality],
+        lowPassFilter: QualityLevel.values[tOptions.lowPassFilter],
+        upsampling: QualityLevel.values[tOptions.upsampling],
+        enabled: tOptions.enabled,
+        bentNormals: tOptions.bentNormals,
+        minHorizonAngleRad: tOptions.minHorizonAngleRad,
+        ssct: SsctOptions(
+          lightConeRad: tOptions.ssct.lightConeRad,
+          shadowDistance: tOptions.ssct.shadowDistance,
+          contactDistanceMax: tOptions.ssct.contactDistanceMax,
+          intensity: tOptions.ssct.intensity,
+          lightDirection: [tOptions.ssct.lightDirectionX, tOptions.ssct.lightDirectionY, tOptions.ssct.lightDirectionZ],
+          depthBias: tOptions.ssct.depthBias,
+          depthSlopeBias: tOptions.ssct.depthSlopeBias,
+          sampleCount: tOptions.ssct.sampleCount,
+          rayCount: tOptions.ssct.rayCount,
+          enabled: tOptions.ssct.enabled,
+        ),
+        gtao: GtaoOptions(
+          sampleSliceCount: tOptions.gtao.sampleSliceCount,
+          sampleStepsPerSlice: tOptions.gtao.sampleStepsPerSlice,
+          thicknessHeuristic: tOptions.gtao.thicknessHeuristic,
+          useVisibilityBitmasks: tOptions.gtao.useVisibilityBitmasks,
+          constThickness: tOptions.gtao.constThickness,
+          linearThickness: tOptions.gtao.linearThickness,
+        ),
+      );
+    });
   }
 
   @override
@@ -669,26 +688,29 @@ class FFIView extends View<Pointer<TView>> {
 
   @override
   Future setSoftShadowOptions(SoftShadowOptions options) async {
-    final tSoftShadowOptions = StructAllocator.create<TSoftShadowOptions>();
-    tSoftShadowOptions.penumbraScale = options.penumbraScale;
-    tSoftShadowOptions.penumbraRatioScale = options.penumbraRatioScale;
-    tSoftShadowOptions.maxPenumbraRatio = options.maxPenumbraRatio;
-    tSoftShadowOptions.maxSearchRadius = options.maxSearchRadius;
     await withVoidCallback(
-      (requestId, cb) =>
-          View_setSoftShadowOptionsJobThread(_app.jobThreadHandle, view, tSoftShadowOptions, requestId, cb),
+      (requestId, cb) => withStackScope(() {
+        final tSoftShadowOptions = StructAllocator.create<TSoftShadowOptions>();
+        tSoftShadowOptions.penumbraScale = options.penumbraScale;
+        tSoftShadowOptions.penumbraRatioScale = options.penumbraRatioScale;
+        tSoftShadowOptions.maxPenumbraRatio = options.maxPenumbraRatio;
+        tSoftShadowOptions.maxSearchRadius = options.maxSearchRadius;
+        View_setSoftShadowOptionsJobThread(_app.jobThreadHandle, view, tSoftShadowOptions, requestId, cb);
+      }),
     );
   }
 
   @override
   SoftShadowOptions getSoftShadowOptions() {
-    final tSoftShadowOptions = View_getSoftShadowOptions(view);
-    return SoftShadowOptions(
-      penumbraScale: tSoftShadowOptions.penumbraScale,
-      penumbraRatioScale: tSoftShadowOptions.penumbraRatioScale,
-      maxPenumbraRatio: tSoftShadowOptions.maxPenumbraRatio,
-      maxSearchRadius: tSoftShadowOptions.maxSearchRadius,
-    );
+    return withStackScope(() {
+      final tSoftShadowOptions = View_getSoftShadowOptions(view);
+      return SoftShadowOptions(
+        penumbraScale: tSoftShadowOptions.penumbraScale,
+        penumbraRatioScale: tSoftShadowOptions.penumbraRatioScale,
+        maxPenumbraRatio: tSoftShadowOptions.maxPenumbraRatio,
+        maxSearchRadius: tSoftShadowOptions.maxSearchRadius,
+      );
+    });
   }
 
   @override
@@ -696,30 +718,33 @@ class FFIView extends View<Pointer<TView>> {
 
   @override
   Future setVsmShadowOptions(VsmShadowOptions options) async {
-    final tVsmShadowOptions = StructAllocator.create<TVsmShadowOptions>();
-    tVsmShadowOptions.anisotropy = options.anisotropy;
-    tVsmShadowOptions.mipmapping = options.mipmapping;
-    tVsmShadowOptions.msaaSamples = options.msaaSamples;
-    tVsmShadowOptions.highPrecision = options.highPrecision;
-    tVsmShadowOptions.minVarianceScale = options.minVarianceScale;
-    tVsmShadowOptions.lightBleedReduction = options.lightBleedReduction;
     await withVoidCallback(
-      (requestId, cb) =>
-          View_setVsmShadowOptionsJobThread(_app.jobThreadHandle, view, tVsmShadowOptions, requestId, cb),
+      (requestId, cb) => withStackScope(() {
+        final tVsmShadowOptions = StructAllocator.create<TVsmShadowOptions>();
+        tVsmShadowOptions.anisotropy = options.anisotropy;
+        tVsmShadowOptions.mipmapping = options.mipmapping;
+        tVsmShadowOptions.msaaSamples = options.msaaSamples;
+        tVsmShadowOptions.highPrecision = options.highPrecision;
+        tVsmShadowOptions.minVarianceScale = options.minVarianceScale;
+        tVsmShadowOptions.lightBleedReduction = options.lightBleedReduction;
+        View_setVsmShadowOptionsJobThread(_app.jobThreadHandle, view, tVsmShadowOptions, requestId, cb);
+      }),
     );
   }
 
   @override
   VsmShadowOptions getVsmShadowOptions() {
-    final tVsmShadowOptions = View_getVsmShadowOptions(view);
-    return VsmShadowOptions(
-      anisotropy: tVsmShadowOptions.anisotropy,
-      mipmapping: tVsmShadowOptions.mipmapping,
-      msaaSamples: tVsmShadowOptions.msaaSamples,
-      highPrecision: tVsmShadowOptions.highPrecision,
-      minVarianceScale: tVsmShadowOptions.minVarianceScale,
-      lightBleedReduction: tVsmShadowOptions.lightBleedReduction,
-    );
+    return withStackScope(() {
+      final tVsmShadowOptions = View_getVsmShadowOptions(view);
+      return VsmShadowOptions(
+        anisotropy: tVsmShadowOptions.anisotropy,
+        mipmapping: tVsmShadowOptions.mipmapping,
+        msaaSamples: tVsmShadowOptions.msaaSamples,
+        highPrecision: tVsmShadowOptions.highPrecision,
+        minVarianceScale: tVsmShadowOptions.minVarianceScale,
+        lightBleedReduction: tVsmShadowOptions.lightBleedReduction,
+      );
+    });
   }
 
   HighlightOverlayManager? _highlightOverlayManager;
@@ -872,8 +897,15 @@ class FFIView extends View<Pointer<TView>> {
   }
 
   Future setName(String name) => _serializeNameOperation(() async {
-    final ptr = name.toNativeUtf8();
+    // View_setNameJobThread captures the C string pointer and reads it on the
+    // job thread, so heap-allocate across the await rather than using
+    // toNativeUtf8() (which allocates on the Emscripten stack on web).
+    final encoded = utf8.encode(name);
+    final ptr = allocate<Uint8>(encoded.length + 1);
     try {
+      final bytes = ptr.asTypedList(encoded.length + 1);
+      bytes.setRange(0, encoded.length, encoded);
+      bytes[encoded.length] = 0;
       await withVoidCallback(
         (requestId, cb) => View_setNameJobThread(_app.jobThreadHandle, getNativeHandle(), ptr.cast(), requestId, cb),
       );

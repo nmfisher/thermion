@@ -120,26 +120,28 @@ class FFITexture extends Texture<Pointer<TRenderTarget>> {
     int yOffset = 0,
     int zOffset = 0,
   }) async {
-    final success = await withBoolCallback((requestId, cb) {
-      Texture_setImageJobThread(
-        _jobThreadHandle,
-        _engine,
-        pointer,
-        level,
-        buffer.address,
-        buffer.lengthInBytes,
-        xOffset,
-        yOffset,
-        zOffset,
-        width,
-        height,
-        depth,
-        format.index,
-        type.index,
-        requestId,
-        cb,
-      );
-    });
+    final success = await buffer.pass(
+      (bytes) => withBoolCallback((requestId, cb) {
+        Texture_setImageJobThread(
+          _jobThreadHandle,
+          _engine,
+          pointer,
+          level,
+          bytes.address,
+          bytes.lengthInBytes,
+          xOffset,
+          yOffset,
+          zOffset,
+          width,
+          height,
+          depth,
+          format.index,
+          type.index,
+          requestId,
+          cb,
+        );
+      }),
+    );
 
     if (!success) {
       throw Exception("Failed to set image");

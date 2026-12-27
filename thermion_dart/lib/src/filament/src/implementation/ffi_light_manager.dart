@@ -1,4 +1,5 @@
 import 'package:logging/logging.dart';
+import '../../../bindings/stack_scope.dart';
 import 'package:thermion_dart/src/filament/src/implementation/ffi_filament_app.dart';
 import 'package:thermion_dart/thermion_dart.dart';
 
@@ -103,20 +104,26 @@ class FFILightManager extends LightManager<Pointer<TLightManager>> {
 
   @override
   List<double> getPosition(ThermionEntity light) {
-    final result = LightManager_getPosition(lightManager, light);
-    return [result.x, result.y, result.z];
+    return withStackScope(() {
+      final result = LightManager_getPosition(lightManager, light);
+      return [result.x, result.y, result.z];
+    });
   }
 
   @override
   List<double> getDirection(ThermionEntity light) {
-    final result = LightManager_getDirection(lightManager, light);
-    return [result.x, result.y, result.z];
+    return withStackScope(() {
+      final result = LightManager_getDirection(lightManager, light);
+      return [result.x, result.y, result.z];
+    });
   }
 
   @override
   List<double> getColor(ThermionEntity light) {
-    final result = LightManager_getColor(lightManager, light);
-    return [result.x, result.y, result.z];
+    return withStackScope(() {
+      final result = LightManager_getColor(lightManager, light);
+      return [result.x, result.y, result.z];
+    });
   }
 
   @override
@@ -186,100 +193,98 @@ class FFILightManager extends LightManager<Pointer<TLightManager>> {
 
   @override
   Future<void> setShadowOptions(ThermionEntity light, ShadowOptions options) async {
-    final tShadowOptions = StructAllocator.create<TShadowOptions>();
-    tShadowOptions.mapSize = options.mapSize;
-    tShadowOptions.shadowCascades = options.shadowCascades;
-
     // For N cascades, N-1 split positions are used
-    final requiredSplits = tShadowOptions.shadowCascades - 1;
-    if (requiredSplits > 0) {
-      if (options.cascadeSplitPositions.length < requiredSplits) {
-        throw ArgumentError(
-          'cascadeSplitPositions must have at least $requiredSplits elements for ${tShadowOptions.shadowCascades} cascades',
-        );
-      }
-      // Copy the required split positions, ensuring we don't exceed array bounds
-      for (int i = 0; i < requiredSplits; i++) {
-        tShadowOptions.cascadeSplitPositions[i] = options.cascadeSplitPositions[i];
-      }
+    final requiredSplits = options.shadowCascades - 1;
+    if (requiredSplits > 0 && options.cascadeSplitPositions.length < requiredSplits) {
+      throw ArgumentError(
+        'cascadeSplitPositions must have at least $requiredSplits elements for ${options.shadowCascades} cascades',
+      );
     }
-    tShadowOptions.constantBias = options.constantBias;
-    tShadowOptions.normalBias = options.normalBias;
-    tShadowOptions.shadowFar = options.shadowFar;
-    tShadowOptions.shadowNearHint = options.shadowNearHint;
-    tShadowOptions.shadowFarHint = options.shadowFarHint;
-    tShadowOptions.stable = options.stable;
-    tShadowOptions.lispsm = options.lispsm;
-    tShadowOptions.polygonOffsetConstant = options.polygonOffsetConstant;
-    tShadowOptions.polygonOffsetSlope = options.polygonOffsetSlope;
-    tShadowOptions.screenSpaceContactShadows = options.screenSpaceContactShadows;
-    tShadowOptions.stepCount = options.stepCount;
-    tShadowOptions.maxShadowDistance = options.maxShadowDistance;
-    tShadowOptions.vsmElvsm = options.vsmElvsm;
-    tShadowOptions.vsmBlurWidth = options.vsmBlurWidth;
-    tShadowOptions.shadowBulbRadius = options.shadowBulbRadius;
-    tShadowOptions.penumbraScale = options.penumbraScale;
-    tShadowOptions.penumbraRatioScale = options.penumbraRatioScale;
-    tShadowOptions.maxPenumbraRatio = options.maxPenumbraRatio;
-    tShadowOptions.maxSearchRadius = options.maxSearchRadius;
-    tShadowOptions.transformW = options.transform.w;
-    tShadowOptions.transformX = options.transform.x;
-    tShadowOptions.transformY = options.transform.y;
-    tShadowOptions.transformZ = options.transform.z;
 
     await withVoidCallback(
-      (requestId, cb) => LightManager_setShadowOptionsJobThread(
-        app.jobThreadHandle,
-        lightManager,
-        light,
-        tShadowOptions,
-        requestId,
-        cb,
-      ),
+      (requestId, cb) => withStackScope(() {
+        final tShadowOptions = StructAllocator.create<TShadowOptions>();
+        tShadowOptions.mapSize = options.mapSize;
+        tShadowOptions.shadowCascades = options.shadowCascades;
+
+        if (requiredSplits > 0) {
+          // Copy the required split positions, ensuring we don't exceed array bounds
+          for (int i = 0; i < requiredSplits; i++) {
+            tShadowOptions.cascadeSplitPositions[i] = options.cascadeSplitPositions[i];
+          }
+        }
+        tShadowOptions.constantBias = options.constantBias;
+        tShadowOptions.normalBias = options.normalBias;
+        tShadowOptions.shadowFar = options.shadowFar;
+        tShadowOptions.shadowNearHint = options.shadowNearHint;
+        tShadowOptions.shadowFarHint = options.shadowFarHint;
+        tShadowOptions.stable = options.stable;
+        tShadowOptions.lispsm = options.lispsm;
+        tShadowOptions.polygonOffsetConstant = options.polygonOffsetConstant;
+        tShadowOptions.polygonOffsetSlope = options.polygonOffsetSlope;
+        tShadowOptions.screenSpaceContactShadows = options.screenSpaceContactShadows;
+        tShadowOptions.stepCount = options.stepCount;
+        tShadowOptions.maxShadowDistance = options.maxShadowDistance;
+        tShadowOptions.vsmElvsm = options.vsmElvsm;
+        tShadowOptions.vsmBlurWidth = options.vsmBlurWidth;
+        tShadowOptions.shadowBulbRadius = options.shadowBulbRadius;
+        tShadowOptions.penumbraScale = options.penumbraScale;
+        tShadowOptions.penumbraRatioScale = options.penumbraRatioScale;
+        tShadowOptions.maxPenumbraRatio = options.maxPenumbraRatio;
+        tShadowOptions.maxSearchRadius = options.maxSearchRadius;
+        tShadowOptions.transformW = options.transform.w;
+        tShadowOptions.transformX = options.transform.x;
+        tShadowOptions.transformY = options.transform.y;
+        tShadowOptions.transformZ = options.transform.z;
+
+        LightManager_setShadowOptionsJobThread(app.jobThreadHandle, lightManager, light, tShadowOptions, requestId, cb);
+      }),
     );
   }
 
   @override
   ShadowOptions getShadowOptions(ThermionEntity light) {
-    final tShadowOptions = LightManager_getShadowOptions(lightManager, light);
+    return withStackScope(() {
+      final tShadowOptions = LightManager_getShadowOptions(lightManager, light);
 
-    // For N cascades, N-1 split positions are used
-    final splits = tShadowOptions.shadowCascades - 1;
-    final positions = <double>[];
-    for (int i = 0; i < splits && i < 3; i++) {
-      positions.add(tShadowOptions.cascadeSplitPositions[i]);
-    }
+      // For N cascades, N-1 split positions are used
+      final splits = tShadowOptions.shadowCascades - 1;
+      final positions = <double>[];
+      for (int i = 0; i < splits && i < 3; i++) {
+        positions.add(tShadowOptions.cascadeSplitPositions[i]);
+      }
 
-    return ShadowOptions(
-      mapSize: tShadowOptions.mapSize,
-      shadowCascades: tShadowOptions.shadowCascades,
-      cascadeSplitPositions: positions,
-      constantBias: tShadowOptions.constantBias,
-      normalBias: tShadowOptions.normalBias,
-      shadowFar: tShadowOptions.shadowFar,
-      shadowNearHint: tShadowOptions.shadowNearHint,
-      shadowFarHint: tShadowOptions.shadowFarHint,
-      stable: tShadowOptions.stable,
-      lispsm: tShadowOptions.lispsm,
-      polygonOffsetConstant: tShadowOptions.polygonOffsetConstant,
-      polygonOffsetSlope: tShadowOptions.polygonOffsetSlope,
-      screenSpaceContactShadows: tShadowOptions.screenSpaceContactShadows,
-      stepCount: tShadowOptions.stepCount,
-      maxShadowDistance: tShadowOptions.maxShadowDistance,
-      vsmElvsm: tShadowOptions.vsmElvsm,
-      vsmBlurWidth: tShadowOptions.vsmBlurWidth,
-      shadowBulbRadius: tShadowOptions.shadowBulbRadius,
-      penumbraScale: tShadowOptions.penumbraScale,
-      penumbraRatioScale: tShadowOptions.penumbraRatioScale,
-      maxPenumbraRatio: tShadowOptions.maxPenumbraRatio,
-      maxSearchRadius: tShadowOptions.maxSearchRadius,
-      transform: Quaternion(
-        tShadowOptions.transformX,
-        tShadowOptions.transformY,
-        tShadowOptions.transformZ,
-        tShadowOptions.transformW,
-      ),
-    );
+      return ShadowOptions(
+        mapSize: tShadowOptions.mapSize,
+        shadowCascades: tShadowOptions.shadowCascades,
+        cascadeSplitPositions: positions,
+        constantBias: tShadowOptions.constantBias,
+        normalBias: tShadowOptions.normalBias,
+        shadowFar: tShadowOptions.shadowFar,
+        shadowNearHint: tShadowOptions.shadowNearHint,
+        shadowFarHint: tShadowOptions.shadowFarHint,
+        stable: tShadowOptions.stable,
+        lispsm: tShadowOptions.lispsm,
+        polygonOffsetConstant: tShadowOptions.polygonOffsetConstant,
+        polygonOffsetSlope: tShadowOptions.polygonOffsetSlope,
+        screenSpaceContactShadows: tShadowOptions.screenSpaceContactShadows,
+        stepCount: tShadowOptions.stepCount,
+        maxShadowDistance: tShadowOptions.maxShadowDistance,
+        vsmElvsm: tShadowOptions.vsmElvsm,
+        vsmBlurWidth: tShadowOptions.vsmBlurWidth,
+        shadowBulbRadius: tShadowOptions.shadowBulbRadius,
+        penumbraScale: tShadowOptions.penumbraScale,
+        penumbraRatioScale: tShadowOptions.penumbraRatioScale,
+        maxPenumbraRatio: tShadowOptions.maxPenumbraRatio,
+        maxSearchRadius: tShadowOptions.maxSearchRadius,
+        transform: Quaternion(
+          tShadowOptions.transformX,
+          tShadowOptions.transformY,
+          tShadowOptions.transformZ,
+          tShadowOptions.transformW,
+        ),
+      );
+    });
   }
 
   @override
@@ -300,12 +305,11 @@ class FFILightManager extends LightManager<Pointer<TLightManager>> {
 
     final requiredSplits = cascades - 1;
 
-    // Allocate native memory for the float array
-    final pointer = makeFloat32List(requiredSplits);
-
-    // Call the native method
-    LightManager_computeUniformSplits(pointer.address, cascades);
-    return pointer;
+    return withStackScope(() {
+      final pointer = makeFloat32List(requiredSplits);
+      LightManager_computeUniformSplits(pointer.address, cascades);
+      return FILAMENT_WASM ? Float32List.fromList(pointer) : pointer;
+    });
   }
 
   @override
@@ -316,12 +320,11 @@ class FFILightManager extends LightManager<Pointer<TLightManager>> {
 
     final requiredSplits = cascades - 1;
 
-    // Allocate native memory for the float array
-    final pointer = makeFloat32List(requiredSplits);
-
-    // Call the native method
-    LightManager_computeLogSplits(pointer.address, cascades, near, far);
-    return pointer;
+    return withStackScope(() {
+      final pointer = makeFloat32List(requiredSplits);
+      LightManager_computeLogSplits(pointer.address, cascades, near, far);
+      return FILAMENT_WASM ? Float32List.fromList(pointer) : pointer;
+    });
   }
 
   @override
@@ -336,12 +339,11 @@ class FFILightManager extends LightManager<Pointer<TLightManager>> {
 
     final requiredSplits = cascades - 1;
 
-    // Allocate native memory for the float array
-    final pointer = makeFloat32List(requiredSplits);
-
-    // Call the native method
-    LightManager_computePracticalSplits(pointer.address, cascades, near, far, lambda);
-    return pointer;
+    return withStackScope(() {
+      final pointer = makeFloat32List(requiredSplits);
+      LightManager_computePracticalSplits(pointer.address, cascades, near, far, lambda);
+      return FILAMENT_WASM ? Float32List.fromList(pointer) : pointer;
+    });
   }
 
   @override

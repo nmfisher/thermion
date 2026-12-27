@@ -1,3 +1,4 @@
+import 'package:thermion_dart/src/bindings/stack_scope.dart';
 import 'package:thermion_dart/src/filament/src/implementation/ffi_filament_app.dart';
 import 'package:thermion_dart/src/filament/src/implementation/ffi_texture.dart';
 import 'package:thermion_dart/thermion_dart.dart';
@@ -34,9 +35,11 @@ class FFIKtx1Bundle extends Ktx1Bundle {
   ///
   Float32List getSphericalHarmonics() {
     _checkAlive();
-    final harmonics = makeFloat32List(27);
-    Ktx1Bundle_getSphericalHarmonics(pointer, harmonics.address);
-    return harmonics;
+    return withStackScope(() {
+      final harmonics = makeFloat32List(27);
+      Ktx1Bundle_getSphericalHarmonics(pointer, harmonics.address);
+      return FILAMENT_WASM ? Float32List.fromList(harmonics) : harmonics;
+    });
   }
 
   ///
