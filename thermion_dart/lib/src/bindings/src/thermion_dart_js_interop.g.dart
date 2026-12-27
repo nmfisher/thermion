@@ -1675,6 +1675,19 @@ extension type GeneratedBindings(NativeLibrary _) implements JSObject {
     int requestId,
     VoidCallback onComplete,
   );
+  external void _RenderManager_setAutoGenerateMipmaps(
+    Pointer<TRenderManager> tRenderManager,
+    Pointer<TView> tView,
+    bool enabled,
+  );
+  external void _RenderManager_setAutoGenerateMipmapsJobThread(
+    Pointer<TJobThread> jobThread,
+    Pointer<TRenderManager> tRenderManager,
+    Pointer<TView> tView,
+    bool enabled,
+    int requestId,
+    VoidCallback onComplete,
+  );
   external void _RenderManager_setMaterialOverride(
     Pointer<TRenderManager> tRenderManager,
     Pointer<TView> tView,
@@ -7427,6 +7440,34 @@ void RenderManager_renderViewJobThread(
     tRenderManager.cast(),
     tView.cast(),
     standalone,
+    requestId,
+    onComplete as Pointer<NativeFunction<VoidCallbackFunction>>,
+  );
+  return result;
+}
+
+void RenderManager_setAutoGenerateMipmaps(Pointer<TRenderManager> tRenderManager, Pointer<TView> tView, bool enabled) {
+  final result = GeneratedBindings.instance._RenderManager_setAutoGenerateMipmaps(
+    tRenderManager.cast(),
+    tView.cast(),
+    enabled,
+  );
+  return result;
+}
+
+void RenderManager_setAutoGenerateMipmapsJobThread(
+  Pointer<TJobThread> jobThread,
+  Pointer<TRenderManager> tRenderManager,
+  Pointer<TView> tView,
+  bool enabled,
+  int requestId,
+  DartVoidCallback onComplete,
+) {
+  final result = GeneratedBindings.instance._RenderManager_setAutoGenerateMipmapsJobThread(
+    jobThread.cast(),
+    tRenderManager.cast(),
+    tView.cast(),
+    enabled,
     requestId,
     onComplete as Pointer<NativeFunction<VoidCallbackFunction>>,
   );

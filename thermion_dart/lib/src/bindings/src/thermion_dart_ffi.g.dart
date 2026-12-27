@@ -3385,6 +3385,32 @@ external void RenderManager_renderViewJobThread(
   VoidCallback onComplete,
 );
 
+@ffi.Native<ffi.Void Function(ffi.Pointer<TRenderManager>, ffi.Pointer<TView>, ffi.Bool)>(isLeaf: true)
+external void RenderManager_setAutoGenerateMipmaps(
+  ffi.Pointer<TRenderManager> tRenderManager,
+  ffi.Pointer<TView> tView,
+  bool enabled,
+);
+
+@ffi.Native<
+  ffi.Void Function(
+    ffi.Pointer<TJobThread>,
+    ffi.Pointer<TRenderManager>,
+    ffi.Pointer<TView>,
+    ffi.Bool,
+    ffi.Uint32,
+    VoidCallback,
+  )
+>(isLeaf: true)
+external void RenderManager_setAutoGenerateMipmapsJobThread(
+  ffi.Pointer<TJobThread> jobThread,
+  ffi.Pointer<TRenderManager> tRenderManager,
+  ffi.Pointer<TView> tView,
+  bool enabled,
+  int requestId,
+  VoidCallback onComplete,
+);
+
 @ffi.Native<ffi.Void Function(ffi.Pointer<TRenderManager>, ffi.Pointer<TView>, ffi.Pointer<TMaterialInstance>)>(
   isLeaf: true,
 )
