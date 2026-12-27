@@ -83,7 +83,7 @@ void main() {
         }
       } finally {
         await target.destroy();
-        await depth.destroy();
+        await depth?.destroy();
         await texture.destroy();
       }
     });

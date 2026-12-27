@@ -677,6 +677,7 @@ class FFIFilamentApp extends FilamentApp<Pointer> {
     bool createDepth = true,
   }) async {
     _logger.finest("Creating ${width}x${height} render target");
+    final ownsColor = color == null;
     if (color == null) {
       _logger.finest("No color texture provided");
       color =
@@ -693,20 +694,28 @@ class FFIFilamentApp extends FilamentApp<Pointer> {
               as FFITexture;
       _logger.finest("Created ${width}x${height} color texture (TextureFormat.RGBA8)");
     }
-    if (depth == null && createDepth) {
+    final ownsDepth = depth == null && createDepth;
+    if (ownsDepth) {
       _logger.finest("No depth texture provided");
-      depth =
-          await createTexture(
-                width,
-                height,
-                flags: {
-                  TextureUsage.TEXTURE_USAGE_SAMPLEABLE,
-                  TextureUsage.TEXTURE_USAGE_DEPTH_ATTACHMENT,
-                  TextureUsage.TEXTURE_USAGE_BLIT_SRC,
-                },
-                textureFormat: TextureFormat.DEPTH32F,
-              )
-              as FFITexture;
+      try {
+        depth =
+            await createTexture(
+                  width,
+                  height,
+                  flags: {
+                    TextureUsage.TEXTURE_USAGE_SAMPLEABLE,
+                    TextureUsage.TEXTURE_USAGE_DEPTH_ATTACHMENT,
+                    TextureUsage.TEXTURE_USAGE_BLIT_SRC,
+                  },
+                  textureFormat: TextureFormat.DEPTH32F,
+                )
+                as FFITexture;
+      } catch (_) {
+        if (ownsColor) {
+          await color.destroy();
+        }
+        rethrow;
+      }
       _logger.finest("Created ${width}x${height} depth texture (TextureFormat.DEPTH32F)");
     }
     final renderTarget = await withPointerCallback<TRenderTarget>((cb) {
@@ -719,10 +728,24 @@ class FFIFilamentApp extends FilamentApp<Pointer> {
       );
     });
     if (renderTarget == nullptr) {
+      if (ownsColor) {
+        await color.destroy();
+      }
+      if (ownsDepth) {
+        await depth!.destroy();
+      }
       throw Exception("Failed to create RenderTarget");
     }
 
-    return FFIRenderTarget(renderTarget, this);
+    return FFIRenderTarget(
+      renderTarget,
+      this,
+      colorTexture: color as FFITexture,
+      depthTexture: depth as FFITexture?,
+      ownsColor: ownsColor,
+      ownsDepth: ownsDepth,
+      hasDepth: depth != null,
+    );
   }
 
   //

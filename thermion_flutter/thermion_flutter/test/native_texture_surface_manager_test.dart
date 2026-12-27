@@ -252,10 +252,8 @@ void main() {
       },
     );
 
-    test(
-      'cancelStagedResize preserves multi-pass renderOrder',
-      () async {
-        final harness = _createTestHarness();
+    test('cancelStagedResize preserves multi-pass renderOrder', () async {
+      final harness = _createTestHarness();
       final prePass = _FakeView(1);
       final view = _FakeView(2);
       final postPass = _FakeView(3);
@@ -292,31 +290,27 @@ void main() {
       expect(replacement.destroyed, isTrue);
     }, skip: Platform.isWindows ? 'Non-Windows staged resize path' : false);
 
-    test(
-      '_createFilamentResources throws rollback failure when cleanup fails',
-      () async {
-        final harness = _createTestHarness();
-        final view = _FakeView(1)
-          ..presentationError = StateError('bind failed');
-        harness.app.nextRenderTargetThrowOnDestroy = true;
+    test('_createFilamentResources throws rollback failure when cleanup fails', () async {
+      final harness = _createTestHarness();
+      final view = _FakeView(1)..presentationError = StateError('bind failed');
+      harness.app.nextRenderTargetThrowOnDestroy = true;
 
-        await expectLater(
-          harness.manager.createAndBind(view, 400, 300),
-          throwsA(
-            predicate(
-              (error) => error.toString().contains(
-                'Could not safely roll back partially-created Filament resources',
-              ),
+      await expectLater(
+        harness.manager.createAndBind(view, 400, 300),
+        throwsA(
+          predicate(
+            (error) => error.toString().contains(
+              'Could not safely roll back partially-created Filament resources',
             ),
           ),
-        );
+        ),
+      );
 
-        final descriptor = harness.allocated.single;
-        expect(descriptor.destroyed, isFalse);
-        expect(descriptor.boundView, isNull);
-        expect(harness.manager.registry.contains(descriptor), isTrue);
-      },
-    );
+      final descriptor = harness.allocated.single;
+      expect(descriptor.destroyed, isFalse);
+      expect(descriptor.boundView, isNull);
+      expect(harness.manager.registry.contains(descriptor), isTrue);
+    });
 
     test(
       '_resizeWindows cancels native resize and rethrows original error',
@@ -435,9 +429,7 @@ void _mockWindowsChannel({
   _FakeSwapChain swapChain,
   List<_FakeDescriptor> allocated,
 })
-_createTestHarness({
-  NativeOptions options = const NativeOptions(),
-}) {
+_createTestHarness({NativeOptions options = const NativeOptions()}) {
   final swapChain = _FakeSwapChain(1);
   final app = _FakeFilamentApp(swapChains: [swapChain]);
   final previousApp = FilamentApp.instance;
@@ -587,10 +579,10 @@ class _FakeRenderTarget extends RenderTarget<Pointer<TRenderTarget>> {
   Future<Texture> getColorTexture() async => color;
 
   @override
-  Future<Texture> getDepthTexture() async => depth;
+  Future<Texture?> getDepthTexture() async => depth;
 
   @override
-  Future destroy() async {
+  Future<void> destroy({bool destroyOwnedTextures = false}) async {
     if (throwOnDestroy) {
       throw StateError('render target destroy failed');
     }

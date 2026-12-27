@@ -9,6 +9,7 @@ class FFITexture extends Texture<Pointer<TRenderTarget>> {
 
   /// Whether this wrapper owns [pointer], so that [destroy] destroys it.
   final bool _owned;
+  bool _destroyed = false;
 
   /// A wrapper that owns [pointer]: [destroy] destroys the native texture.
   FFITexture(this._engine, this.pointer, FFIFilamentApp app) : _jobThreadHandle = app.jobThreadHandle, _owned = true;
@@ -54,9 +55,10 @@ class FFITexture extends Texture<Pointer<TRenderTarget>> {
   /// (see [FFITexture.borrowed]), in which case the owner keeps it.
   @override
   Future<void> destroy() async {
-    if (!_owned) {
+    if (!_owned || _destroyed) {
       return;
     }
+    _destroyed = true;
     await withVoidCallback((requestId, cb) {
       Engine_destroyTextureJobThread(_jobThreadHandle, _engine, pointer, requestId, cb);
     });
