@@ -1858,6 +1858,16 @@ extension type GeneratedBindings(NativeLibrary _) implements JSObject {
     size_t primitiveIndex,
   );
   external int _RenderableManager_getFogEnabled(Pointer<TRenderableManager> tRenderableManager, EntityId entityId);
+  external size_t _RenderableManager_getInstanceCount(
+    Pointer<TRenderableManager> tRenderableManager,
+    EntityId entityId,
+  );
+  external void _RenderableManager_getInstanceCountJobThread(
+    Pointer<TJobThread> jobThread,
+    Pointer<TRenderableManager> tRenderableManager,
+    EntityId entityId,
+    Pointer<NativeFunction<void Function(size_t)>> callback,
+  );
   external int _RenderableManager_getLayerMask(Pointer<TRenderableManager> tRenderableManager, EntityId entityId);
   external int _RenderableManager_getLightChannel(
     Pointer<TRenderableManager> tRenderableManager,
@@ -1980,6 +1990,19 @@ extension type GeneratedBindings(NativeLibrary _) implements JSObject {
     EntityId entityId,
     size_t primitiveIndex,
     bool enabled,
+  );
+  external void _RenderableManager_setInstanceCount(
+    Pointer<TRenderableManager> tRenderableManager,
+    EntityId entityId,
+    size_t instanceCount,
+  );
+  external void _RenderableManager_setInstanceCountJobThread(
+    Pointer<TJobThread> jobThread,
+    Pointer<TRenderableManager> tRenderableManager,
+    EntityId entityId,
+    size_t instanceCount,
+    int requestId,
+    VoidCallback onComplete,
   );
   external void _RenderableManager_setLayerMask(
     Pointer<TRenderableManager> tRenderableManager,
@@ -7911,6 +7934,26 @@ bool RenderableManager_getFogEnabled(Pointer<TRenderableManager> tRenderableMana
   return result == 1;
 }
 
+Dartsize_t RenderableManager_getInstanceCount(Pointer<TRenderableManager> tRenderableManager, DartEntityId entityId) {
+  final result = GeneratedBindings.instance._RenderableManager_getInstanceCount(tRenderableManager.cast(), entityId);
+  return result;
+}
+
+void RenderableManager_getInstanceCountJobThread(
+  Pointer<TJobThread> jobThread,
+  Pointer<TRenderableManager> tRenderableManager,
+  DartEntityId entityId,
+  Pointer<NativeFunction<void Function(size_t)>> callback,
+) {
+  final result = GeneratedBindings.instance._RenderableManager_getInstanceCountJobThread(
+    jobThread.cast(),
+    tRenderableManager.cast(),
+    entityId,
+    callback.cast(),
+  );
+  return result;
+}
+
 int RenderableManager_getLayerMask(Pointer<TRenderableManager> tRenderableManager, DartEntityId entityId) {
   final result = GeneratedBindings.instance._RenderableManager_getLayerMask(tRenderableManager.cast(), entityId);
   return result;
@@ -8201,6 +8244,38 @@ void RenderableManager_setGlobalBlendOrderEnabledAt(
     entityId,
     primitiveIndex,
     enabled,
+  );
+  return result;
+}
+
+void RenderableManager_setInstanceCount(
+  Pointer<TRenderableManager> tRenderableManager,
+  DartEntityId entityId,
+  Dartsize_t instanceCount,
+) {
+  final result = GeneratedBindings.instance._RenderableManager_setInstanceCount(
+    tRenderableManager.cast(),
+    entityId,
+    instanceCount,
+  );
+  return result;
+}
+
+void RenderableManager_setInstanceCountJobThread(
+  Pointer<TJobThread> jobThread,
+  Pointer<TRenderableManager> tRenderableManager,
+  DartEntityId entityId,
+  Dartsize_t instanceCount,
+  int requestId,
+  DartVoidCallback onComplete,
+) {
+  final result = GeneratedBindings.instance._RenderableManager_setInstanceCountJobThread(
+    jobThread.cast(),
+    tRenderableManager.cast(),
+    entityId,
+    instanceCount,
+    requestId,
+    onComplete as Pointer<NativeFunction<VoidCallbackFunction>>,
   );
   return result;
 }

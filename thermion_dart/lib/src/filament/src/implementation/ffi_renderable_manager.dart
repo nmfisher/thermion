@@ -12,6 +12,8 @@ import 'package:thermion_dart/thermion_dart.dart';
 /// This class wraps the native Filament RenderableManager and provides
 /// a type-safe Dart API for managing renderable components.
 class FFIRenderableManager extends RenderableManager<Pointer<TRenderableManager>> {
+  static const int _maxManualInstances = 32767;
+
   final Pointer<TRenderableManager> renderableManager;
   final FFIFilamentApp app;
 
@@ -113,6 +115,37 @@ class FFIRenderableManager extends RenderableManager<Pointer<TRenderableManager>
   @override
   int getPrimitiveCount(ThermionEntity entity) {
     return RenderableManager_getPrimitiveCount(renderableManager, entity);
+  }
+
+  // ============================================================================
+  // Instancing
+  // ============================================================================
+
+  @override
+  Future<int> getInstanceCount(ThermionEntity entity) {
+    return withSizeCallback(
+      (cb) => RenderableManager_getInstanceCountJobThread(app.jobThreadHandle, renderableManager, entity, cb),
+    );
+  }
+
+  @override
+  Future<void> setInstanceCount(ThermionEntity entity, int instanceCount) async {
+    if (instanceCount < 0) {
+      throw ArgumentError.value(instanceCount, 'instanceCount', 'must be non-negative');
+    }
+    if (instanceCount > _maxManualInstances) {
+      throw ArgumentError.value(instanceCount, 'instanceCount', 'must not exceed $_maxManualInstances');
+    }
+    await withVoidCallback(
+      (requestId, cb) => RenderableManager_setInstanceCountJobThread(
+        app.jobThreadHandle,
+        renderableManager,
+        entity,
+        instanceCount,
+        requestId,
+        cb,
+      ),
+    );
   }
 
   // ============================================================================
