@@ -94,28 +94,28 @@ namespace thermion
     }
   }
 
-  bool RenderManager::hasPostRenderMipmapGenerationLocked(const View *view) const
+  bool RenderManager::hasAutoGenerateMipmapsLocked(const View *view) const
   {
-    if (!view || mPostRenderMipmapViews.empty()) {
+    if (!view || mAutoGenerateMipmapsViews.empty()) {
       return false;
     }
-    return std::find(mPostRenderMipmapViews.begin(), mPostRenderMipmapViews.end(), view) !=
-           mPostRenderMipmapViews.end();
+    return std::find(mAutoGenerateMipmapsViews.begin(), mAutoGenerateMipmapsViews.end(), view) !=
+           mAutoGenerateMipmapsViews.end();
   }
 
-  void RenderManager::setPostRenderMipmapGeneration(View *view, bool enabled)
+  void RenderManager::setAutoGenerateMipmaps(View *view, bool enabled)
   {
     if (!view) {
       return;
     }
     std::lock_guard lock(mMutex);
-    auto it = std::find(mPostRenderMipmapViews.begin(), mPostRenderMipmapViews.end(), view);
+    auto it = std::find(mAutoGenerateMipmapsViews.begin(), mAutoGenerateMipmapsViews.end(), view);
     if (enabled) {
-      if (it == mPostRenderMipmapViews.end()) {
-        mPostRenderMipmapViews.push_back(view);
+      if (it == mAutoGenerateMipmapsViews.end()) {
+        mAutoGenerateMipmapsViews.push_back(view);
       }
-    } else if (it != mPostRenderMipmapViews.end()) {
-      mPostRenderMipmapViews.erase(it);
+    } else if (it != mAutoGenerateMipmapsViews.end()) {
+      mAutoGenerateMipmapsViews.erase(it);
     }
 
     for (auto &va : mViewAttachments) {
@@ -222,7 +222,7 @@ namespace thermion
     } else {
       mRenderer->render(view);
     }
-    if (hasPostRenderMipmapGenerationLocked(view)) {
+    if (hasAutoGenerateMipmapsLocked(view)) {
       generateMipmapsIfEligibleLocked(view);
     }
   }
@@ -332,7 +332,7 @@ namespace thermion
         attachment->views.push_back({
             views[i],
             findMaterialOverrideLocked(views[i]),
-            hasPostRenderMipmapGenerationLocked(views[i]),
+            hasAutoGenerateMipmapsLocked(views[i]),
         });
       }
     }
@@ -660,7 +660,7 @@ namespace thermion
         {
           mRenderer->render(req.view);
         }
-        if (hasPostRenderMipmapGenerationLocked(req.view))
+        if (hasAutoGenerateMipmapsLocked(req.view))
         {
           generateMipmapsIfEligibleLocked(req.view);
         }

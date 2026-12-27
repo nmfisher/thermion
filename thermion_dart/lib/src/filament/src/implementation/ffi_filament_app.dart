@@ -579,17 +579,6 @@ class FFIFilamentApp extends FilamentApp<Pointer> {
     }
 
     _onDestroy.clear();
-    _textureUsageFlags.clear();
-  }
-
-  final _textureUsageFlags = <int, Set<TextureUsage>>{};
-
-  /// Creation usage flags recorded for textures allocated via [createTexture],
-  /// keyed by native handle address. Returns null for imported/untracked handles.
-  Set<TextureUsage>? textureUsageFlagsFor(int nativeAddress) => _textureUsageFlags[nativeAddress];
-
-  void forgetTextureUsageFlags(int nativeAddress) {
-    _textureUsageFlags.remove(nativeAddress);
   }
 
   // If [asset] is actually an instance (i.e. was created via createInstance),
@@ -688,7 +677,6 @@ class FFIFilamentApp extends FilamentApp<Pointer> {
     if (texturePtr == nullptr) {
       throw Exception("Failed to create texture");
     }
-    _textureUsageFlags[texturePtr.address] = Set<TextureUsage>.unmodifiable(flags);
     return FFITexture(engine, texturePtr, this);
   }
 

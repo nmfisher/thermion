@@ -25,7 +25,7 @@ TextureMipLevel _solidMip(int size, int r, int g, int b) {
 }
 
 void main() {
-  group('RenderManager.setPostRenderMipmapGeneration', () {
+  group('RenderManager.setAutoGenerateMipmaps', () {
     const size = 64;
     late FilamentApp app;
 
@@ -141,7 +141,7 @@ void main() {
           _solidMip(8, 0, 255, 0),
         ]);
 
-        // Control: WITHOUT post-render mipmap generation, LOD 0 is red while LOD 2 stays stale green.
+        // Control: WITHOUT automatic mipmap generation, LOD 0 is red while LOD 2 stays stale green.
         await producerScene.setSkybox(redSkybox);
         await app.renderManager.render();
         var consumerPixels = (await app.capture(
@@ -155,8 +155,8 @@ void main() {
         expect(left.$1, greaterThan(200), reason: 'control LOD 0 should be red');
         expect(right.$2, greaterThan(200), reason: 'control LOD 2 should stay stale green');
 
-        // Enable post-render mipmap generation.
-        await app.renderManager.setPostRenderMipmapGeneration(producerView, true);
+        // Enable automatic mipmap generation.
+        await app.renderManager.setAutoGenerateMipmaps(producerView, true);
 
         // Frame 1 (render() path): switch producer to blue -> BOTH halves update on the very first frame.
         await producerScene.setSkybox(blueSkybox);
@@ -219,7 +219,7 @@ void main() {
         expect(right.$2, lessThan(20));
       } finally {
         await app.renderManager.detachAll(swapChain);
-        await app.renderManager.setPostRenderMipmapGeneration(producerView, false);
+        await app.renderManager.setAutoGenerateMipmaps(producerView, false);
         await producerScene.setSkybox(null);
         await redSkybox.destroy();
         await blueSkybox.destroy();
@@ -241,16 +241,9 @@ void main() {
       }
     });
 
-    test('rejects mipmapped target without GEN_MIPMAPPABLE and skips single-level targets safely', () async {
+    test('skips single-level targets safely when enabled', () async {
       final swapChain = await app.createHeadlessSwapChain(16, 16);
       final camera = await app.createCamera();
-      final missingFlagTex = await app.createTexture(
-        16,
-        16,
-        levels: 3,
-        textureFormat: TextureFormat.RGBA8,
-        flags: {TextureUsage.TEXTURE_USAGE_COLOR_ATTACHMENT, TextureUsage.TEXTURE_USAGE_SAMPLEABLE},
-      );
       final singleLevelTex = await app.createTexture(
         16,
         16,
@@ -258,7 +251,6 @@ void main() {
         textureFormat: TextureFormat.RGBA8,
         flags: {TextureUsage.TEXTURE_USAGE_COLOR_ATTACHMENT, TextureUsage.TEXTURE_USAGE_SAMPLEABLE},
       );
-      final missingFlagRt = await app.createRenderTarget(16, 16, color: missingFlagTex, createDepth: false);
       final singleLevelRt = await app.createRenderTarget(16, 16, color: singleLevelTex, createDepth: false);
       final view = await app.createView(createScene: true);
       final scene = await view.getScene();
@@ -267,21 +259,16 @@ void main() {
       await view.setPostProcessing(false);
 
       try {
-        await view.setRenderTarget(missingFlagRt);
-        await expectLater(app.renderManager.setPostRenderMipmapGeneration(view, true), throwsStateError);
-
         // Single-level target is allowed to opt in and safely skipped during render.
         await view.setRenderTarget(singleLevelRt);
-        await app.renderManager.setPostRenderMipmapGeneration(view, true);
+        await app.renderManager.setAutoGenerateMipmaps(view, true);
         await app.renderManager.attach(view, swapChain);
         await app.renderManager.render();
       } finally {
         await app.renderManager.detachAll(swapChain);
         await app.destroyView(view);
         await app.destroyScene(scene);
-        await missingFlagRt.destroy();
         await singleLevelRt.destroy();
-        await missingFlagTex.destroy();
         await singleLevelTex.destroy();
         await camera.destroy();
         await app.destroySwapChain(swapChain);

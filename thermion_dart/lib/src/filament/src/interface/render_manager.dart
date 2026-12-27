@@ -140,21 +140,21 @@ abstract class RenderManager<T> extends NativeHandle<T> {
   /// attached and each setting applies across all attachments of that view.
   Future setRenderables(Map<View, bool> renderability);
 
-  /// Opts [view] in or out of automatic mipmap generation immediately after
-  /// [view] renders within a frame submission.
+  /// Enables or disables automatic mipmap generation immediately after [view]
+  /// renders within a frame submission.
   ///
   /// When enabled, after [view] renders in [render], the web worker loop, or
   /// [FilamentApp.capture] (with `render: true`), Filament generates mipmaps
   /// for [view]'s color render target attachment before any subsequent view in
   /// the same frame samples it. Non-renderable views and targets without an
-  /// eligible mipmapped color texture (levels <= 1, 3D/external sampler, or
+  /// eligible mipmapped color texture (`levels <= 1`, 3D/external sampler, or
   /// non-mipmappable format) are skipped.
   ///
-  /// The color attachment texture must be created with `levels > 1` and
-  /// [TextureUsage.TEXTURE_USAGE_GEN_MIPMAPPABLE]. Throws [StateError] if
-  /// [enabled] is `true` and [view]'s current mipmapped color target was
-  /// created without `TEXTURE_USAGE_GEN_MIPMAPPABLE`.
-  Future<void> setPostRenderMipmapGeneration(View view, bool enabled);
+  /// Callers are responsible for creating the mipmapped color attachment with
+  /// [TextureUsage.TEXTURE_USAGE_GEN_MIPMAPPABLE] (matching
+  /// [Texture.generateMipmaps]); omitting it on a `levels > 1` target triggers
+  /// Filament's backend precondition failure.
+  Future<void> setAutoGenerateMipmaps(View view, bool enabled);
 
   /// Removes [view] from one or all swapchains.
   ///

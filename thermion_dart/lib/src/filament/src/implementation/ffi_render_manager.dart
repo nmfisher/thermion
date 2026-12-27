@@ -232,7 +232,7 @@ class FFIRenderManager extends RenderManager<Pointer<TRenderManager>> {
   /// hangs (the second-viewer quickstart hang). Per-engine state also means
   /// `destroy()` on one app no longer clears another app's attachments.
   final _attachmentState = RenderAttachmentState();
-  final _postRenderMipmapViews = <View>{};
+  final _autoGenerateMipmapsViews = <View>{};
 
   /// Serialises every operation that mutates attachment state and runs
   /// `_syncViews` (attach / detach / detachAll). Concurrent calls from
@@ -323,24 +323,10 @@ class FFIRenderManager extends RenderManager<Pointer<TRenderManager>> {
   Future setRenderables(Map<View, bool> renderability) => _mutate(() => _attachmentState.setRenderables(renderability));
 
   @override
-  Future<void> setPostRenderMipmapGeneration(View view, bool enabled) async {
-    if (enabled) {
-      final rt = await view.getRenderTarget();
-      if (rt != null) {
-        final color = await rt.getColorTexture();
-        final levels = await color.getLevels();
-        final usage = app.textureUsageFlagsFor(color.getNativeHandle().address);
-        if (levels > 1 && usage != null && !usage.contains(TextureUsage.TEXTURE_USAGE_GEN_MIPMAPPABLE)) {
-          throw StateError(
-            'Post-render mipmap generation requires TextureUsage.TEXTURE_USAGE_GEN_MIPMAPPABLE '
-            'on the render target color texture.',
-          );
-        }
-      }
-    }
+  Future<void> setAutoGenerateMipmaps(View view, bool enabled) async {
     await _serialize(() async {
       await withVoidCallback(
-        (requestId, cb) => RenderManager_setPostRenderMipmapGenerationJobThread(
+        (requestId, cb) => RenderManager_setAutoGenerateMipmapsJobThread(
           app.jobThreadHandle,
           pointer,
           view.getNativeHandle(),
@@ -350,23 +336,23 @@ class FFIRenderManager extends RenderManager<Pointer<TRenderManager>> {
         ),
       );
       if (enabled) {
-        _postRenderMipmapViews.add(view);
+        _autoGenerateMipmapsViews.add(view);
       } else {
-        _postRenderMipmapViews.remove(view);
+        _autoGenerateMipmapsViews.remove(view);
       }
     });
   }
 
-  Future<void> clearPostRenderMipmapGenerationIfSet(View view) async {
-    if (!_postRenderMipmapViews.contains(view)) return;
-    await setPostRenderMipmapGeneration(view, false);
+  Future<void> clearAutoGenerateMipmapsIfSet(View view) async {
+    if (!_autoGenerateMipmapsViews.contains(view)) return;
+    await setAutoGenerateMipmaps(view, false);
   }
 
   @override
   Future detach(View view, {SwapChain? swapChain}) async {
     await _mutate(() => _attachmentState.detach(view, swapChain: swapChain?.getNativeHandle()));
     if (swapChain == null) {
-      await clearPostRenderMipmapGenerationIfSet(view);
+      await clearAutoGenerateMipmapsIfSet(view);
     }
   }
 
@@ -433,7 +419,7 @@ class FFIRenderManager extends RenderManager<Pointer<TRenderManager>> {
       RenderManager_destroyJobThread(app.jobThreadHandle, pointer, requestId, callback);
     });
     _attachmentState.clear();
-    _postRenderMipmapViews.clear();
+    _autoGenerateMipmapsViews.clear();
   });
 
   Future render({int? frameTimeInNanos}) async {

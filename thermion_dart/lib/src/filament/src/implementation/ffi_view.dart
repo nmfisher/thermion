@@ -66,7 +66,7 @@ class FFIView extends View<Pointer<TView>> {
     }
     final rm = _app.renderManager;
     if (rm is FFIRenderManager) {
-      await rm.clearPostRenderMipmapGenerationIfSet(this);
+      await rm.clearAutoGenerateMipmapsIfSet(this);
     }
     await withVoidCallback(
       (requestId, cb) => Engine_destroyViewJobThread(_app.jobThreadHandle, _app.engine, view, requestId, cb),

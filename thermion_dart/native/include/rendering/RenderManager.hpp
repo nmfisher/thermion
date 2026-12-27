@@ -109,13 +109,13 @@ namespace thermion
         /// Pass nullptr to clear any registered override for [view].
         void setMaterialOverride(View *view, MaterialInstance *materialInstance);
 
-        /// Opt-in post-render mipmap generation for [view]'s color render
-        /// target. When enabled, immediately after [view] renders inside a
-        /// frame (normal render, web worker tick, capture with render=true, or
-        /// renderView), generates mipmaps on the view's RenderTarget COLOR0
+        /// Enables or disables automatic mipmap generation for [view]'s color
+        /// render target. When enabled, immediately after [view] renders inside
+        /// a frame (normal render, web worker tick, capture with render=true,
+        /// or renderView), generates mipmaps on the view's RenderTarget COLOR0
         /// attachment when eligible (levels > 1, 2D/cubemap/array, mipmappable
         /// format).
-        void setPostRenderMipmapGeneration(View *view, bool enabled);
+        void setAutoGenerateMipmaps(View *view, bool enabled);
 
         /// Renders [view] using this manager's renderer, applying any
         /// material override registered for [view].
@@ -204,7 +204,7 @@ namespace thermion
         void updateAnimationsAndPlugins(uint64_t frameTimeInNanos);
         bool renderSwapChainAt(size_t index, uint64_t frameTimeInNanos);
         MaterialInstance *findMaterialOverrideLocked(const View *view) const;
-        bool hasPostRenderMipmapGenerationLocked(const View *view) const;
+        bool hasAutoGenerateMipmapsLocked(const View *view) const;
         void generateMipmapsIfEligibleLocked(const View *view);
         void renderViewWithMaterialOverrideLocked(View *view, MaterialInstance *materialOverride, bool standalone);
 
@@ -214,7 +214,7 @@ namespace thermion
         std::vector<AnimationManager *> mAnimationManagers;
         std::vector<ViewAttachment> mViewAttachments;
         std::vector<std::pair<View *, MaterialInstance *>> mMaterialOverrides;
-        std::vector<View *> mPostRenderMipmapViews;
+        std::vector<View *> mAutoGenerateMipmapsViews;
         std::vector<SavedMaterial> mSavedMaterials;
         std::chrono::high_resolution_clock::time_point mLastRender;
 
