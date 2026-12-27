@@ -462,7 +462,9 @@ void main() {
       '_DebugRegistry_getProperty_bool',
       ((int reg, int namePtr, int outPtr) {
         capturedDebugPropertyName = readCString(namePtr);
-        heapData.setInt32(outPtr, 1, Endian.little);
+        // Native bool* writes only 1 byte; leave adjacent bytes untouched (0xdd
+        // from prior stackRestore poisoning) to catch over-wide reads.
+        heapData.setUint8(outPtr, 1);
         return 1;
       }).toJS,
     );
@@ -507,7 +509,7 @@ void main() {
     export(
       '_View_setTemporalAntiAliasingOptionsJobThread',
       ((int jt, int view, int optsPtr, int reqId, int cb) {
-        final options = TTemporalAntiAliasingOptions(Pointer.fromAddress(optsPtr));
+        final options = js.TTemporalAntiAliasingOptions(js.Pointer.fromAddress(optsPtr));
         capturedTaaFeedback = options.feedback;
         capturedTaaUpscaling = options.upscaling;
         completeVoid(reqId, cb);
@@ -517,7 +519,7 @@ void main() {
       '_View_getTemporalAntiAliasingOptions',
       ((int outPtr, int view) {
         heap.fillRange(outPtr, outPtr + sizeOf<TTemporalAntiAliasingOptions>(), 0);
-        final options = TTemporalAntiAliasingOptions(Pointer.fromAddress(outPtr));
+        final options = js.TTemporalAntiAliasingOptions(js.Pointer.fromAddress(outPtr));
         options.feedback = 0.25;
         options.upscaling = 1.5;
       }).toJS,

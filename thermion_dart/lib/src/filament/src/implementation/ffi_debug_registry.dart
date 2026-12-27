@@ -34,12 +34,12 @@ class FFIDebugRegistry extends DebugRegistry<Pointer<TDebugRegistry>> {
   @override
   bool? getPropertyBool(String name) {
     return withNativeUtf8(name, (ptr) {
-      final outValue = makeInt32List(1);
+      final outValue = makeUint8List(1);
       final success = DebugRegistry_getProperty_bool(debugRegistry, ptr, outValue.address.cast());
       if (!success) {
         return null;
       }
-      return outValue[0] == 1;
+      return outValue[0] != 0;
     });
   }
 
