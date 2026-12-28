@@ -54,8 +54,13 @@ abstract class ThermionFlutterPlugin {
     _options = options;
   }
 
+  /// Stops automatic drawing and pauses animation and native plugin updates.
+  /// On native platforms you can still call `render()` to draw the current scene.
+  /// A stopwatch in a Dart frame hook keeps running unless you pause it yourself.
   void pauseFrameScheduler();
 
+  /// Resumes automatic drawing once the app is visible. Animations and native
+  /// plugins pick up where they left off, even if the app was hidden for hours.
   void resumeFrameScheduler();
 
   /// Initialize the plugin and create the default swapchain.

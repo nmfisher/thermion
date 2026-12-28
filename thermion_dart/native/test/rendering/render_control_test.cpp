@@ -16,7 +16,9 @@ using namespace std::chrono_literals;
 class PendingCallback final : public thermion::plugin::Plugin {
 public:
     const char* getName() const override { return "render-control-test"; }
-    void update(uint64_t) override {
+    uint64_t lastDelta = 0;
+    void update(uint64_t deltaTimeInNanos) override {
+        lastDelta = deltaTimeInNanos;
         std::unique_lock lock(mutex);
         ++updates;
         entered = true;
@@ -68,10 +70,43 @@ int main() {
         std::fputs("FAIL: pause waited for the in-flight callback\n", stderr);
         return 1;
     }
+    auto check = [](bool condition, const char* message) {
+        if (!condition) {
+            std::fprintf(stderr, "FAIL: %s\n", message);
+            std::abort();
+        }
+    };
+    auto nowNanos = []() -> uint64_t {
+        return std::chrono::duration_cast<std::chrono::nanoseconds>(
+            std::chrono::steady_clock::now().time_since_epoch()).count();
+    };
+
     manager.tick(1);
-    if (callback.updates != 1) return 1;
+    check(callback.updates == 1, "paused tick updated plugins");
+    manager.render(5'000'000'000);
+    check(callback.updates == 1, "manual render advanced a paused simulation");
+
     manager.setPaused(false);
-    manager.tick(2);
-    if (callback.updates != 2) return 1;
-    std::puts("PASS: pause returns while a render callback is pending");
+    // A Dart hook held up this frame until the app resumed. If we use its
+    // old timestamp, the next update will include the whole pause.
+    manager.render(0);
+    check(callback.updates == 1, "outstanding frame updated plugins after resume");
+    const auto resumed = nowNanos();
+    manager.tick(resumed);
+    check(callback.updates == 2 && callback.lastDelta == 0, "resume included paused time");
+    manager.setPaused(false);
+    manager.tick(resumed + 250'000'000);
+    check(callback.updates == 3 && callback.lastDelta == 250'000'000,
+          "repeated resume lost active time");
+
+    // The native scheduler stops sending frames while the app is hidden.
+    manager.setPaused(true);
+    manager.setPaused(false);
+    const auto nextFrame = nowNanos() + 10'000'000'000;
+    manager.render(nextFrame);
+    check(callback.updates == 4 && callback.lastDelta == 0, "native resume included paused time");
+    manager.render(nextFrame + 100'000'000);
+    check(callback.updates == 5 && callback.lastDelta == 100'000'000,
+          "native playback did not advance after resume");
+    std::puts("PASS: nonblocking pause and simulation timing");
 }

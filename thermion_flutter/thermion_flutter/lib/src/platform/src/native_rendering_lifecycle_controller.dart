@@ -57,6 +57,7 @@ class NativeRenderingLifecycleController with WidgetsBindingObserver {
 
     WidgetsBinding.instance.addObserver(this);
     _syncLifecycleState();
+    _syncSimulationPause();
     if (_shouldPauseRendering) {
       FrameScheduler.instance.pause();
     }
@@ -67,13 +68,29 @@ class NativeRenderingLifecycleController with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
   }
 
+  // Both the caller and the app lifecycle can pause animations and plugins.
+  // Wait for both to resume. Replacing a texture or losing a surface can
+  // stop drawing temporarily without pausing the animation clock.
+  void _syncSimulationPause() {
+    final app = FilamentApp.instance;
+    if (app is FFIFilamentApp) {
+      RenderManager_setPaused(
+        app.renderManager.getNativeHandle(),
+        _pauseReasons.contains(_RenderingPauseReason.explicit) ||
+            _pauseReasons.contains(_RenderingPauseReason.lifecycle),
+      );
+    }
+  }
+
   void pauseExplicitly() {
     _pauseReasons.add(_RenderingPauseReason.explicit);
+    _syncSimulationPause();
     FrameScheduler.instance.pause();
   }
 
   void resumeExplicitly() {
     _pauseReasons.remove(_RenderingPauseReason.explicit);
+    _syncSimulationPause();
     resumeRenderingIfReady();
   }
 
@@ -138,6 +155,7 @@ class NativeRenderingLifecycleController with WidgetsBindingObserver {
 
   bool _suspendForLifecycle() {
     if (!_pauseReasons.add(_RenderingPauseReason.lifecycle)) return false;
+    _syncSimulationPause();
 
     if (Platform.isLinux) {
       // Linux registers one persistent Flutter frame callback. Keep it
@@ -151,6 +169,7 @@ class NativeRenderingLifecycleController with WidgetsBindingObserver {
 
   Future<void> _resumeFromLifecycle() async {
     if (!_pauseReasons.remove(_RenderingPauseReason.lifecycle)) return;
+    _syncSimulationPause();
     if (FilamentApp.instance == null) return;
 
     if (Platform.isLinux) {

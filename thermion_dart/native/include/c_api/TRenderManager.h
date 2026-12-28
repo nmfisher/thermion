@@ -22,10 +22,13 @@ extern "C"
 	EMSCRIPTEN_KEEPALIVE void RenderManager_setAutoGenerateMipmaps(TRenderManager *tRenderManager, TView *tView, bool enabled);
 	EMSCRIPTEN_KEEPALIVE void RenderManager_renderView(TRenderManager *tRenderManager, TView *tView, bool standalone);
 
-	// Web worker attachment and pause controls. Dart calls these only on web;
-	// drawing is driven by the worker's animation frames, without frame requests.
+	// Web worker attachment controls.
 	EMSCRIPTEN_KEEPALIVE void RenderManager_attachToJobThread(TJobThread *jobThread, TRenderManager *tRenderer);
 	EMSCRIPTEN_KEEPALIVE void RenderManager_detachFromJobThread(TJobThread *jobThread, TRenderManager *tRenderManager);
+
+	// Pause or resume animation and plugin updates on all platforms.
+	// While paused, native callers can still draw the current scene.
+	// On web, the renderer processes queued commands without drawing.
 	EMSCRIPTEN_KEEPALIVE void RenderManager_setPaused(TRenderManager *tRenderer, bool paused);
 	EMSCRIPTEN_KEEPALIVE void RenderManager_setTargetFps(TRenderManager *tRenderManager, int fps);
 
