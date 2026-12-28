@@ -669,6 +669,9 @@ class _FakeRenderManager extends RenderManager<Pointer<TRenderManager>> {
   }
 
   @override
+  Future<void> setAutoGenerateMipmaps(View view, bool enabled) async {}
+
+  @override
   Future render({int? frameTimeInNanos}) async {}
 
   @override
