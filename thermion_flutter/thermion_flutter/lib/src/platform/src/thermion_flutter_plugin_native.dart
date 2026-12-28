@@ -17,8 +17,7 @@ class ThermionFlutterPluginImpl extends ThermionFlutterPlugin {
   ThermionFlutterPluginImpl() {
     _lifecycle = NativeRenderingLifecycleController(
       hasUnavailableSurfaces: () => _textureSurfaces.hasUnavailableSurfaces,
-      onRenderPassCompleted: (submitted) =>
-          _textureSurfaces.onRenderPassCompleted(submitted),
+      onFrameRendered: () => _textureSurfaces.onFrameRendered(),
     );
     _textureSurfaces = NativeTextureSurfaceManager(
       lifecycle: _lifecycle,

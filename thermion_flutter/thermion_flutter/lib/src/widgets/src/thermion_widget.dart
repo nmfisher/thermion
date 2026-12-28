@@ -179,9 +179,6 @@ class _ThermionWidgetState extends State<ThermionWidget> {
 class ThermionWidgetInternal extends StatefulWidget {
   final View view;
   final Widget Function(PlatformTextureDescriptor?, View) surfaceWidgetBuilder;
-
-  /// Applies the descriptor's viewport and camera policy. After failed
-  /// presentation this runs again with the previous visible descriptor.
   final Future<void> Function(PlatformTextureDescriptor descriptor)?
   onTexturePreparing;
 
@@ -226,10 +223,6 @@ class _ThermionWidgetInternalState extends State<ThermionWidgetInternal> {
   _TextureSize? _currentSize; // Size of the published texture.
   _TextureSize? _requestedSize; // Latest layout, including zero size.
 
-  // A failed resize rebuilds the widget at the same layout size. Do not
-  // let that rebuild restart the debounce timer indefinitely.
-  Object? _resizeFailure;
-
   Future<void> _textureOperations = Future<void>.value();
 
   // Invalidate queued and in-flight work even if the widget switches from
@@ -255,7 +248,6 @@ class _ThermionWidgetInternalState extends State<ThermionWidgetInternal> {
     _debounceTimer?.cancel();
     _initialAllocationSize = null;
     _requestedSize = null;
-    _resizeFailure = null;
     _currentSize = null;
     _texture = null;
     _pendingTexture = null;
@@ -280,16 +272,13 @@ class _ThermionWidgetInternalState extends State<ThermionWidgetInternal> {
         // Even a layout that needs no allocation supersedes the previous
         // timer and any resize already queued behind texture creation.
         final size = (width: width, height: height);
-        if (_requestedSize != size) _resizeFailure = null;
         _requestedSize = size;
         _debounceTimer?.cancel();
         if (width == 0 || height == 0) {
           return const SizedBox.shrink();
         }
 
-        if (size != _currentSize && _resizeFailure == null) {
-          _scheduleTextureAllocation(size);
-        }
+        if (size != _currentSize) _scheduleTextureAllocation(size);
 
         // Keep showing the old texture during debounce
         return _buildSurface();
@@ -321,26 +310,17 @@ class _ThermionWidgetInternalState extends State<ThermionWidgetInternal> {
     }
   }
 
-  void _enqueueTextureAllocation(
-    _TextureSize size, {
-    TextureFrameUnavailable? retryFor,
-  }) {
+  void _enqueueTextureAllocation(_TextureSize size) {
     final generation = _viewGeneration;
     _enqueueTextureOperation(() async {
       if (generation != _viewGeneration) return;
-      // A new layout or another failed attempt supersedes a queued retry.
-      if (!identical(retryFor, _resizeFailure)) return;
       // A resize queued behind the first allocation can become stale.
       if (_initialAllocationSize == null &&
           (size != _requestedSize || size == _currentSize)) {
         return;
       }
       try {
-        await _allocateOrResizeTexture(
-          size,
-          generation,
-          retry: retryFor != null,
-        );
+        await _allocateOrResizeTexture(size, generation);
       } finally {
         if (generation == _viewGeneration) _initialAllocationSize = null;
       }
@@ -349,9 +329,8 @@ class _ThermionWidgetInternalState extends State<ThermionWidgetInternal> {
 
   Future<void> _allocateOrResizeTexture(
     _TextureSize size,
-    int generation, {
-    required bool retry,
-  }) async {
+    int generation,
+  ) async {
     final view = widget.view;
     final (:width, :height) = size;
     bool isCurrent() => mounted && generation == _viewGeneration;
@@ -387,35 +366,14 @@ class _ThermionWidgetInternalState extends State<ThermionWidgetInternal> {
       await WidgetsBinding.instance.endOfFrame;
       if (!isCurrent()) return;
 
-      var prepared = false;
       try {
         await widget.onTexturePreparing?.call(texture);
-        prepared = true;
         if (!isCurrent()) return;
         await plugin.prepareTextureForPresentation(texture);
       } catch (error, stackTrace) {
         await plugin.cancelStagedTextureResize(texture, previousTexture, view);
         if (isCurrent()) {
-          if (size == _requestedSize) {
-            _debounceTimer?.cancel();
-            _resizeFailure = error;
-          }
           setState(() => _pendingTexture = null);
-          // The platform restores the render target and viewport. Reapply
-          // the viewer's camera resize policy for the visible dimensions.
-          if (prepared) await widget.onTexturePreparing?.call(previousTexture);
-        }
-        if (error is TextureFrameUnavailable) {
-          if (!retry && isCurrent() && identical(_resizeFailure, error)) {
-            unawaited(
-              error.retryWhenReady.then((_) {
-                if (isCurrent() && identical(_resizeFailure, error)) {
-                  _enqueueTextureAllocation(size, retryFor: error);
-                }
-              }),
-            );
-          }
-          return;
         }
         Error.throwWithStackTrace(error, stackTrace);
       }
@@ -431,7 +389,6 @@ class _ThermionWidgetInternalState extends State<ThermionWidgetInternal> {
       _texture = texture;
       _pendingTexture = null;
       _currentSize = size;
-      _resizeFailure = null;
     });
 
     if (staged && !identical(previousTexture, texture)) {

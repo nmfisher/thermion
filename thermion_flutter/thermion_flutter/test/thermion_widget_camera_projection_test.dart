@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/widgets.dart' hide View;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:thermion_flutter/src/platform/src/platform_texture_descriptor.dart';
@@ -96,7 +94,9 @@ void main() {
               child: SizedBox(
                 width: width,
                 height: height,
-                child: ThermionWidget.create(viewerFactory: () async => viewer),
+                child: ThermionWidget.create(
+                  viewerFactory: () async => viewer,
+                ),
               ),
             ),
           ),
@@ -126,84 +126,6 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
-  for (final recover in [true, false]) {
-    testWidgets(
-      'rejected resize restores the camera and retries once (recover=$recover)',
-      (tester) async {
-        final events = <String>[];
-        final ready = Completer<void>();
-        fakePlugin = _FakeThermionFlutterPlugin(
-          supportsStagedResize: true,
-          events: events,
-        )..rejectedUntil = ready.future;
-        ThermionFlutterPlugin.instance = fakePlugin;
-        final viewer = _FakeViewer(_FakeView(events), events);
-        Widget layout(double width) => MediaQuery(
-          data: const MediaQueryData(),
-          child: Directionality(
-            textDirection: TextDirection.ltr,
-            child: Center(
-              child: SizedBox(
-                width: width,
-                height: 80,
-                child: ThermionWidget(viewer: viewer),
-              ),
-            ),
-          ),
-        );
-        Future<void> pumpIntervals() async {
-          for (var i = 0; i < 8; i++) {
-            await tester.pump(const Duration(milliseconds: 110));
-            await tester.pump();
-          }
-        }
-
-        await tester.pumpWidget(layout(160));
-        await tester.pump();
-        events.clear();
-        await tester.pumpWidget(layout(240));
-        await pumpIntervals();
-        expect(events, [
-          'resizeTexture:240x80',
-          'setViewport:240x80',
-          'prepareTextureForPresentation:240x80',
-          'cancel',
-          'setViewport:160x80',
-        ]);
-        expect(tester.takeException(), isNull);
-
-        events.clear();
-        if (recover) fakePlugin.rejectedUntil = null;
-        ready.complete();
-        await pumpIntervals();
-        expect(events, [
-          'resizeTexture:240x80',
-          'setViewport:240x80',
-          'prepareTextureForPresentation:240x80',
-          if (recover)
-            'retireTextureAfterResize:160x80'
-          else ...[
-            'cancel',
-            'setViewport:160x80',
-          ],
-        ]);
-        expect(tester.takeException(), isNull);
-
-        // Changing layout must clear any suppression of the previous size.
-        events.clear();
-        fakePlugin.rejectedUntil = null;
-        await tester.pumpWidget(layout(320));
-        await pumpIntervals();
-        expect(events.first, 'resizeTexture:320x80');
-        expect(
-          events.last,
-          recover
-              ? 'retireTextureAfterResize:240x80'
-              : 'retireTextureAfterResize:160x80',
-        );
-      },
-    );
-  }
 }
 
 class _FakeThermionFlutterPlugin extends ThermionFlutterPlugin {
@@ -212,7 +134,6 @@ class _FakeThermionFlutterPlugin extends ThermionFlutterPlugin {
   final bool supportsStagedResize;
   final List<String>? events;
   int _nextId = 1;
-  Future<void>? rejectedUntil;
 
   @override
   bool get supportsStagedTextureResize => supportsStagedResize;
@@ -263,17 +184,6 @@ class _FakeThermionFlutterPlugin extends ThermionFlutterPlugin {
     events?.add(
       'prepareTextureForPresentation:${texture.width}x${texture.height}',
     );
-    final ready = rejectedUntil;
-    if (ready != null) throw TextureFrameUnavailable(ready);
-  }
-
-  @override
-  Future<void> cancelStagedTextureResize(
-    PlatformTextureDescriptor replacement,
-    PlatformTextureDescriptor previous,
-    View view,
-  ) async {
-    events?.add('cancel');
   }
 
   @override

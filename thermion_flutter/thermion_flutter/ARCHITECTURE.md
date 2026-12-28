@@ -100,7 +100,7 @@ Values less than or equal to zero remove the cap. The in-flight guards still dro
 On each vsync tick, the following runs:
 
 1. The frame scheduler admits a tick when rendering is active and the previous pass has finished.
-2. **`NativeRenderingLifecycleController._renderFrame()`** awaits `FilamentApp.instance.render()`.
+2. **`NativeRenderingLifecycleController.renderFrame()`** awaits `FilamentApp.instance.render()`.
 3. **`FFIFilamentApp.render()`** runs request-frame hooks. **`FFIRenderManager.render()`** then queues `RenderManager_renderWithSubmissionResultJobThread` using a persistent callback listener keyed by request ID.
 4. **`NativeJobThread::run()`** waits on a condition variable, pops a task from the deque and runs it. It wakes when work arrives or shutdown is requested.
 5. **`RenderManager::render()`** runs synchronously on the render thread under `mMutex`:
@@ -108,7 +108,7 @@ On each vsync tick, the following runs:
    - for each attached swapchain: `Renderer::beginFrame` → `Renderer::render(view)` per view → `Renderer::endFrame`
    - returns `true` if any swapchain committed a frame
 6. The completion callback passes `(requestId, submitted)` to Dart. The registry resolves the matching future.
-7. **`onRenderPassCompleted`** skips publication and Windows render-target retirement when the result is `false`. A successful pass can notify all live descriptors even when only one swapchain rendered. An implementation that reports no result retains its previous publication behavior.
+7. **`renderFrame`** skips publication and Windows render-target retirement when the result is `false`. A successful pass can notify all live descriptors even when only one swapchain rendered. An implementation that reports no result retains its previous publication behavior.
 8. The Texture widget schedules a repaint; Flutter's compositor samples the updated hardware texture on its next frame.
 
 Steps 3–6 are represented by a single Dart `Future`. The timing callback starts that work without awaiting it; the `_rendering` guard skips later ticks until the future completes. Rendering runs on the dedicated `JobThread`, not the platform thread or Dart isolate.
@@ -136,14 +136,7 @@ Compositing itself is Flutter's responsibility — the Texture widget participat
 macOS and Linux resize with a staged texture handoff. The replacement texture
 is first mounted underneath the previous texture (Linux may need this mount for
 its deferred `populate()` callback), then the camera/viewport state is updated
-and the scheduler pauses for priming. The native pass draws all enabled views,
-but its result for this request tracks only the replacement's view. Priming
-allows up to three attempts, 16 ms apart. A paused view skips those attempts.
-If priming fails, the widget restores the previous target, viewport and camera
-policy. A subsequent submitted pass with the view enabled allows one more
-resize attempt if the same layout is still requested. After another failure
-the widget keeps the previous texture until the layout or view changes.
-
+and one frame is rendered into the replacement while the scheduler is paused.
 Only after platform publication work completes does the widget reveal the new
 texture. The previous descriptor remains registered until Flutter's post-frame
 callback confirms that the replacement has entered the composited widget tree.

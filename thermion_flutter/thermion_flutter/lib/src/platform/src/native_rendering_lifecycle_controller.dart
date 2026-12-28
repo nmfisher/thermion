@@ -15,18 +15,18 @@ enum _RenderingPauseReason { explicit, lifecycle, textureMutation }
 ///
 /// Texture ownership remains outside this class. Callers provide the
 /// registry-derived surface availability check and the work that should run
-/// after each render pass, including passes that submit nothing.
+/// after each rendered frame.
 class NativeRenderingLifecycleController with WidgetsBindingObserver {
   NativeRenderingLifecycleController({
     required bool Function() hasUnavailableSurfaces,
-    required Future<void> Function(bool submitted) onRenderPassCompleted,
+    required Future<void> Function() onFrameRendered,
   }) : _hasUnavailableSurfaces = hasUnavailableSurfaces,
-       _onRenderPassCompleted = onRenderPassCompleted;
+       _onFrameRendered = onFrameRendered;
 
   static final _logger = Logger('NativeRenderingLifecycleController');
 
   final bool Function() _hasUnavailableSurfaces;
-  final Future<void> Function(bool submitted) _onRenderPassCompleted;
+  final Future<void> Function() _onFrameRendered;
   final _pauseReasons = <_RenderingPauseReason>{};
 
   bool get _shouldPauseRendering =>
@@ -41,7 +41,7 @@ class NativeRenderingLifecycleController with WidgetsBindingObserver {
 
   /// Starts the appropriate frame scheduling mode for the current platform.
   Future<void> start() async {
-    FrameScheduler.instance.setFrameHandler(_renderFrame);
+    FrameScheduler.instance.setFrameHandler(renderFrame);
 
     // Android must keep render admission on the Dart callback/port path.
     // SurfaceProducer consumes ImageReader frames from Android's main looper;
@@ -118,13 +118,14 @@ class NativeRenderingLifecycleController with WidgetsBindingObserver {
     );
   }
 
-  Future<void> _renderFrame(int frameTimeNanos) async {
+  /// Publish all live textures only after a submitted pass. Implementations
+  /// that return no result retain their existing publication behavior.
+  Future<void> renderFrame(int frameTimeNanos) async {
     final app = FilamentApp.instance;
     if (app == null) return;
 
     final submitted = await app.render(frameTimeInNanos: frameTimeNanos);
-    // Other FilamentApp implementations can still complete without a result.
-    await _onRenderPassCompleted(submitted != false);
+    if (submitted != false) await _onFrameRendered();
   }
 
   bool _suspendForLifecycle() {

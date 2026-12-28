@@ -217,17 +217,9 @@ abstract class RenderManager<T> extends NativeHandle<T> {
   /// When omitted, uses the current native steady-clock time. The returned
   /// [Future] completes when the render pipeline step has finished.
   ///
-  /// The completed value reports what the pass submitted:
-  ///
-  /// - `true`: at least one swapchain was submitted in this pass;
-  /// - `false`: the pass submitted nothing (for example frame pacing
-  ///   rejected every swapchain, or no views are attached);
-  /// - `null`: the implementation does not report it (web, test doubles).
-  ///
-  /// This describes the whole pass. It cannot confirm that a particular
-  /// view rendered. The interface retains the original Future signature
-  /// for implementations that return no result. Use `!= false` to preserve
-  /// publication for those implementations.
+  /// Native rendering returns `true` if any swapchain submitted a frame
+  /// and `false` if the pass was empty or every swapchain was skipped.
+  /// Web and older implementations can complete without a result.
   ///
   /// The default web engine renders independently on its worker's animation
   /// frames: this method completes without requesting or waiting for a frame,

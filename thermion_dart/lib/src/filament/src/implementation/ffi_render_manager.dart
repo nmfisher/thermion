@@ -410,17 +410,8 @@ class FFIRenderManager extends RenderManager<Pointer<TRenderManager>> {
     _attachmentState.clear();
   });
 
-  /// Runs a full render pass. On native platforms the result is `true`
-  /// if any view was submitted, or `false` if the pass submitted nothing.
-  ///
-  /// Pass [checkSubmissionFor] to ask whether a specific view was submitted.
-  /// All enabled views still participate in the pass. For example,
-  /// `render(checkSubmissionFor: pausedView)` returns `false` even when
-  /// another view renders successfully.
-  ///
-  /// Web keeps its existing scheduling behavior and returns `null`.
   @override
-  Future<bool?> render({int? frameTimeInNanos, View? checkSubmissionFor}) async {
+  Future<bool?> render({int? frameTimeInNanos}) async {
     final timestamp = frameTimeInNanos ?? FrameScheduler_steadyClockUs().toInt() * 1000;
     if (!FILAMENT_WASM) {
       // Runs once per frame: route the result through one long-lived
@@ -430,7 +421,6 @@ class FFIRenderManager extends RenderManager<Pointer<TRenderManager>> {
           app.jobThreadHandle,
           pointer,
           timestamp.toBigInt,
-          checkSubmissionFor?.getNativeHandle() ?? nullptr,
           requestId,
           callback,
         );

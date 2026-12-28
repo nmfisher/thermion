@@ -1,14 +1,5 @@
 import 'package:thermion_dart/thermion_dart.dart';
 
-/// A staged replacement could not be primed. Keep the visible texture.
-///
-/// [retryWhenReady] signals a later submitted pass with the view enabled.
-/// The widget can then try the same size once more if it is still needed.
-class TextureFrameUnavailable implements Exception {
-  const TextureFrameUnavailable(this.retryWhenReady);
-  final Future<void> retryWhenReady;
-}
-
 abstract class PlatformTextureDescriptor {
   final int flutterTextureId;
 

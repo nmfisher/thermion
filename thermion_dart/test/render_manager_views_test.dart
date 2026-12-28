@@ -196,15 +196,6 @@ void main() {
       expect(viewColors.last.$1, greaterThan(viewColors.first.$1));
       expect(viewColors.first.$2, greaterThan(viewColors.last.$2));
 
-      if (!FILAMENT_WASM) {
-        // Nine other views still draw. Their success cannot prime view 0.
-        await app.renderManager.setRenderable(views.first, false);
-        expect(await app.render(checkSubmissionFor: views.first), isFalse);
-        await app.renderManager.setRenderable(views.first, true);
-        await withVoidCallback((id, cb) => Engine_flushAndWaitJobThread(app.jobThreadHandle, app.engine, id, cb));
-        expect(await app.render(checkSubmissionFor: views.first), isTrue);
-      }
-
       // Verify setAttachments atomically updates the swapchain to only views 8 & 9.
       for (int i = 0; i < viewCount; i++) {
         await colorTextures[i].setImage(
