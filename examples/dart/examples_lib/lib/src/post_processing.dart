@@ -8,7 +8,7 @@ Future<void> setupPostProcessing(
 }) async {
   await viewer.setPostProcessing(true);
   await viewer.setAntiAliasing(false, true, false);
-  await viewer.setBloom(true, 0.5);
+  await viewer.setBloomOptions(const BloomOptions(enabled: true, strength: 0.5));
 
   final camera = await viewer.getActiveCamera();
   await camera.setLensProjection(

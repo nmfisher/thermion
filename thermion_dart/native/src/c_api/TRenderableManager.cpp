@@ -25,6 +25,29 @@ namespace thermion
             return renderableManager->getPrimitiveCount(renderableInstance);
         }
 
+        EMSCRIPTEN_KEEPALIVE size_t RenderableManager_getInstanceCount(TRenderableManager *tRenderableManager, EntityId entityId) {
+            THERMION_ENGINE_API_GUARD;
+            auto *renderableManager = reinterpret_cast<filament::RenderableManager *>(tRenderableManager);
+            const auto &entity = utils::Entity::import(entityId);
+            auto renderableInstance = renderableManager->getInstance(entity);
+            if(!renderableInstance.isValid()) {
+                return 0;
+            }
+            return renderableManager->getInstanceCount(renderableInstance);
+        }
+
+        EMSCRIPTEN_KEEPALIVE void RenderableManager_setInstanceCount(TRenderableManager *tRenderableManager, EntityId entityId, size_t instanceCount) {
+            THERMION_ENGINE_API_GUARD;
+            auto *renderableManager = reinterpret_cast<filament::RenderableManager *>(tRenderableManager);
+            const auto &entity = utils::Entity::import(entityId);
+            auto renderableInstance = renderableManager->getInstance(entity);
+            if(!renderableInstance.isValid()) {
+                Log("Error: invalid renderable");
+                return;
+            }
+            renderableManager->setInstanceCount(renderableInstance, instanceCount);
+        }
+
         EMSCRIPTEN_KEEPALIVE bool RenderableManager_setMaterialInstanceAt(TRenderableManager *tRenderableManager, EntityId entityId, int primitiveIndex, TMaterialInstance *tMaterialInstance)
         {
             THERMION_ENGINE_API_GUARD;
@@ -166,6 +189,17 @@ namespace thermion
                 return false;
             }
             return renderableManager->getFogEnabled(renderableInstance);
+        }
+
+        EMSCRIPTEN_KEEPALIVE uint32_t RenderableManager_getEnabledAttributesAt(TRenderableManager *tRenderableManager, EntityId entityId, size_t primitiveIndex) {
+            THERMION_ENGINE_API_GUARD;
+            auto *renderableManager = reinterpret_cast<filament::RenderableManager *>(tRenderableManager);
+            const auto &entity = utils::Entity::import(entityId);
+            auto renderableInstance = renderableManager->getInstance(entity);
+            if (!renderableInstance.isValid()) {
+                return 0;
+            }
+            return renderableManager->getEnabledAttributesAt(renderableInstance, primitiveIndex).getValue();
         }
 
         EMSCRIPTEN_KEEPALIVE Aabb3 RenderableManager_getAabb(TRenderableManager *tRenderableManager, EntityId entityId) {
@@ -317,6 +351,18 @@ namespace thermion
                 return;
             }
             renderableManager->setCulling(renderableInstance, enabled);
+        }
+
+        EMSCRIPTEN_KEEPALIVE bool RenderableManager_getCulling(TRenderableManager *tRenderableManager, EntityId entityId) {
+            THERMION_ENGINE_API_GUARD;
+            auto *renderableManager = reinterpret_cast<filament::RenderableManager *>(tRenderableManager);
+            const auto &entity = utils::Entity::import(entityId);
+            auto renderableInstance = renderableManager->getInstance(entity);
+            if (!renderableInstance.isValid()) {
+                Log("Error: invalid renderable");
+                return false;
+            }
+            return renderableManager->isCullingEnabled(renderableInstance);
         }
 
         // Fog
@@ -562,6 +608,13 @@ namespace thermion
             builder->instances(instanceCount);
         }
 
+        EMSCRIPTEN_KEEPALIVE void RenderableBuilder_instancesWithBuffer(TRenderableBuilder *tBuilder, size_t instanceCount, TInstanceBuffer *tInstanceBuffer) {
+            THERMION_ENGINE_API_GUARD;
+            auto *builder = reinterpret_cast<filament::RenderableManager::Builder*>(tBuilder);
+            auto *instanceBuffer = reinterpret_cast<filament::InstanceBuffer*>(tInstanceBuffer);
+            builder->instances(instanceCount, instanceBuffer);
+        }
+
         EMSCRIPTEN_KEEPALIVE void RenderableBuilder_skinningFromMat4(TRenderableBuilder *tBuilder, size_t boneCount, const float *transforms) {
             THERMION_ENGINE_API_GUARD;
             auto *builder = reinterpret_cast<filament::RenderableManager::Builder*>(tBuilder);
@@ -574,6 +627,12 @@ namespace thermion
             auto *builder = reinterpret_cast<filament::RenderableManager::Builder*>(tBuilder);
             auto *boneTransforms = reinterpret_cast<const filament::RenderableManager::Bone*>(bones);
             builder->skinning(boneCount, boneTransforms);
+        }
+
+        EMSCRIPTEN_KEEPALIVE void RenderableBuilder_geometryType(TRenderableBuilder *tBuilder, TGeometryType type) {
+            THERMION_ENGINE_API_GUARD;
+            auto *builder = reinterpret_cast<filament::RenderableManager::Builder*>(tBuilder);
+            builder->geometryType(static_cast<filament::RenderableManager::Builder::GeometryType>(type));
         }
 
         EMSCRIPTEN_KEEPALIVE void RenderableBuilder_enableSkinningBuffers(TRenderableBuilder *tBuilder, bool enabled) {

@@ -2,14 +2,12 @@ material {
     name : SubsurfaceJade,
     shadingModel : subsurface,
     requires : [ position, tangents ],
-    variables : [ objPos, objNormal ],
+    variables : [ objPos, ray ],
     parameters : [
-        { type : float,  name : time },
         { type : float,  name : preset },
         { type : float,  name : thicknessScale },
         { type : float,  name : scatterStrength },
-        { type : float,  name : roughness },
-        { type : float3, name : lightPos }
+        { type : float,  name : roughness }
     ],
     culling : back,
     variantFilter : [ skinning ]
@@ -17,11 +15,19 @@ material {
 vertex {
     void materialVertex(inout MaterialVertexInputs material) {
         material.objPos.xyz = getPosition().xyz;
-        material.objNormal.xyz = material.worldNormal;
+        // Transform the refracted ray back to model space so the inclusions
+        // stay inside the amber as the view changes.
+        if (materialParams.preset > 1.5) {
+            vec3 view = normalize(material.worldPosition.xyz - getWorldCameraPosition());
+            vec3 ray = refract(view, normalize(material.worldNormal), 1.0 / 1.54);
+            material.ray.xyz = normalize(transpose(getWorldFromModelNormalMatrix()) * ray);
+        } else {
+            material.ray.xyz = vec3(0.0);
+        }
     }
 }
 fragment {
-    float hash(vec3 p) {
+    highp float hash(highp vec3 p) {
         p = fract(p * 0.1031);
         p += dot(p, p.yzx + 33.33);
         return fract((p.x + p.y) * p.z);
@@ -43,108 +49,57 @@ fragment {
         }
         return v;
     }
+    // A bubble and its rim fit inside one cell, including the jitter.
     float amberBubbles(vec3 p) {
-        vec3 i = floor(p), f = fract(p);
-        float hit = 0.0;
-        for (int z = -1; z <= 1; z++) {
-            for (int y = -1; y <= 1; y++) {
-                for (int x = -1; x <= 1; x++) {
-                    vec3 g = vec3(float(x), float(y), float(z));
-                    vec3 c = i + g;
-                    float rnd = hash(c + 19.0);
-                    if (rnd > 0.56) {
-                        vec3 o = vec3(hash(c), hash(c + 31.0), hash(c + 71.0));
-                        float rad = 0.07 + 0.17 * fract(rnd * 7.3);
-                        float d = length(g + o - f);
-                        hit = max(hit, smoothstep(rad, rad * 0.35, d));
-                    }
-                }
-            }
-        }
-        return hit;
+        vec3 id = floor(p);
+        vec3 jitter = vec3(hash(id), hash(id + 31.0), hash(id + 71.0));
+        vec3 offset = fract(p) - 0.5 - (jitter - 0.5) * 0.56;
+        float radius = mix(0.055, 0.20, hash(id + 19.0));
+        float d = length(offset) / radius;
+        float aa = clamp(fwidth(d), 0.1, 0.55);
+        return 1.0 - smoothstep(0.64 - aa, 0.85 + aa, d);
     }
 
     void material(inout MaterialInputs material) {
-        vec3 p = variable_objPos.xyz;
-        vec3 wp = getUserWorldPosition();
-        vec3 V = getWorldViewVector();
-
-        bool isJade  = materialParams.preset < 0.5;
-        bool isWax   = materialParams.preset >= 0.5 && materialParams.preset < 1.5;
-
-        float mA = fbm(p * 7.0);
-        float mB = fbm(p * 7.0 + vec3(0.04, 0.0, 0.0));
-        float mC = fbm(p * 7.0 + vec3(0.0, 0.04, 0.0));
-        vec2 slope = vec2(mB - mA, mC - mA) * (isWax ? 0.42 : 0.16);
-        material.normal = normalize(vec3(-slope, 1.0));
         prepareMaterial(material);
-
-        vec3 N = getWorldNormalVector();
-        float ndv = clamp(abs(dot(N, V)), 0.03, 1.0);
-        float edgeThin = pow(1.0 - ndv, 1.55);
-        float mineralWarp = fbm(p * 4.5 + vec3(mA * 1.6));
-        float rawThickness = clamp((0.10 + 0.58 * (1.0 - edgeThin) + 0.22 * mineralWarp) *
-                                   materialParams.thicknessScale, 0.02, 1.0);
-
-        // Compute true optical forward-transmission from the orbiting rear spotlight
-        // (Beer-Lambert attenuation exp(-sigma * thickness) + phase lobe)!
-        vec3 toLight = materialParams.lightPos - wp;
-        float distSq = dot(toLight, toLight);
-        vec3 L = toLight * inversesqrt(max(distSq, 0.001));
-        float forwardPhase = pow(clamp(dot(-V, normalize(L - N * 0.42)), 0.0, 1.0), 2.4);
-        float wrapBack = clamp(dot(-N, L) * 0.55 + 0.45, 0.0, 1.0);
-        float lightAtten = 1.0 / (0.35 + 0.28 * distSq);
-        float transGlow = (forwardPhase * 1.35 + wrapBack * 0.55) *
-                          exp(-rawThickness * 2.65) * lightAtten * materialParams.scatterStrength;
-
-        vec3 albedo;
-        vec3 sssColor;
-        vec3 deepScatterTint;
-        float sssPower;
-        float rough = materialParams.roughness;
-        vec3 inclusionGlow = vec3(0.0);
-
-        if (isJade) {
-            // Deep Imperial Feicui Emerald Jade: rich dark viridian body that glows
-            // luminous electric-emerald where backlit!
-            float veinField = abs(fbm(p * 6.2 + vec3(mA * 2.2)) - 0.52);
-            float mossVein = 1.0 - smoothstep(0.0, 0.042, veinField);
-            float cloud = smoothstep(0.28, 0.74, mineralWarp);
-            albedo = mix(vec3(0.018, 0.11, 0.055), vec3(0.006, 0.048, 0.022), cloud);
-            albedo = mix(albedo, vec3(0.003, 0.018, 0.008), mossVein * 0.85);
-            sssColor = vec3(0.08, 0.95, 0.38) * materialParams.scatterStrength;
-            deepScatterTint = vec3(0.06, 0.92, 0.34) * (1.0 - 0.65 * mossVein);
-            sssPower = 6.5;
-            rawThickness = clamp(rawThickness + mossVein * 0.35, 0.03, 1.0);
-        } else if (isWax) {
-            // Warm Translucent Crimson-Honey Beeswax / Red Coral: rich warm terracotta
-            // exterior bleeding fiery blood-orange & gold through thin ribbon loops!
-            float strata = 0.5 + 0.5 * sin(p.y * 14.0 + mA * 4.5);
-            albedo = mix(vec3(0.14, 0.042, 0.018), vec3(0.24, 0.085, 0.032), strata);
-            sssColor = vec3(1.0, 0.28, 0.05) * materialParams.scatterStrength;
-            deepScatterTint = mix(vec3(0.95, 0.14, 0.02), vec3(1.0, 0.58, 0.12), edgeThin);
-            sssPower = 5.2;
-            rough = clamp(rough + 0.08, 0.08, 0.75);
+        vec3 p = variable_objPos.xyz;
+        float NoV = clamp(dot(getWorldNormalVector(), getWorldViewVector()), 0.0, 1.0);
+        // Approximate a shorter path through the curved edges. Filament
+        // evaluates the actual light direction, attenuation and scattering.
+        float depth = mix(0.15, 0.90, NoV);
+        vec3 albedo, scatter;
+        float roughness = materialParams.roughness;
+        if (materialParams.preset < 0.5) {
+            float cloud = fbm(p * 14.0);
+            float vein = abs(fbm(p * 22.0 + cloud * 1.6) - 0.51);
+            float moss = 1.0 - smoothstep(0.01, 0.058, vein);
+            albedo = mix(vec3(0.003, 0.028, 0.019), vec3(0.025, 0.21, 0.12), cloud);
+            albedo *= 1.0 - 0.44 * moss;
+            scatter = vec3(0.042, 0.64, 0.20) * (1.0 - 0.36 * moss);
+            depth += 0.12 * moss + 0.35 * (cloud - 0.5);
+            material.subsurfacePower = 6.5;
+        } else if (materialParams.preset < 1.5) {
+            float strata = 0.5 + 0.5 * sin(p.y * 22.0 + fbm(p * 6.0) * 5.0);
+            albedo = mix(vec3(0.25, 0.018, 0.007), vec3(0.48, 0.06, 0.016), strata);
+            scatter = mix(vec3(0.95, 0.31, 0.04), vec3(0.78, 0.055, 0.012), NoV);
+            material.subsurfacePower = 5.2;
+            roughness += 0.18;
         } else {
-            // Polished Cognac Baltic Amber with 3D parallax-suspended golden air bubbles!
-            vec3 refr = refract(-V, N, 1.0 / 1.54);
-            float b1 = amberBubbles(wp * 6.2 + refr * 0.52);
-            float b2 = amberBubbles(wp * 11.0 + refr * 0.98 + 13.0);
-            float swirl = fbm(wp * 3.6 + refr * 0.42);
-            albedo = mix(vec3(0.065, 0.014, 0.002), vec3(0.16, 0.045, 0.005), swirl);
-            sssColor = vec3(1.0, 0.52, 0.05) * materialParams.scatterStrength;
-            deepScatterTint = mix(vec3(0.92, 0.26, 0.01), vec3(1.0, 0.72, 0.12), 0.4 + 0.6 * forwardPhase);
-            sssPower = 4.8;
-            rough = clamp(rough * 0.38, 0.025, 0.35);
-            rawThickness = clamp(rawThickness * 0.68, 0.02, 0.85);
-            inclusionGlow = vec3(1.0, 0.78, 0.24) * (b1 * 0.85 + b2 * 0.48) * (0.25 + 1.35 * transGlow);
+            vec3 ray = normalize(variable_ray.xyz);
+            vec3 nearLayer = p + ray * 0.10;
+            vec3 farLayer = p + ray * 0.26;
+            float bubbles = amberBubbles(nearLayer * 6.0) + 0.55 * amberBubbles(farLayer * 10.0);
+            float swirl = fbm(farLayer * 2.5);
+            albedo = mix(vec3(0.07, 0.009, 0.001), vec3(0.32, 0.048, 0.002), swirl);
+            albedo = mix(albedo, vec3(0.94, 0.54, 0.10), clamp(bubbles, 0.0, 1.0));
+            scatter = vec3(0.95, 0.19, 0.008) + bubbles * vec3(0.08, 0.36, 0.14);
+            depth *= 0.96 + 1.25 * (swirl - 0.5) - 0.28 * bubbles;
+            material.subsurfacePower = 4.8;
+            roughness *= 0.90;
         }
-
         material.baseColor = vec4(albedo, 1.0);
-        material.roughness = rough;
-        material.thickness = rawThickness;
-        material.subsurfaceColor = clamp(sssColor, vec3(0.0), vec3(1.0));
-        material.subsurfacePower = sssPower;
-        material.emissive = vec4(deepScatterTint * transGlow * 1.45 + inclusionGlow, 0.0);
+        material.roughness = roughness;
+        material.thickness = clamp(depth * materialParams.thicknessScale, 0.0, 1.0);
+        material.subsurfaceColor = min(scatter * materialParams.scatterStrength, vec3(1.0));
     }
 }

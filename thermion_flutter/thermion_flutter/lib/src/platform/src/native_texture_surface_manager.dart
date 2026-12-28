@@ -4,6 +4,8 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:logging/logging.dart';
+// ignore: implementation_imports
+import 'package:thermion_dart/src/filament/src/implementation/ffi_filament_app.dart';
 import 'package:thermion_dart/thermion_dart.dart';
 import 'package:thermion_flutter/src/options.dart';
 
@@ -108,6 +110,10 @@ class NativeTextureSurfaceManager {
   // before rendering the replacement's first visible frame.
   final _replacementBindings = <PlatformTextureDescriptor, Future<void>>{};
 
+  // Never hold the texture mutation lock while waiting for rendering to
+  // resume. The widget rolls back first and can be disposed in the meantime.
+  final _waitingForFrame = <View, Completer<void>>{};
+
   bool get hasUnavailableSurfaces => registry.hasUnavailableSurfaces;
 
   Future<FilamentRenderingContext> getFilamentRenderingContext(
@@ -126,6 +132,7 @@ class NativeTextureSurfaceManager {
     _viewRenderTargets.clear();
     _deferredRenderTargets.clear();
     _replacementBindings.clear();
+    _waitingForFrame.clear();
   }
 
   /// Notifies live descriptors and reaps render targets deferred by Windows
@@ -137,8 +144,19 @@ class NativeTextureSurfaceManager {
   /// with publishing: running it on an unsubmitted pass destroys that
   /// render target (and its imported image) before native code is done with
   /// it.
-  Future<void> onFrameRendered(bool submitted) async {
+  Future<void> onRenderPassCompleted(bool submitted) async {
     if (!submitted) return;
+
+    if (_waitingForFrame.isNotEmpty) {
+      final app = FilamentApp.instance;
+      if (app != null) {
+        _waitingForFrame.removeWhere((view, ready) {
+          if (!_isRenderable(app, view)) return false;
+          ready.complete();
+          return true;
+        });
+      }
+    }
 
     final markLinuxTextures = _markLinuxTextures;
     if (markLinuxTextures != null) {
@@ -544,13 +562,9 @@ class NativeTextureSurfaceManager {
   static const _primingAttempts = 3;
   static const _primingRetryDelay = Duration(milliseconds: 16);
 
-  /// Waits for deferred platform binding, then renders the replacement once
-  /// while the scheduler is paused. The widget continues to cover this
-  /// texture with the previous descriptor until this future completes.
-  ///
-  /// Throws a [StateError] when no priming pass submitted a frame. The
-  /// texture then holds no valid image and must not be shown; the caller's
-  /// failure path cancels the staged resize and keeps the previous texture.
+  /// Waits for binding and primes the replacement while the scheduler is
+  /// paused. A submitted frame from a different view cannot prime this one.
+  /// On [TextureFrameUnavailable] the widget restores the previous texture.
   Future<void> prepareForPresentation(PlatformTextureDescriptor texture) async {
     final binding = _replacementBindings[texture];
     if (binding == null) return;
@@ -563,28 +577,44 @@ class NativeTextureSurfaceManager {
         if (app == null) {
           throw StateError('Cannot prime a texture after Filament shutdown');
         }
-        if (!await _renderUntilSubmitted(app)) {
-          throw StateError(
-            'No render pass submitted a frame while priming the replacement '
-            'texture',
-          );
+        final view = texture.boundView;
+        if (view == null) throw StateError('Replacement texture is unbound');
+        if (!await _primeReplacementTexture(app, view)) {
+          // A newer resize supersedes the previous wait for this view.
+          final ready = Completer<void>();
+          _waitingForFrame[view] = ready;
+          throw TextureFrameUnavailable(ready.future);
         }
+        _waitingForFrame.remove(view);
         await texture.markTextureFrameAvailable();
       }),
     );
   }
 
-  /// Renders until one pass submits a frame, or [false] after
-  /// [_primingAttempts] rejected passes.
-  ///
-  /// Filament's beginFrame() rejects a pass it decides should be skipped,
-  /// typically one that follows the previous frame too closely, so each
-  /// retry waits about one display frame. A `null` result means the
-  /// [FilamentApp] does not report submission (web, test doubles); it is
-  /// accepted like a submitted pass.
-  static Future<bool> _renderUntilSubmitted(FilamentApp app) async {
+  static bool _isRenderable(FilamentApp app, View view) {
+    final manager = app.renderManager;
+    for (final chain in manager.getAttachedSwapChains(view)) {
+      for (final attachment in manager.getViewAttachments(chain)) {
+        if (attachment.view == view && attachment.renderable) return true;
+      }
+    }
+    return false;
+  }
+
+  /// A paused view must wait for rendering to resume. For frame pacing
+  /// rejections, allow a display interval between attempts. Native rendering
+  /// checks the actual submitted view list after request-frame hooks run.
+  static Future<bool> _primeReplacementTexture(
+    FilamentApp app,
+    View view,
+  ) async {
     for (var attempt = 1; ; attempt++) {
-      if (await app.render() != false) return true;
+      if (!_isRenderable(app, view)) return false;
+      final submitted = app is FFIFilamentApp
+          ? await app.render(reportForView: view)
+          : await app.render();
+      // Preserve compatibility with implementations that report no result.
+      if (submitted != false) return true;
       if (attempt >= _primingAttempts) return false;
       await Future<void>.delayed(_primingRetryDelay);
     }
@@ -683,6 +713,7 @@ class NativeTextureSurfaceManager {
   Future<void> destroyForView(View view) {
     return registry.serialized(
       () => _lifecycle.duringTextureMutation(() async {
+        _waitingForFrame.remove(view);
         final unregistersTextures = registry.descriptors.any(
           (descriptor) => descriptor.boundView == view,
         );

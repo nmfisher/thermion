@@ -1215,6 +1215,26 @@ external void Engine_destroyIndirectLightJobThread(
   VoidCallback onComplete,
 );
 
+@ffi.Native<ffi.Void Function(ffi.Pointer<TEngine>, ffi.Pointer<TInstanceBuffer>)>(isLeaf: true)
+external void Engine_destroyInstanceBuffer(ffi.Pointer<TEngine> tEngine, ffi.Pointer<TInstanceBuffer> tInstanceBuffer);
+
+@ffi.Native<
+  ffi.Void Function(
+    ffi.Pointer<TJobThread>,
+    ffi.Pointer<TEngine>,
+    ffi.Pointer<TInstanceBuffer>,
+    ffi.Uint32,
+    VoidCallback,
+  )
+>(isLeaf: true)
+external void Engine_destroyInstanceBufferJobThread(
+  ffi.Pointer<TJobThread> jobThread,
+  ffi.Pointer<TEngine> tEngine,
+  ffi.Pointer<TInstanceBuffer> tInstanceBuffer,
+  int requestId,
+  VoidCallback onComplete,
+);
+
 @ffi.Native<ffi.Void Function(ffi.Pointer<TJobThread>, ffi.Pointer<TEngine>, ffi.Uint32, VoidCallback)>(isLeaf: true)
 external void Engine_destroyJobThread(
   ffi.Pointer<TJobThread> jobThread,
@@ -1985,6 +2005,77 @@ external void IndexBuffer_setBufferJobThread(
 @ffi.Native<ffi.Void Function(ffi.Pointer<TIndirectLight>, ffi.Pointer<ffi.Double>)>(isLeaf: true)
 external void IndirectLight_setRotation(ffi.Pointer<TIndirectLight> tIndirectLight, ffi.Pointer<ffi.Double> rotation);
 
+@ffi.Native<ffi.Pointer<TInstanceBuffer> Function(ffi.Pointer<TInstanceBufferBuilder>, ffi.Pointer<TEngine>)>(
+  isLeaf: true,
+)
+external ffi.Pointer<TInstanceBuffer> InstanceBufferBuilder_build(
+  ffi.Pointer<TInstanceBufferBuilder> builder,
+  ffi.Pointer<TEngine> engine,
+);
+
+@ffi.Native<
+  ffi.Void Function(
+    ffi.Pointer<TJobThread>,
+    ffi.Pointer<TInstanceBufferBuilder>,
+    ffi.Pointer<TEngine>,
+    ffi.Pointer<ffi.NativeFunction<ffi.Void Function(ffi.Pointer<TInstanceBuffer>)>>,
+  )
+>(isLeaf: true)
+external void InstanceBufferBuilder_buildJobThread(
+  ffi.Pointer<TJobThread> jobThread,
+  ffi.Pointer<TInstanceBufferBuilder> tBuilder,
+  ffi.Pointer<TEngine> tEngine,
+  ffi.Pointer<ffi.NativeFunction<ffi.Void Function(ffi.Pointer<TInstanceBuffer>)>> onComplete,
+);
+
+@ffi.Native<ffi.Pointer<TInstanceBufferBuilder> Function(ffi.Size)>(isLeaf: true)
+external ffi.Pointer<TInstanceBufferBuilder> InstanceBufferBuilder_create(int instanceCount);
+
+@ffi.Native<ffi.Void Function(ffi.Pointer<TInstanceBufferBuilder>)>(isLeaf: true)
+external void InstanceBufferBuilder_destroy(ffi.Pointer<TInstanceBufferBuilder> builder);
+
+@ffi.Native<ffi.Void Function(ffi.Pointer<TInstanceBufferBuilder>, ffi.Pointer<ffi.Float>, ffi.Size, ffi.Size)>(
+  isLeaf: true,
+)
+external void InstanceBufferBuilder_localTransforms(
+  ffi.Pointer<TInstanceBufferBuilder> builder,
+  ffi.Pointer<ffi.Float> transforms,
+  int count,
+  int offset,
+);
+
+@ffi.Native<ffi.Size Function(ffi.Pointer<TInstanceBuffer>)>(isLeaf: true)
+external int InstanceBuffer_getInstanceCount(ffi.Pointer<TInstanceBuffer> buffer);
+
+@ffi.Native<ffi.Void Function(ffi.Pointer<TInstanceBuffer>, ffi.Pointer<ffi.Float>, ffi.Size, ffi.Size)>(isLeaf: true)
+external void InstanceBuffer_setLocalTransforms(
+  ffi.Pointer<TInstanceBuffer> buffer,
+  ffi.Pointer<ffi.Float> transforms,
+  int count,
+  int offset,
+);
+
+@ffi.Native<
+  ffi.Void Function(
+    ffi.Pointer<TJobThread>,
+    ffi.Pointer<TInstanceBuffer>,
+    ffi.Pointer<ffi.Float>,
+    ffi.Size,
+    ffi.Size,
+    ffi.Uint32,
+    VoidCallback,
+  )
+>(isLeaf: true)
+external void InstanceBuffer_setLocalTransformsJobThread(
+  ffi.Pointer<TJobThread> jobThread,
+  ffi.Pointer<TInstanceBuffer> tBuffer,
+  ffi.Pointer<ffi.Float> transforms,
+  int count,
+  int offset,
+  int requestId,
+  VoidCallback onComplete,
+);
+
 @ffi.Native<ffi.Void Function(ffi.Pointer<TJobThread>, ffi.Pointer<ffi.NativeFunction<ffi.Void Function()>>)>(
   isLeaf: true,
 )
@@ -2278,6 +2369,62 @@ external void Mat4_destroy(ffi.Pointer<TMat4> matrix);
 @ffi.Native<ffi.Pointer<ffi.Double> Function(ffi.Pointer<TMat4>)>(isLeaf: true)
 external ffi.Pointer<ffi.Double> Mat4_getData(ffi.Pointer<TMat4> matrix);
 
+@ffi.Native<ffi.Pointer<TMaterial> Function(ffi.Pointer<TMaterialBuilder>, ffi.Pointer<TEngine>)>(isLeaf: true)
+external ffi.Pointer<TMaterial> MaterialBuilder_build(
+  ffi.Pointer<TMaterialBuilder> builder,
+  ffi.Pointer<TEngine> tEngine,
+);
+
+@ffi.Native<
+  ffi.Void Function(
+    ffi.Pointer<TJobThread>,
+    ffi.Pointer<TMaterialBuilder>,
+    ffi.Pointer<TEngine>,
+    ffi.Pointer<ffi.NativeFunction<ffi.Void Function(ffi.Pointer<TMaterial>)>>,
+  )
+>(isLeaf: true)
+external void MaterialBuilder_buildJobThread(
+  ffi.Pointer<TJobThread> jobThread,
+  ffi.Pointer<TMaterialBuilder> tBuilder,
+  ffi.Pointer<TEngine> tEngine,
+  ffi.Pointer<ffi.NativeFunction<ffi.Void Function(ffi.Pointer<TMaterial>)>> onComplete,
+);
+
+@ffi.Native<ffi.Void Function(ffi.Pointer<TMaterialBuilder>, ffi.Pointer<ffi.Char>, ffi.Bool)>(isLeaf: true)
+external void MaterialBuilder_constantBool(
+  ffi.Pointer<TMaterialBuilder> builder,
+  ffi.Pointer<ffi.Char> name,
+  bool value,
+);
+
+@ffi.Native<ffi.Void Function(ffi.Pointer<TMaterialBuilder>, ffi.Pointer<ffi.Char>, ffi.Float)>(isLeaf: true)
+external void MaterialBuilder_constantFloat(
+  ffi.Pointer<TMaterialBuilder> builder,
+  ffi.Pointer<ffi.Char> name,
+  double value,
+);
+
+@ffi.Native<ffi.Void Function(ffi.Pointer<TMaterialBuilder>, ffi.Pointer<ffi.Char>, ffi.Int32)>(isLeaf: true)
+external void MaterialBuilder_constantInt(ffi.Pointer<TMaterialBuilder> builder, ffi.Pointer<ffi.Char> name, int value);
+
+@ffi.Native<ffi.Pointer<TMaterialBuilder> Function()>(isLeaf: true)
+external ffi.Pointer<TMaterialBuilder> MaterialBuilder_create();
+
+@ffi.Native<ffi.Void Function(ffi.Pointer<TMaterialBuilder>)>(isLeaf: true)
+external void MaterialBuilder_destroy(ffi.Pointer<TMaterialBuilder> builder);
+
+@ffi.Native<ffi.Void Function(ffi.Pointer<TMaterialBuilder>, ffi.Pointer<ffi.Uint8>, ffi.Size)>(isLeaf: true)
+external void MaterialBuilder_package(ffi.Pointer<TMaterialBuilder> builder, ffi.Pointer<ffi.Uint8> data, int length);
+
+@ffi.Native<ffi.Void Function(ffi.Pointer<TMaterialBuilder>, ffi.UnsignedInt)>(isLeaf: true)
+external void MaterialBuilder_shadowSamplingQuality(ffi.Pointer<TMaterialBuilder> builder, int quality);
+
+@ffi.Native<ffi.Void Function(ffi.Pointer<TMaterialBuilder>, ffi.Size)>(isLeaf: true)
+external void MaterialBuilder_sphericalHarmonicsBandCount(ffi.Pointer<TMaterialBuilder> builder, int bandCount);
+
+@ffi.Native<ffi.Void Function(ffi.Pointer<TMaterialBuilder>, ffi.UnsignedInt)>(isLeaf: true)
+external void MaterialBuilder_uboBatching(ffi.Pointer<TMaterialBuilder> builder, int mode);
+
 /// Compiles a full .mat material package source at runtime, using the same
 /// parser (matp) that backs the matc tool. Unlike
 /// MaterialCompiler_compileMaterialSource, `matSource` is a complete .mat
@@ -2454,6 +2601,9 @@ external int MaterialCompiler_getPackageSize(ffi.Pointer<TMaterialCompilerPackag
 /// should fall back to precompiled .filamat packages.
 @ffi.Native<ffi.Uint8 Function()>(isLeaf: true)
 external int MaterialCompiler_isSupported();
+
+@ffi.Native<ffi.Uint32 Function(ffi.Pointer<TMaterialInstance>)>(isLeaf: true)
+external int MaterialInstance_getRequiredAttributes(ffi.Pointer<TMaterialInstance> materialInstance);
 
 @ffi.Native<ffi.UnsignedInt Function(ffi.Pointer<TMaterialInstance>)>(isLeaf: true)
 external int MaterialInstance_getTransparencyMode(ffi.Pointer<TMaterialInstance> materialInstance);
@@ -3240,16 +3390,44 @@ external void RenderManager_renderViewJobThread(
     ffi.Pointer<TJobThread>,
     ffi.Pointer<TRenderManager>,
     ffi.Uint64,
+    ffi.Pointer<TView>,
     ffi.Uint32,
     ffi.Pointer<ffi.NativeFunction<ffi.Void Function(ffi.Uint32 requestId, ffi.Bool submitted)>>,
   )
 >(isLeaf: true)
-external void RenderManager_renderWithResultJobThread(
+external void RenderManager_renderWithSubmissionResultJobThread(
   ffi.Pointer<TJobThread> jobThread,
   ffi.Pointer<TRenderManager> manager,
   int frameTimeInNanos,
+  ffi.Pointer<TView> reportForView,
   int requestId,
   ffi.Pointer<ffi.NativeFunction<ffi.Void Function(ffi.Uint32 requestId, ffi.Bool submitted)>> onComplete,
+);
+
+@ffi.Native<ffi.Void Function(ffi.Pointer<TRenderManager>, ffi.Pointer<TView>, ffi.Bool)>(isLeaf: true)
+external void RenderManager_setAutoGenerateMipmaps(
+  ffi.Pointer<TRenderManager> tRenderManager,
+  ffi.Pointer<TView> tView,
+  bool enabled,
+);
+
+@ffi.Native<
+  ffi.Void Function(
+    ffi.Pointer<TJobThread>,
+    ffi.Pointer<TRenderManager>,
+    ffi.Pointer<TView>,
+    ffi.Bool,
+    ffi.Uint32,
+    VoidCallback,
+  )
+>(isLeaf: true)
+external void RenderManager_setAutoGenerateMipmapsJobThread(
+  ffi.Pointer<TJobThread> jobThread,
+  ffi.Pointer<TRenderManager> tRenderManager,
+  ffi.Pointer<TView> tView,
+  bool enabled,
+  int requestId,
+  VoidCallback onComplete,
 );
 
 @ffi.Native<ffi.Void Function(ffi.Pointer<TRenderManager>, ffi.Pointer<TView>, ffi.Pointer<TMaterialInstance>)>(
@@ -3497,6 +3675,9 @@ external void RenderableBuilder_geometryNonIndexed(
   int count,
 );
 
+@ffi.Native<ffi.Void Function(ffi.Pointer<TRenderableBuilder>, ffi.UnsignedInt)>(isLeaf: true)
+external void RenderableBuilder_geometryType(ffi.Pointer<TRenderableBuilder> builder, int type);
+
 @ffi.Native<ffi.Void Function(ffi.Pointer<TRenderableBuilder>, ffi.Size, ffi.Bool)>(isLeaf: true)
 external void RenderableBuilder_globalBlendOrderEnabled(
   ffi.Pointer<TRenderableBuilder> builder,
@@ -3506,6 +3687,13 @@ external void RenderableBuilder_globalBlendOrderEnabled(
 
 @ffi.Native<ffi.Void Function(ffi.Pointer<TRenderableBuilder>, ffi.Size)>(isLeaf: true)
 external void RenderableBuilder_instances(ffi.Pointer<TRenderableBuilder> builder, int instanceCount);
+
+@ffi.Native<ffi.Void Function(ffi.Pointer<TRenderableBuilder>, ffi.Size, ffi.Pointer<TInstanceBuffer>)>(isLeaf: true)
+external void RenderableBuilder_instancesWithBuffer(
+  ffi.Pointer<TRenderableBuilder> builder,
+  int instanceCount,
+  ffi.Pointer<TInstanceBuffer> instanceBuffer,
+);
 
 @ffi.Native<ffi.Void Function(ffi.Pointer<TRenderableBuilder>, ffi.Uint8, ffi.Uint8)>(isLeaf: true)
 external void RenderableBuilder_layerMask(ffi.Pointer<TRenderableBuilder> builder, int select, int values);
@@ -3585,8 +3773,48 @@ external int RenderableManager_getComponentCount(ffi.Pointer<TRenderableManager>
 @ffi.Native<ffi.Bool Function(ffi.Pointer<TRenderableManager>, EntityId)>(isLeaf: true)
 external bool RenderableManager_getCulling(ffi.Pointer<TRenderableManager> tRenderableManager, int entityId);
 
+@ffi.Native<
+  ffi.Void Function(
+    ffi.Pointer<TJobThread>,
+    ffi.Pointer<TRenderableManager>,
+    EntityId,
+    ffi.Pointer<ffi.NativeFunction<ffi.Void Function(ffi.Bool)>>,
+  )
+>(isLeaf: true)
+external void RenderableManager_getCullingJobThread(
+  ffi.Pointer<TJobThread> jobThread,
+  ffi.Pointer<TRenderableManager> tRenderableManager,
+  int entityId,
+  ffi.Pointer<ffi.NativeFunction<ffi.Void Function(ffi.Bool)>> callback,
+);
+
+@ffi.Native<ffi.Uint32 Function(ffi.Pointer<TRenderableManager>, EntityId, ffi.Size)>(isLeaf: true)
+external int RenderableManager_getEnabledAttributesAt(
+  ffi.Pointer<TRenderableManager> tRenderableManager,
+  int entityId,
+  int primitiveIndex,
+);
+
 @ffi.Native<ffi.Bool Function(ffi.Pointer<TRenderableManager>, EntityId)>(isLeaf: true)
 external bool RenderableManager_getFogEnabled(ffi.Pointer<TRenderableManager> tRenderableManager, int entityId);
+
+@ffi.Native<ffi.Size Function(ffi.Pointer<TRenderableManager>, EntityId)>(isLeaf: true)
+external int RenderableManager_getInstanceCount(ffi.Pointer<TRenderableManager> tRenderableManager, int entityId);
+
+@ffi.Native<
+  ffi.Void Function(
+    ffi.Pointer<TJobThread>,
+    ffi.Pointer<TRenderableManager>,
+    EntityId,
+    ffi.Pointer<ffi.NativeFunction<ffi.Void Function(ffi.Size)>>,
+  )
+>(isLeaf: true)
+external void RenderableManager_getInstanceCountJobThread(
+  ffi.Pointer<TJobThread> jobThread,
+  ffi.Pointer<TRenderableManager> tRenderableManager,
+  int entityId,
+  ffi.Pointer<ffi.NativeFunction<ffi.Void Function(ffi.Size)>> callback,
+);
 
 @ffi.Native<ffi.Uint8 Function(ffi.Pointer<TRenderableManager>, EntityId)>(isLeaf: true)
 external int RenderableManager_getLayerMask(ffi.Pointer<TRenderableManager> tRenderableManager, int entityId);
@@ -3808,6 +4036,32 @@ external void RenderableManager_setGlobalBlendOrderEnabledAt(
   int entityId,
   int primitiveIndex,
   bool enabled,
+);
+
+@ffi.Native<ffi.Void Function(ffi.Pointer<TRenderableManager>, EntityId, ffi.Size)>(isLeaf: true)
+external void RenderableManager_setInstanceCount(
+  ffi.Pointer<TRenderableManager> tRenderableManager,
+  int entityId,
+  int instanceCount,
+);
+
+@ffi.Native<
+  ffi.Void Function(
+    ffi.Pointer<TJobThread>,
+    ffi.Pointer<TRenderableManager>,
+    EntityId,
+    ffi.Size,
+    ffi.Uint32,
+    VoidCallback,
+  )
+>(isLeaf: true)
+external void RenderableManager_setInstanceCountJobThread(
+  ffi.Pointer<TJobThread> jobThread,
+  ffi.Pointer<TRenderableManager> tRenderableManager,
+  int entityId,
+  int instanceCount,
+  int requestId,
+  VoidCallback onComplete,
 );
 
 @ffi.Native<ffi.Void Function(ffi.Pointer<TRenderableManager>, EntityId, ffi.Uint8, ffi.Uint8)>(isLeaf: true)
@@ -4111,6 +4365,20 @@ external void Renderer_setClearOptionsJobThread(
   int clearStencil,
   bool clear,
   bool discard,
+  int requestId,
+  VoidCallback onComplete,
+);
+
+@ffi.Native<ffi.Void Function(ffi.Pointer<TRenderer>, ffi.Float)>(isLeaf: true)
+external void Renderer_setDisplayInfo(ffi.Pointer<TRenderer> tRenderer, double refreshRate);
+
+@ffi.Native<ffi.Void Function(ffi.Pointer<TJobThread>, ffi.Pointer<TRenderer>, ffi.Float, ffi.Uint32, VoidCallback)>(
+  isLeaf: true,
+)
+external void Renderer_setDisplayInfoJobThread(
+  ffi.Pointer<TJobThread> jobThread,
+  ffi.Pointer<TRenderer> tRenderer,
+  double refreshRate,
   int requestId,
   VoidCallback onComplete,
 );
@@ -5655,11 +5923,47 @@ external void VertexBuffer_setBufferObjectAtJobThread(
 @ffi.Native<TAmbientOcclusionOptions Function(ffi.Pointer<TView>)>(isLeaf: true)
 external TAmbientOcclusionOptions View_getAmbientOcclusionOptions(ffi.Pointer<TView> tView);
 
+@ffi.Native<TBloomOptions Function(ffi.Pointer<TView>)>(isLeaf: true)
+external TBloomOptions View_getBloomOptions(ffi.Pointer<TView> tView);
+
+@ffi.Native<
+  ffi.Void Function(
+    ffi.Pointer<TJobThread>,
+    ffi.Pointer<TView>,
+    ffi.Pointer<TBloomOptions>,
+    ffi.Pointer<ffi.NativeFunction<ffi.Void Function(ffi.Size)>>,
+  )
+>(isLeaf: true)
+external void View_getBloomOptionsJobThread(
+  ffi.Pointer<TJobThread> jobThread,
+  ffi.Pointer<TView> tView,
+  ffi.Pointer<TBloomOptions> out,
+  ffi.Pointer<ffi.NativeFunction<ffi.Void Function(ffi.Size)>> onComplete,
+);
+
 @ffi.Native<ffi.Pointer<TCamera> Function(ffi.Pointer<TView>)>(isLeaf: true)
 external ffi.Pointer<TCamera> View_getCamera(ffi.Pointer<TView> tView);
 
 @ffi.Native<ffi.Pointer<TColorGrading> Function(ffi.Pointer<TView>)>(isLeaf: true)
 external ffi.Pointer<TColorGrading> View_getColorGrading(ffi.Pointer<TView> tView);
+
+@ffi.Native<ffi.Void Function(ffi.Pointer<TView>, ffi.Pointer<TDynamicResolutionOptions>)>(isLeaf: true)
+external void View_getDynamicResolutionOptions(ffi.Pointer<TView> tView, ffi.Pointer<TDynamicResolutionOptions> out);
+
+@ffi.Native<
+  ffi.Void Function(
+    ffi.Pointer<TJobThread>,
+    ffi.Pointer<TView>,
+    ffi.Pointer<TDynamicResolutionOptions>,
+    ffi.Pointer<ffi.NativeFunction<ffi.Void Function(ffi.Size)>>,
+  )
+>(isLeaf: true)
+external void View_getDynamicResolutionOptionsJobThread(
+  ffi.Pointer<TJobThread> jobThread,
+  ffi.Pointer<TView> tView,
+  ffi.Pointer<TDynamicResolutionOptions> out,
+  ffi.Pointer<ffi.NativeFunction<ffi.Void Function(ffi.Size)>> onComplete,
+);
 
 @ffi.Native<TFogOptions Function(ffi.Pointer<TView>)>(isLeaf: true)
 external TFogOptions View_getFogOptions(ffi.Pointer<TView> tView);
@@ -5716,6 +6020,22 @@ external TVsmShadowOptions View_getVsmShadowOptions(ffi.Pointer<TView> tView);
 
 @ffi.Native<ffi.Bool Function(ffi.Pointer<TView>)>(isLeaf: true)
 external bool View_isDitheringEnabled(ffi.Pointer<TView> tView);
+
+@ffi.Native<ffi.Bool Function(ffi.Pointer<TView>)>(isLeaf: true)
+external bool View_isScreenSpaceRefractionEnabled(ffi.Pointer<TView> tView);
+
+@ffi.Native<
+  ffi.Void Function(
+    ffi.Pointer<TJobThread>,
+    ffi.Pointer<TView>,
+    ffi.Pointer<ffi.NativeFunction<ffi.Void Function(ffi.Bool)>>,
+  )
+>(isLeaf: true)
+external void View_isScreenSpaceRefractionEnabledJobThread(
+  ffi.Pointer<TJobThread> jobThread,
+  ffi.Pointer<TView> tView,
+  ffi.Pointer<ffi.NativeFunction<ffi.Void Function(ffi.Bool)>> onComplete,
+);
 
 @ffi.Native<ffi.Bool Function(ffi.Pointer<TView>)>(isLeaf: true)
 external bool View_isStencilBufferEnabled(ffi.Pointer<TView> tView);
@@ -5797,6 +6117,20 @@ external void View_setBloomJobThread(
   VoidCallback onComplete,
 );
 
+@ffi.Native<ffi.Void Function(ffi.Pointer<TView>, TBloomOptions)>(isLeaf: true)
+external void View_setBloomOptions(ffi.Pointer<TView> tView, TBloomOptions options);
+
+@ffi.Native<ffi.Void Function(ffi.Pointer<TJobThread>, ffi.Pointer<TView>, TBloomOptions, ffi.Uint32, VoidCallback)>(
+  isLeaf: true,
+)
+external void View_setBloomOptionsJobThread(
+  ffi.Pointer<TJobThread> jobThread,
+  ffi.Pointer<TView> tView,
+  TBloomOptions options,
+  int requestId,
+  VoidCallback onComplete,
+);
+
 @ffi.Native<ffi.Void Function(ffi.Pointer<TView>, ffi.Pointer<TCamera>)>(isLeaf: true)
 external void View_setCamera(ffi.Pointer<TView> tView, ffi.Pointer<TCamera> tCamera);
 
@@ -5835,6 +6169,35 @@ external void View_setDitheringEnabledJobThread(
   ffi.Pointer<TJobThread> jobThread,
   ffi.Pointer<TView> tView,
   bool enabled,
+  int requestId,
+  VoidCallback onComplete,
+);
+
+@ffi.Native<ffi.Void Function(ffi.Pointer<TView>, ffi.Float, ffi.Float)>(isLeaf: true)
+external void View_setDynamicLightingOptions(ffi.Pointer<TView> tView, double zLightNear, double zLightFar);
+
+@ffi.Native<
+  ffi.Void Function(ffi.Pointer<TJobThread>, ffi.Pointer<TView>, ffi.Float, ffi.Float, ffi.Uint32, VoidCallback)
+>(isLeaf: true)
+external void View_setDynamicLightingOptionsJobThread(
+  ffi.Pointer<TJobThread> jobThread,
+  ffi.Pointer<TView> tView,
+  double zLightNear,
+  double zLightFar,
+  int requestId,
+  VoidCallback onComplete,
+);
+
+@ffi.Native<ffi.Void Function(ffi.Pointer<TView>, TDynamicResolutionOptions)>(isLeaf: true)
+external void View_setDynamicResolutionOptions(ffi.Pointer<TView> tView, TDynamicResolutionOptions options);
+
+@ffi.Native<
+  ffi.Void Function(ffi.Pointer<TJobThread>, ffi.Pointer<TView>, TDynamicResolutionOptions, ffi.Uint32, VoidCallback)
+>(isLeaf: true)
+external void View_setDynamicResolutionOptionsJobThread(
+  ffi.Pointer<TJobThread> jobThread,
+  ffi.Pointer<TView> tView,
+  TDynamicResolutionOptions options,
   int requestId,
   VoidCallback onComplete,
 );
@@ -6000,6 +6363,20 @@ external void View_setSceneJobThread(
   VoidCallback onComplete,
 );
 
+@ffi.Native<ffi.Void Function(ffi.Pointer<TView>, ffi.Bool)>(isLeaf: true)
+external void View_setScreenSpaceRefractionEnabled(ffi.Pointer<TView> tView, bool enabled);
+
+@ffi.Native<ffi.Void Function(ffi.Pointer<TJobThread>, ffi.Pointer<TView>, ffi.Bool, ffi.Uint32, VoidCallback)>(
+  isLeaf: true,
+)
+external void View_setScreenSpaceRefractionEnabledJobThread(
+  ffi.Pointer<TJobThread> jobThread,
+  ffi.Pointer<TView> tView,
+  bool enabled,
+  int requestId,
+  VoidCallback onComplete,
+);
+
 @ffi.Native<ffi.Void Function(ffi.Pointer<TView>, ffi.Int)>(isLeaf: true)
 external void View_setShadowType(ffi.Pointer<TView> tView, int shadowType);
 
@@ -6101,6 +6478,29 @@ external void View_setViewportJobThread(
 
 @ffi.Native<ffi.Void Function(ffi.Pointer<TView>, ffi.Uint32, ffi.Uint32, ffi.Uint32, ffi.Uint32)>(isLeaf: true)
 external void View_setViewportRect(ffi.Pointer<TView> view, int left, int bottom, int width, int height);
+
+@ffi.Native<
+  ffi.Void Function(
+    ffi.Pointer<TJobThread>,
+    ffi.Pointer<TView>,
+    ffi.Uint32,
+    ffi.Uint32,
+    ffi.Uint32,
+    ffi.Uint32,
+    ffi.Uint32,
+    VoidCallback,
+  )
+>(isLeaf: true)
+external void View_setViewportRectJobThread(
+  ffi.Pointer<TJobThread> jobThread,
+  ffi.Pointer<TView> tView,
+  int left,
+  int bottom,
+  int width,
+  int height,
+  int requestId,
+  VoidCallback onComplete,
+);
 
 @ffi.Native<ffi.Void Function(ffi.Pointer<TView>, TVsmShadowOptions)>(isLeaf: true)
 external void View_setVsmShadowOptions(ffi.Pointer<TView> tView, TVsmShadowOptions options);
@@ -6284,6 +6684,102 @@ sealed class TBlendingMode {
   static const BLENDING_MODE_CUSTOM = 7;
 }
 
+/// How the bloom effect is applied (filament::View::BloomOptions::BlendMode).
+sealed class TBloomBlendMode {
+  /// Bloom is modulated by the strength parameter and added to the scene.
+  static const BLOOM_BLEND_ADD = 0;
+
+  /// Bloom is interpolated with the scene using the strength parameter.
+  static const BLOOM_BLEND_INTERPOLATE = 1;
+}
+
+/// Mirrors filament::View::BloomOptions (filament/Options.h). Every field is
+/// copied in and out by View_setBloomOptions / View_getBloomOptions.
+///
+/// View_setBloom resets every field to the engine default and only sets
+/// enabled/strength, which leaves `threshold` on. The engine then thresholds
+/// the bloom source at a level fixed at 1.0, measured on the HDR colour buffer
+/// after the camera's exposure (so the level is reached through scene
+/// brightness, exposure or emissive materials alike), and a scene that stays
+/// below it never blooms. Set `threshold` to false here to bloom from sub-1.0
+/// content.
+final class TBloomOptions extends ffi.Struct {
+  /// !< user provided dirt texture
+  external ffi.Pointer<TTexture> dirt;
+
+  /// !< strength of the dirt texture
+  @ffi.Float()
+  external double dirtStrength;
+
+  /// !< bloom's strength between 0.0 and 1.0
+  @ffi.Float()
+  external double strength;
+
+  /// !< resolution of vertical axis (2^levels to 2048)
+  @ffi.Uint32()
+  external int resolution;
+
+  /// !< number of blur levels (1 to 11)
+  @ffi.Uint8()
+  external int levels;
+
+  /// !< how the bloom effect is applied
+  @ffi.UnsignedInt()
+  external int blendMode;
+
+  /// !< whether to threshold the source (level fixed at 1.0 after exposure)
+  @ffi.Bool()
+  external bool threshold;
+
+  /// !< enable or disable bloom
+  @ffi.Bool()
+  external bool enabled;
+
+  /// !< limit highlights to this value before bloom [10, +inf]
+  @ffi.Float()
+  external double highlight;
+
+  /// !< bloom quality level
+  @ffi.UnsignedInt()
+  external int quality;
+
+  /// !< enable screen-space lens flare
+  @ffi.Bool()
+  external bool lensFlare;
+
+  /// !< enable starburst effect on lens flare
+  @ffi.Bool()
+  external bool starburst;
+
+  /// !< amount of chromatic aberration
+  @ffi.Float()
+  external double chromaticAberration;
+
+  /// !< number of flare "ghosts"
+  @ffi.Uint8()
+  external int ghostCount;
+
+  /// !< spacing of the ghost in screen units [0, 1[
+  @ffi.Float()
+  external double ghostSpacing;
+
+  /// !< hdr threshold for the ghosts
+  @ffi.Float()
+  external double ghostThreshold;
+
+  /// !< thickness of halo in vertical screen units, 0 to disable
+  @ffi.Float()
+  external double haloThickness;
+
+  /// !< radius of halo in vertical screen units [0, 0.5]
+  @ffi.Float()
+  external double haloRadius;
+
+  /// !< hdr threshold for the halo
+  @ffi.Float()
+  external double haloThreshold;
+}
+
 final class TBufferObject extends ffi.Opaque {}
 
 final class TBufferObjectBuilder extends ffi.Opaque {}
@@ -6350,6 +6846,32 @@ sealed class TCullingMode {
 }
 
 final class TDebugRegistry extends ffi.Opaque {}
+
+final class TDynamicResolutionOptions extends ffi.Struct {
+  @ffi.Float()
+  external double minScaleX;
+
+  @ffi.Float()
+  external double minScaleY;
+
+  @ffi.Float()
+  external double maxScaleX;
+
+  @ffi.Float()
+  external double maxScaleY;
+
+  @ffi.Float()
+  external double sharpness;
+
+  @ffi.Bool()
+  external bool enabled;
+
+  @ffi.Bool()
+  external bool homogeneousScaling;
+
+  @ffi.UnsignedInt()
+  external int quality;
+}
 
 final class TEngine extends ffi.Opaque {}
 
@@ -6440,6 +6962,12 @@ final class TFrameInfo extends ffi.Struct {
   external int gpuFrameComplete;
 }
 
+sealed class TGeometryType {
+  static const TGEOMETRY_TYPE_DYNAMIC = 0;
+  static const TGEOMETRY_TYPE_STATIC_BOUNDS = 1;
+  static const TGEOMETRY_TYPE_STATIC = 2;
+}
+
 final class TGltfAnimationManager extends ffi.Opaque {}
 
 final class TGltfAssetLoader extends ffi.Opaque {}
@@ -6485,6 +7013,10 @@ sealed class TIndexType {
 final class TIndirectLight extends ffi.Opaque {}
 
 final class TInputHandler extends ffi.Opaque {}
+
+final class TInstanceBuffer extends ffi.Opaque {}
+
+final class TInstanceBufferBuilder extends ffi.Opaque {}
 
 sealed class TIntentAction {
   static const INTENT_ACTION_MOVE_FORWARD = 0;
@@ -6534,6 +7066,8 @@ sealed class TLutFormat {
 final class TMat4 extends ffi.Opaque {}
 
 final class TMaterial extends ffi.Opaque {}
+
+final class TMaterialBuilder extends ffi.Opaque {}
 
 final class TMaterialCompilerPackage extends ffi.Opaque {}
 
@@ -6931,6 +7465,11 @@ final class TShadowOptions extends ffi.Struct {
   external double transformW;
 }
 
+sealed class TShadowSamplingQuality {
+  static const TSHADOW_SAMPLING_QUALITY_HARD = 0;
+  static const TSHADOW_SAMPLING_QUALITY_LOW = 1;
+}
+
 final class TSkybox extends ffi.Opaque {}
 
 /// Options for DPCF and PCSS Shadowing.
@@ -7243,6 +7782,11 @@ sealed class TTransparencyMode {
   /// first with back faces only, then with front faces; the culling
   /// mode is ignored. Can be combined with two-sided lighting
   static const TWO_PASSES_TWO_SIDES = 2;
+}
+
+sealed class TUboBatchingMode {
+  static const TUBO_BATCHING_MODE_DEFAULT = 0;
+  static const TUBO_BATCHING_MODE_DISABLED = 1;
 }
 
 sealed class TUserVariantFilterBit {

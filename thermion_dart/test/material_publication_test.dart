@@ -113,6 +113,33 @@ void main() {
     }
   });
 
+  test('gallery and headless builds reuse shared example materials', () async {
+    final tools = FakeTools();
+    write('assets/water.mat', '#include "waves.glsl"');
+    final include = write('assets/waves.glsl', 'first');
+    write('assets/grass.mat', 'grass');
+    Future<UserMaterialsResult> build(String app) => compileUserMaterials(
+      appRoot: Directory(p.join(root.path, 'dart', app))..createSync(recursive: true),
+      config: parseMaterialCompilationConfig({
+        'inputs': ['../../assets'],
+        'output': '../../assets',
+      })!,
+      filamentVersion: 'v1.81.0',
+      packageVersion: 'test',
+      hostOS: 'macos',
+      hostArch: 'arm64',
+      toolsCacheRoot: p.join(root.path, 'tools'),
+      download: tools.downloader(),
+      runProcess: tools.run,
+    );
+
+    expect((await build('web_gallery')).compiled, 2);
+    expect((await build('headless_runner')).compiled, 0);
+    include.writeAsStringSync('second');
+    expect((await build('headless_runner')).compiled, 1);
+    expect((await build('web_gallery')).skipped, 2);
+  });
+
   test('tracks nested includes and ignores commented include directives', () async {
     write('materials/skin.mat', 'fragment {\n#include "common.glsl"\n}');
     write(
@@ -228,33 +255,29 @@ void main() {
     expect(results.map((r) => r.compiled).toList()..sort(), [0, 1]);
   });
 
-  test(
-    'process interruption is recovered before a reverted source can be skipped',
-    () async {
-      final a = write('materials/a.mat', 'A original');
-      final b = write('materials/b.mat', 'B original');
-      Future<ProcessResult> worker([String? mode]) => Process.run(Platform.resolvedExecutable, [
-        'run',
-        'test/fixtures/material_transaction_worker.dart',
-        root.path,
-        if (mode != null) mode,
-      ]);
-      final initial = await worker();
-      expect(initial.exitCode, 0, reason: '${initial.stdout}\n${initial.stderr}');
-      a.writeAsStringSync('A abandoned');
-      b.writeAsStringSync('B abandoned');
-      final interrupted = await worker('interrupt');
-      expect(interrupted.exitCode, 75, reason: '${interrupted.stdout}\n${interrupted.stderr}');
-      expect(File(p.join(root.path, 'out', materialJournalName)).existsSync(), isTrue);
-      a.writeAsStringSync('A original');
-      b.writeAsStringSync('B original');
-      final recovered = await worker();
-      expect(recovered.exitCode, 0, reason: '${recovered.stdout}\n${recovered.stderr}');
-      expect(recovered.stdout, contains('compiled=0'));
-      expect(File(p.join(root.path, 'out/a.filamat')).readAsStringSync(), 'A original');
-      expect(File(p.join(root.path, 'out/b.filamat')).readAsStringSync(), 'B original');
-      expect(File(p.join(root.path, 'out', materialJournalName)).existsSync(), isFalse);
-    },
-    timeout: const Timeout(Duration(minutes: 2)),
-  );
+  test('process interruption is recovered before a reverted source can be skipped', () async {
+    final a = write('materials/a.mat', 'A original');
+    final b = write('materials/b.mat', 'B original');
+    Future<ProcessResult> worker([String? mode]) => Process.run(Platform.resolvedExecutable, [
+      'run',
+      'test/fixtures/material_transaction_worker.dart',
+      root.path,
+      if (mode != null) mode,
+    ]);
+    final initial = await worker();
+    expect(initial.exitCode, 0, reason: '${initial.stdout}\n${initial.stderr}');
+    a.writeAsStringSync('A abandoned');
+    b.writeAsStringSync('B abandoned');
+    final interrupted = await worker('interrupt');
+    expect(interrupted.exitCode, 75, reason: '${interrupted.stdout}\n${interrupted.stderr}');
+    expect(File(p.join(root.path, 'out', materialJournalName)).existsSync(), isTrue);
+    a.writeAsStringSync('A original');
+    b.writeAsStringSync('B original');
+    final recovered = await worker();
+    expect(recovered.exitCode, 0, reason: '${recovered.stdout}\n${recovered.stderr}');
+    expect(recovered.stdout, contains('compiled=0'));
+    expect(File(p.join(root.path, 'out/a.filamat')).readAsStringSync(), 'A original');
+    expect(File(p.join(root.path, 'out/b.filamat')).readAsStringSync(), 'B original');
+    expect(File(p.join(root.path, 'out', materialJournalName)).existsSync(), isFalse);
+  }, timeout: const Timeout(Duration(minutes: 2)));
 }

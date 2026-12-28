@@ -2,6 +2,7 @@
 #include <memory>
 #include <stack>
 #include <unordered_set>
+#include <utility>
 #include <vector>
 
 #include <filament/Engine.h>
@@ -81,23 +82,14 @@ namespace thermion
 
         MorphAnimation morphAnimation;
 
-        morphAnimation.frameData.clear();
-        morphAnimation.frameData.insert(
-            morphAnimation.frameData.begin(),
-            morphData,
-            morphData + (numFrames * numMorphTargets));
+        morphAnimation.weights = packMorphWeights(morphData, morphIndices, numMorphTargets, numFrames);
         morphAnimation.frameLengthInMs = frameLengthInMs;
-        morphAnimation.morphIndices.resize(numMorphTargets);
-        for (int i = 0; i < numMorphTargets; i++)
-        {
-            morphAnimation.morphIndices[i] = morphIndices[i];
-        }
         morphAnimation.durationInSecs = (frameLengthInMs * numFrames) / 1000.0f;
 
         morphAnimation.startTimeInNanos = 0; // Will be set when first update() is called
         morphAnimation.lengthInFrames = numFrames;
 
-        morphAnimations.emplace_back(morphAnimation);
+        morphAnimations.emplace_back(std::move(morphAnimation));
 
         return true;
     }

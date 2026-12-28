@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:test/test.dart';
+import 'package:thermion_dart/thermion_dart.dart' show BloomOptions;
 import 'package:vector_math/vector_math_64.dart';
 import 'helpers.dart';
 
@@ -28,7 +29,7 @@ void main() async {
       await testHelper.capture(result.viewer.view, "remove_skybox");
 
       await result.viewer.setPostProcessing(true);
-      await result.viewer.setBloom(false, 0.01);
+      await result.viewer.setBloomOptions(const BloomOptions(enabled: false, strength: 0.01));
       await result.viewer.loadSkybox("file://${testHelper.assetsDir}/default_env_skybox.ktx");
       await testHelper.capture(result.viewer.view, "load_skybox_with_postprocessing");
       await result.viewer.removeSkybox();

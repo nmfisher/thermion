@@ -1,0 +1,47 @@
+material {
+    name : HealingCircle,
+    shadingModel : unlit,
+    culling : none,
+    parameters : [
+        { type : float, name : time },
+        { type : float, name : strength }
+    ],
+    variantFilter : [ skinning, shadowReceiver, vsm ]
+}
+fragment {
+    #include "cosmic_noise.glsl"
+    float stroke(float d, float width) {
+        return 1.0-smoothstep(width, width+clamp(fwidth(d)*.66,.001,.012),abs(d));
+    }
+
+    void material(inout MaterialInputs m) {
+        prepareMaterial(m);
+        vec2 p = getUserWorldPosition().xz;
+        float t = materialParams.time;
+        float r = length(p);
+        float a = atan(p.y, p.x+.00001);
+        float pulse = .5 + .5*sin(t*2.6);
+        // Two bands of diamonds, strokes and stylised leaves.
+        float outer = (a + .15*t) * 5.092958;
+        vec2 mark = vec2((fract(outer)-.5)*.23,r-1.22);
+        float runes = stroke(abs(mark.x)+abs(mark.y)*.57-.041,.004);
+        runes += stroke(mark.x,.003) * (1.0-smoothstep(.05,.085,abs(mark.y)));
+        float line = stroke(r-1.36,.007) + stroke(r-1.32,.002)
+                   + stroke(r-1.12,.006) + stroke(r-.96,.004);
+        float ticks = step(.46,cos(96.0*a+6.0*t))*stroke(r-1.03,.019);
+        // Intersecting lobes around the healing cross.
+        float petal = .615 + .287*cos(a*6.0-t*.94);
+        float leaf = stroke(r-petal,.006) + stroke(r-1.23+petal,.004);
+        float core = stroke(r-.284,.005);
+        vec2 b = abs(p);
+        float crossDist = max(min(b.x,b.y)-.053,max(b.x,b.y)-.173);
+        float emblem = 1.0-smoothstep(.0,.008,crossDist);
+        float aura = exp(-3.5*r) + exp(-abs(r-1.2)*9.0)*.22;
+        float dust = cosmicNoise(vec3(p*22.0,1.2));
+        float light = materialParams.strength*(.7+.3*pulse);
+        vec3 c = vec3(.002,.005,.008) * (.26+dust)*exp(-r*.43);
+        c += vec3(.013,.63,.32)*light*(line*.87+leaf*.6+core+emblem+aura*.36);
+        c += vec3(.82,.44,.042)*light*(runes+ticks+stroke(r-.235,.004));
+        m.baseColor = vec4(c,1);
+    }
+}

@@ -29,6 +29,11 @@ extern "C"
 
     // Primitive management
     EMSCRIPTEN_KEEPALIVE size_t RenderableManager_getPrimitiveCount(TRenderableManager *tRenderableManager, EntityId entityId);
+    EMSCRIPTEN_KEEPALIVE uint32_t RenderableManager_getEnabledAttributesAt(TRenderableManager *tRenderableManager, EntityId entityId, size_t primitiveIndex);
+
+    // Instancing
+    EMSCRIPTEN_KEEPALIVE size_t RenderableManager_getInstanceCount(TRenderableManager *tRenderableManager, EntityId entityId);
+    EMSCRIPTEN_KEEPALIVE void RenderableManager_setInstanceCount(TRenderableManager *tRenderableManager, EntityId entityId, size_t instanceCount);
 
     // Bounding box management
     EMSCRIPTEN_KEEPALIVE Aabb3 RenderableManager_getAxisAlignedBoundingBox(TRenderableManager *tRenderableManager, EntityId entityId);
@@ -95,6 +100,13 @@ extern "C"
     // IndexBuffer; the VertexBuffer must have bufferCount(0) and no declared
     // attributes, and positions come from getVertexIndex() in the material.
     EMSCRIPTEN_KEEPALIVE void RenderableBuilder_geometryNonIndexed(TRenderableBuilder *builder, size_t primitiveIndex, uint8_t type, TVertexBuffer *vertices, size_t offset, size_t count);
+    typedef enum TGeometryType {
+        TGEOMETRY_TYPE_DYNAMIC = 0,
+        TGEOMETRY_TYPE_STATIC_BOUNDS = 1,
+        TGEOMETRY_TYPE_STATIC = 2
+    } TGeometryType;
+
+    EMSCRIPTEN_KEEPALIVE void RenderableBuilder_geometryType(TRenderableBuilder *builder, TGeometryType type);
     EMSCRIPTEN_KEEPALIVE void RenderableBuilder_priority(TRenderableBuilder *builder, uint8_t priority);
     EMSCRIPTEN_KEEPALIVE void RenderableBuilder_channel(TRenderableBuilder *builder, uint8_t channel);
     EMSCRIPTEN_KEEPALIVE void RenderableBuilder_culling(TRenderableBuilder *builder, bool enabled);
@@ -107,6 +119,16 @@ extern "C"
     EMSCRIPTEN_KEEPALIVE void RenderableBuilder_blendOrder(TRenderableBuilder *builder, size_t primitiveIndex, uint16_t order);
     EMSCRIPTEN_KEEPALIVE void RenderableBuilder_globalBlendOrderEnabled(TRenderableBuilder *builder, size_t primitiveIndex, bool enabled);
     EMSCRIPTEN_KEEPALIVE void RenderableBuilder_instances(TRenderableBuilder *builder, size_t instanceCount);
+    // Same as RenderableBuilder_instances, but each instance is offset by a
+    // local transform taken from the InstanceBuffer (see TInstanceBuffer.h),
+    // which Filament applies itself: the material needs no `instanced` flag.
+    // [instanceCount] is silently clamped to 1..Engine_getMaxAutomaticInstances(),
+    // the buffer must hold at least that many transforms (Filament aborts the
+    // process at build() otherwise) and must outlive the renderable, and only
+    // the VERTEX_DOMAIN_OBJECT vertex domain is supported. The Dart layer
+    // (RenderableBuilder.instances) checks the count against these limits and
+    // throws an ArgumentError instead of letting the engine clamp or abort.
+    EMSCRIPTEN_KEEPALIVE void RenderableBuilder_instancesWithBuffer(TRenderableBuilder *builder, size_t instanceCount, TInstanceBuffer *instanceBuffer);
 
     // Skinning
     // These synchronous setters borrow the arrays until build(). Dart submits

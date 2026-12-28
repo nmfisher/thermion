@@ -50,20 +50,18 @@ void main() {
   final localSkip = !available && Platform.environment['CI'] != 'true';
 
   for (final windows in [false, true]) {
-    test(
-      '${windows ? 'Windows DLL' : 'Android ELF'} exports generated data symbols',
-      () async {
-        expect(available, isTrue, reason: 'Install LLVM clang/lld/llvm-readobj or an Android NDK');
-        final root = Directory.systemTemp.createTempSync('material-exports-');
-        addTearDown(() => root.deleteSync(recursive: true));
-        final include = Directory(p.join(root.path, 'includes'))..createSync();
-        File(p.join(include.path, 'stdint.h')).writeAsStringSync('typedef unsigned char uint8_t;\n');
-        final source = File(p.join(root.path, 'skin.c'))
-          ..writeAsStringSync('''#include "skin.h"
+    test('${windows ? 'Windows DLL' : 'Android ELF'} exports generated data symbols', () async {
+      expect(available, isTrue, reason: 'Install LLVM clang/lld/llvm-readobj or an Android NDK');
+      final root = Directory.systemTemp.createTempSync('material-exports-');
+      addTearDown(() => root.deleteSync(recursive: true));
+      final include = Directory(p.join(root.path, 'includes'))..createSync();
+      File(p.join(include.path, 'stdint.h')).writeAsStringSync('typedef unsigned char uint8_t;\n');
+      final source = File(p.join(root.path, 'skin.c'))
+        ..writeAsStringSync('''#include "skin.h"
 const uint8_t SKIN_PACKAGE[] = {7,8,9};
 const int SKIN_PACKAGE_SIZE = 3;
 ''');
-        File(p.join(root.path, 'skin.h')).writeAsStringSync('''#include <stdint.h>
+      File(p.join(root.path, 'skin.h')).writeAsStringSync('''#include <stdint.h>
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -73,52 +71,50 @@ extern const int SKIN_PACKAGE_SIZE;
 }
 #endif
 ''');
-        final object = p.join(root.path, windows ? 'skin.obj' : 'skin.o');
-        final library = p.join(root.path, windows ? 'skin.dll' : 'libskin.so');
-        Future<String> run(String executable, List<String> arguments) async {
-          final result = await Process.run(executable, arguments);
-          expect(result.exitCode, 0, reason: '$executable ${arguments.join(' ')}\n${result.stdout}\n${result.stderr}');
-          return '${result.stdout}';
-        }
+      final object = p.join(root.path, windows ? 'skin.obj' : 'skin.o');
+      final library = p.join(root.path, windows ? 'skin.dll' : 'libskin.so');
+      Future<String> run(String executable, List<String> arguments) async {
+        final result = await Process.run(executable, arguments);
+        expect(result.exitCode, 0, reason: '$executable ${arguments.join(' ')}\n${result.stdout}\n${result.stderr}');
+        return '${result.stdout}';
+      }
 
-        Future<String> exports() async {
-          await run(clang!, [
-            '--target=${windows ? 'x86_64-pc-windows-msvc' : 'aarch64-linux-android21'}',
-            '-x',
-            'c++',
-            '-std=c++17',
-            '-ffreestanding',
-            '-fno-exceptions',
-            '-fno-rtti',
-            '-fvisibility=hidden',
-            '-fdata-sections',
-            '-nostdinc',
-            '-I',
-            include.path,
-            '-c',
-            source.path,
-            '-o',
-            object,
-          ]);
-          if (windows) {
-            await run(peLinker!, ['/dll', '/noentry', '/nodefaultlib', '/out:$library', object]);
-            return run(reader!, ['--coff-exports', library]);
-          }
-          await run(elfLinker!, ['-shared', '--gc-sections', '-o', library, object]);
-          return run(reader!, ['--dyn-symbols', '--elf-output-style=GNU', library]);
+      Future<String> exports() async {
+        await run(clang!, [
+          '--target=${windows ? 'x86_64-pc-windows-msvc' : 'aarch64-linux-android21'}',
+          '-x',
+          'c++',
+          '-std=c++17',
+          '-ffreestanding',
+          '-fno-exceptions',
+          '-fno-rtti',
+          '-fvisibility=hidden',
+          '-fdata-sections',
+          '-nostdinc',
+          '-I',
+          include.path,
+          '-c',
+          source.path,
+          '-o',
+          object,
+        ]);
+        if (windows) {
+          await run(peLinker!, ['/dll', '/noentry', '/nodefaultlib', '/out:$library', object]);
+          return run(reader!, ['--coff-exports', library]);
         }
+        await run(elfLinker!, ['-shared', '--gc-sections', '-o', library, object]);
+        return run(reader!, ['--dyn-symbols', '--elf-output-style=GNU', library]);
+      }
 
-        // External C linkage by itself is insufficient: reproduce the old output.
-        final before = await exports();
-        expect(before, isNot(contains('SKIN_PACKAGE')));
-        patchResgenOutput(root, log: (_) {});
-        final after = await exports();
-        for (final name in ['SKIN_PACKAGE', 'SKIN_PACKAGE_SIZE']) {
-          final symbol = windows ? RegExp('Name: $name\\s') : RegExp('GLOBAL\\s+DEFAULT\\s+\\S+\\s+$name\\s');
-          expect(after, matches(symbol), reason: after);
-        }
-      },
-      skip: localSkip ? 'LLVM cross tools not installed' : false,
-    );
+      // External C linkage by itself is insufficient: reproduce the old output.
+      final before = await exports();
+      expect(before, isNot(contains('SKIN_PACKAGE')));
+      patchResgenOutput(root, log: (_) {});
+      final after = await exports();
+      for (final name in ['SKIN_PACKAGE', 'SKIN_PACKAGE_SIZE']) {
+        final symbol = windows ? RegExp('Name: $name\\s') : RegExp('GLOBAL\\s+DEFAULT\\s+\\S+\\s+$name\\s');
+        expect(after, matches(symbol), reason: after);
+      }
+    }, skip: localSkip ? 'LLVM cross tools not installed' : false);
   }
 }

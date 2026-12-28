@@ -322,8 +322,28 @@ class FFIRenderManager extends RenderManager<Pointer<TRenderManager>> {
   Future setRenderables(Map<View, bool> renderability) => _mutate(() => _attachmentState.setRenderables(renderability));
 
   @override
-  Future detach(View view, {SwapChain? swapChain}) =>
-      _mutate(() => _attachmentState.detach(view, swapChain: swapChain?.getNativeHandle()));
+  Future<void> setAutoGenerateMipmaps(View view, bool enabled) async {
+    await _serialize(() async {
+      await withVoidCallback(
+        (requestId, cb) => RenderManager_setAutoGenerateMipmapsJobThread(
+          app.jobThreadHandle,
+          pointer,
+          view.getNativeHandle(),
+          enabled,
+          requestId,
+          cb,
+        ),
+      );
+    });
+  }
+
+  @override
+  Future detach(View view, {SwapChain? swapChain}) async {
+    await _mutate(() => _attachmentState.detach(view, swapChain: swapChain?.getNativeHandle()));
+    if (swapChain == null) {
+      await setAutoGenerateMipmaps(view, false);
+    }
+  }
 
   Future<void> _syncSwapChain(Pointer<TSwapChain> swapChainHandle, List<View> views) async {
     final Pointer<PointerClass<TView>> viewPointers;
@@ -390,22 +410,30 @@ class FFIRenderManager extends RenderManager<Pointer<TRenderManager>> {
     _attachmentState.clear();
   });
 
-  Future render({int? frameTimeInNanos}) async {
-    // Previously there was a check here for running on web (and if so, the method simply returned
-    // because the compiled Thermion web library managed its own main loop & frame rendering).
-    // This check has been moved to JobThread (which decides whether its worker owns rendering or this call
-    // drives a frame on the calling thread. Worker mode completes without queuing work).
+  /// Runs the full pass. On native platforms [reportForView] restricts
+  /// the submission result to that view, even if another view rendered.
+  /// Web keeps its existing scheduling behavior and returns null.
+  @override
+  Future<bool?> render({int? frameTimeInNanos, View? reportForView}) async {
     final timestamp = frameTimeInNanos ?? FrameScheduler_steadyClockUs().toInt() * 1000;
     if (!FILAMENT_WASM) {
       // Runs once per frame: route the result through one long-lived
       // listener instead of allocating a NativeCallable per pass.
       return withRegisteredBoolCallback((requestId, callback) {
-        RenderManager_renderWithResultJobThread(app.jobThreadHandle, pointer, timestamp.toBigInt, requestId, callback);
+        RenderManager_renderWithSubmissionResultJobThread(
+          app.jobThreadHandle,
+          pointer,
+          timestamp.toBigInt,
+          reportForView?.getNativeHandle() ?? nullptr,
+          requestId,
+          callback,
+        );
       });
     }
     await withVoidCallback((requestId, cb) {
       RenderManager_renderJobThread(app.jobThreadHandle, pointer, timestamp.toBigInt, requestId, cb);
     });
+    return null;
   }
 
   @override

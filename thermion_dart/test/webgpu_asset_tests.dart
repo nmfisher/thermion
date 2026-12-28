@@ -24,7 +24,7 @@ void main() async {
       capture = await testHelper.capture(result.viewer.view, "remove_skybox");
 
       await result.viewer.setPostProcessing(true);
-      await result.viewer.setBloom(false, 0.01);
+      await result.viewer.setBloomOptions(const BloomOptions(enabled: false, strength: 0.01));
       await result.viewer.loadSkybox("file://${testHelper.assetsDir}/default_env_skybox.ktx");
       capture = await testHelper.capture(result.viewer.view, "load_skybox_with_postprocessing");
       expect(_nonZeroPixels(capture), greaterThan(0), reason: "skybox pixels must survive the WebGPU readback");

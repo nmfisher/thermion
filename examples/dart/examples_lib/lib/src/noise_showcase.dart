@@ -33,7 +33,7 @@ Future<void> setupNoiseShowcase(
   // No bloom: these are reference textures, and bloom would smear the
   // finer lattices into mush.
   await viewer.setPostProcessing(true);
-  await viewer.setBloom(false, 0.0);
+  await viewer.setBloomOptions(const BloomOptions(enabled: false, strength: 0.0));
 
   // Index -> lattice scale for the tile (pixels for white noise, cell
   // counts for everything else). Order matches the doc comment above.

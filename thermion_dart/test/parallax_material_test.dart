@@ -226,7 +226,7 @@ class _ParallaxFixture {
     // Only explicit captures should drive this viewer. Background ticks share
     // the renderer and can clear the swapchain between render and readPixels.
     await app.renderManager.setRenderable(viewer.view, false);
-    final material = await app.createMaterial(await loadResourceBytes('${helper.assetsDir}/parallax.filamat'));
+    final material = await app.createMaterial(await loadResourceBytes('${helper.materialAssetsDir}/parallax.filamat'));
     final instance = await material.createInstance();
     final sampler = await app.createTextureSampler(
       minFilter: TextureMinFilter.LINEAR,

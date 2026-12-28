@@ -3,31 +3,19 @@ import 'dart:ffi';
 
 import 'package:meta/meta.dart';
 
-/// Dispatches native callbacks of one signature through a single long-lived
-/// FFI trampoline, keyed by request ID.
+/// Routes callbacks by request ID through one long-lived FFI listener.
 ///
-/// [T] is the result one callback delivers and [NF] the trampoline's native
-/// signature. The registry owns pending completers only until native code
-/// invokes their request ID. A single trampoline is retained for the registry
-/// lifetime, so a per-frame request such as a render pass does not allocate a
-/// [NativeCallable] listener on every call, and concurrent native requests
-/// cannot call metadata from a collected trampoline.
-/// The listener keeps the isolate alive while requests are pending, but lets
-/// it exit after successful completion. Stop native workers before killing
-/// their isolate or closing this registry.
+/// [TResult] is the Dart result and [TNativeFunction] is the native signature.
+/// Each factory constructs its listener with a concrete signature, as
+/// required by NativeCallable.listener. Concurrent requests share the
+/// listener without allocating a new trampoline for each frame.
 ///
-/// The listener is created by [createCallable] at a call site where [NF] is a
-/// concrete type, see [CallbackRegistry.voidCallbacks] and
-/// [CallbackRegistry.boolCallbacks]: `NativeCallable<NF>.listener` does not
-/// compile for a type variable, while a constructed `NativeCallable<NF>` is
-/// stored and used here generically.
-class CallbackRegistry<T, NF extends Function> {
-  /// Request IDs travel to native code as a 32-bit integer and come back
-  /// through a signed or unsigned trampoline. Masking them to 31 bits keeps
-  /// every ID positive in both widths: a signed trampoline can never turn an
-  /// ID into a negative number that matches no pending completer (which would
-  /// hang that request and every later one), and no ID is truncated into a
-  /// different pending request's key.
+/// Pending calls keep the isolate alive. Stop the native workers before
+/// closing the registry or killing its isolate.
+class CallbackRegistry<TResult, TNativeFunction extends Function> {
+  /// The void callback returns a signed 32-bit ID. Keep IDs in the
+  /// nonnegative range shared by both signatures so each returned ID
+  /// matches its original Dart key.
   static const _requestIdMask = 0x7FFFFFFF;
 
   /// The ID the next [invoke] allocates. Tests start a registry just below
@@ -35,12 +23,12 @@ class CallbackRegistry<T, NF extends Function> {
   @visibleForTesting
   int nextRequestId = 0;
 
-  final _requests = <int, Completer<T>>{};
+  final _requests = <int, Completer<TResult>>{};
   bool _dispatchFailed = false;
 
-  final NativeCallable<NF> Function(void Function(int requestId, T result) complete) _createCallable;
+  final NativeCallable<TNativeFunction> Function(void Function(int requestId, TResult result) complete) _createCallable;
 
-  late final NativeCallable<NF> _nativeCallable = _createCallable(_complete)..keepIsolateAlive = false;
+  late final NativeCallable<TNativeFunction> _nativeCallable = _createCallable(_complete)..keepIsolateAlive = false;
 
   CallbackRegistry(this._createCallable);
 
@@ -63,7 +51,7 @@ class CallbackRegistry<T, NF extends Function> {
 
   int get pendingRequestCount => _requests.length;
 
-  void _complete(int requestId, T result) {
+  void _complete(int requestId, TResult result) {
     // Consume the entry before completing the future. Keeping completed
     // completers here retains every FFI request for the registry lifetime,
     // including one entry per rendered frame.
@@ -71,10 +59,16 @@ class CallbackRegistry<T, NF extends Function> {
     completer?.complete(result);
   }
 
-  Future<T> invoke(void Function(int requestId, Pointer<NativeFunction<NF>> callback) dispatch) async {
+  Future<TResult> invoke(
+    void Function(int requestId, Pointer<NativeFunction<TNativeFunction>> callback) dispatch,
+  ) async {
+    // A delayed callback can still own an ID when the counter wraps.
+    while (_requests.containsKey(nextRequestId)) {
+      nextRequestId = (nextRequestId + 1) & _requestIdMask;
+    }
     final requestId = nextRequestId;
     nextRequestId = (nextRequestId + 1) & _requestIdMask;
-    final completer = Completer<T>();
+    final completer = Completer<TResult>();
     _requests[requestId] = completer;
 
     try {
@@ -88,7 +82,7 @@ class CallbackRegistry<T, NF extends Function> {
       _dispatchFailed = true;
       rethrow;
     } finally {
-      _requests.remove(requestId);
+      if (identical(_requests[requestId], completer)) _requests.remove(requestId);
       _nativeCallable.keepIsolateAlive = _requests.isNotEmpty || _dispatchFailed;
     }
   }

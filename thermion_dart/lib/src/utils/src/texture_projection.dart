@@ -1,5 +1,4 @@
 import 'package:thermion_dart/src/filament/src/implementation/ffi_material.dart';
-import 'package:thermion_dart/src/filament/src/implementation/ffi_camera.dart';
 import 'package:thermion_dart/src/filament/src/implementation/ffi_scene.dart';
 import 'package:thermion_dart/src/filament/src/implementation/ffi_view.dart';
 import 'package:thermion_dart/src/filament/src/implementation/ffi_texture.dart';
@@ -58,7 +57,8 @@ class TextureProjection {
   Future<TextureProjectionResult> project(Texture texture, List<ThermionEntity> targets) async {
     final viewport = await sourceView.getViewport();
 
-    final camera = (await sourceView.getCamera()) as FFICamera;
+    final camera = await sourceView.getCamera();
+    if (camera == null) throw StateError('Texture projection requires a source camera');
     final originalScene = await sourceView.getScene() as FFIScene;
 
     // since we will be creating a single (unlit) scene, we need

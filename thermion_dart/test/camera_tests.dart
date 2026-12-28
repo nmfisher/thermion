@@ -1,4 +1,6 @@
 import 'dart:math';
+import 'package:thermion_dart/src/filament/src/implementation/ffi_camera.dart';
+import 'package:thermion_dart/src/filament/src/implementation/ffi_filament_app.dart';
 import 'package:thermion_dart/thermion_dart.dart';
 import 'package:test/test.dart';
 import 'helpers.dart';
@@ -11,6 +13,11 @@ void main() async {
     final camera = await FilamentApp.instance!.createCamera();
     await FilamentApp.instance!.flush();
     await camera.destroy();
+  });
+
+  test('FFICamera rejects a null native pointer', () {
+    final app = FilamentApp.instance! as FFIFilamentApp;
+    expect(() => FFICamera(nullptr, app), throwsArgumentError);
   });
 
   test('create and destroy camera for target entity', () async {
@@ -201,6 +208,23 @@ void main() async {
       await camera.setProjectionFromVerticalFieldOfView(45, 0.1, 100, 1.0);
       await testHelper.capture(viewer.view, "camera_fov_45_degrees_vertical");
     });
+  });
+
+  test('FOV setters accept small clipping distances and reject equal or reversed planes', () async {
+    final camera = await FilamentApp.instance!.createCamera();
+    addTearDown(camera.destroy);
+
+    for (final setProjection in [
+      camera.setProjectionFromHorizontalFieldOfView,
+      camera.setProjectionFromVerticalFieldOfView,
+    ]) {
+      await setProjection(60, 1e-7, 5e-7, 1);
+      await expectLater(setProjection(60, 1, 1, 1), throwsFormatException);
+      await expectLater(setProjection(60, 10, 1, 1), throwsFormatException);
+
+      expect(await camera.getNear(), closeTo(1e-7, 1e-13));
+      expect(await camera.getCullingFar(), closeTo(5e-7, 1e-13));
+    }
   });
 
   test('set perspective projection/culling matrix', () async {

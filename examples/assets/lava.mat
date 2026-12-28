@@ -47,100 +47,82 @@ vertex {
 }
 
 fragment {
-    float hash(vec2 p) {
-        return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
-    }
+    #include "surface_noise.glsl"
 
-    float noise2(vec2 p) {
-        vec2 i = floor(p);
-        vec2 f = fract(p);
-        f = f * f * (3.0 - 2.0 * f);
-        return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x),
-                   mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
-    }
-
-    float fbm(vec2 p) {
-        float v = 0.0;
-        v += 0.5 * noise2(p);  p *= 2.03;
-        v += 0.25 * noise2(p); p *= 2.01;
-        v += 0.125 * noise2(p);
-        return v / 0.875;
-    }
-
-    // Distance gap between neighboring cells forms narrow connected seams
-    // around broad crust plates, rather than a mostly molten noise field.
+    // The gap between the two closest plate seeds vanishes at a fracture.
     float plateSeam(vec2 p) {
         vec2 cell = floor(p), f = fract(p);
         float first = 8.0, second = 8.0;
-        for (int y=-1; y<=1; y++) for (int x=-1; x<=1; x++) {
+        for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
             vec2 offset = vec2(float(x), float(y));
-            vec2 seed = vec2(hash(cell+offset), hash(cell+offset+31.0));
-            float d = length(offset + 0.2 + seed * 0.6 - f);
-            if (d < first) { second = first; first = d; }
-            else { second = min(second, d); }
+            vec2 seed = vec2(surfaceHash(cell + offset), surfaceHash(cell + offset + 31.0));
+            vec2 v = offset + .14 + seed * .72 - f;
+            float d = dot(v, v);
+            second = min(second, max(first, d));
+            first = min(first, d);
         }
-        return second - first;
+        return sqrt(second) - sqrt(first);
     }
+
     void material(inout MaterialInputs material) {
         prepareMaterial(material);
-
-        vec3 pos = variable_surfacePos.xyz;
-        vec3 n = normalize(variable_surfaceNormal.xyz);
+        vec2 p = variable_surfacePos.xz;
         float t = materialParams.time;
+        vec2 drift = p + vec2(.017, -.012) * t;
+        float footprint = length(fwidth(p));
 
-        // Slowly advected plates with a turbulent but coherent seam field.
-        float warp = fbm(pos.xz * 0.6 + vec2(t * 0.03, -t * 0.02));
-        vec2 distortion = vec2(fbm(pos.xz*2.4),fbm(pos.xz*2.4+37.0))-.5;
-        float seam = plateSeam(pos.xz * materialParams.crustScale * 1.6 +
-                              vec2(t * 0.018, -t * 0.011) + distortion * .85);
-        seam += (noise2(pos.xz*18.0)-.5)*.025;
-        float aa = max(fwidth(seam), 0.002);
-        float channelWidth = .55 + .9 * noise2(pos.xz*3.8);
-        float crack = 1.0 - smoothstep(0.018*channelWidth, 0.055*channelWidth + aa, seam);
-        // A wider, dimmer halo of reheat around the crack web.
-        float halo = max(0.0, (1.0 - smoothstep(0.04, 0.16, seam)) - crack);
+        // Drift the cooled plates as a unit, tearing them along irregular
+        // edges. Larger convection cells open pools between the plates.
+        vec2 warp = vec2(surfaceFbm(drift * 1.9), surfaceFbm(drift * 2.1 + 32.0)) - .5;
+        vec2 cell = drift * materialParams.crustScale * vec2(1.15, 1.48) + warp * .72;
+        float seam = plateSeam(cell);
+        float convection = surfaceFbm(p * .78 + .34 * warp + vec2(.05, .03) * t);
+        float pool = smoothstep(.40, .81, convection);
+        float rock = surfaceFbm(drift * 8.0 + 1.8 * warp);
+        vec3 grit = surfaceNoise(drift * 43.0);
+        float fine = 1.0 - smoothstep(.009, .038, footprint);
+        float chips = (rock - .5) * .21 + (grit.x - .5) * .055 * fine;
+        float width = .018 + .21 * pool * pool;
+        float bank = seam + chips - width;
+        float aa = max(.006, .62 * fwidth(bank));
+        float channel = 1.0 - smoothstep(-aa, aa, bank);
 
-        // Fast-flowing texture inside the cracks sells the molten current;
-        // its sharpest lobes are the hottest (near-white) channels.
-        float flowN = fbm(pos.xz * 3.5 +
-                          vec2(-t * materialParams.flowSpeed,
-                               t * materialParams.flowSpeed * 0.7));
-        float flow2 = fbm(pos.xz * 7.0 -
-                          vec2(t * materialParams.flowSpeed * 1.8,
-                               t * materialParams.flowSpeed * 0.5));
-        float flow = flowN * 0.65 + flow2 * 0.35;
-        float core = pow(smoothstep(0.55, 0.95, flow), 2.0);
-        float glow = (crack + halo * 0.4) * (0.5 + 0.5 * flow);
+        // Surface relief from the cooled lip and fractured basalt. Convert
+        // screen derivatives of height into a slope in the XZ plane.
+        float lip = smoothstep(-.018, .14, bank);
+        float height = lip * (.035 + .056 * rock);
+        highp vec2 dx = dFdx(p), dy = dFdy(p);
+        highp float det = dx.x * dy.y - dx.y * dy.x;
+        highp vec2 grad = (dFdx(height) * vec2(dy.y, -dy.x) +
+                           dFdy(height) * vec2(-dx.y, dx.x)) * sign(det) / max(abs(det), .000001);
+        grad += grit.yz * fine * .47;
+        vec3 n = normalize(variable_surfaceNormal.xyz - vec3(grad.x, 0.0, grad.y));
+        vec3 key = normalize(vec3(-.62, .52, -.58));
+        float diffuse = max(dot(n, key), 0.0);
+        float sheen = pow(max(dot(reflect(-key, n), getWorldViewVector()), 0.0), 9.0);
+        vec3 crust = vec3(.003, .0045, .0075) * (.19 + diffuse * 1.14 + sheen * 2.6);
+        crust *= (.45 + .72 * rock + .32 * grit.x * fine) * (.3 + .7 * lip);
 
-        // Blackbody-ish ramp: deep red -> orange -> yellow-white. The
-        // scene's exposure + ACES lift and desaturate darks heavily, so
-        // both stops and crust color are pushed darker/more saturated than
-        // the target read.
-        vec3 glowCol = mix(vec3(0.75, 0.06, 0.0), vec3(1.0, 0.42, 0.05),
-                           smoothstep(0.2, 0.55, glow));
-        glowCol = mix(glowCol, vec3(1.0, 0.85, 0.4),
-                      smoothstep(0.65, 0.95, glow));
-        glowCol = mix(glowCol, vec3(1.0, 0.97, 0.88),
-                      core * crack);
+        // A faster current shines through the cracks. Only the hottest
+        // pockets reach yellow, leaving a red crust along the cooling banks.
+        float flowTime = t * materialParams.flowSpeed;
+        vec2 flow = p * vec2(3.7, 5.6) + vec2(-1.0, .7) * flowTime;
+        float current = surfaceFbm(flow + warp * 2.3);
+        float streak = surfaceNoise(flow * vec2(2.1, 4.3) + 3.1 * current).x;
+        float heat = clamp(.74 * current + .30 * pool + .26 * (streak - .5)
+                           - .34 * bank / (width + .06), 0.0, 1.0);
+        vec3 melt = mix(vec3(.11, .001, .0001), vec3(.88, .068, .0005), smoothstep(.28, .73, heat));
+        melt = mix(melt, vec3(1.75, .64, .052), smoothstep(.65, 1.0, heat));
 
-        // Dark crust with noise variation and gentle top-light shading;
-        // it warms slightly near the cracks (reheat).
-        float crustTex = fbm(pos.xz * 2.2 + 17.0);
-        float crustFine = fbm(pos.xz * 7.5 + 5.0);
-        vec3 crustCol = vec3(0.005, 0.006, 0.008) *
-                        (0.55 + 0.7 * crustTex + 0.25 * crustFine);
-        crustCol *= 0.75 + 0.5 * max(dot(n, normalize(vec3(0.3, 0.8, 0.4))), 0.0);
-        crustCol += vec3(0.12, 0.008, 0.0) * halo * halo * 0.3;
-        // Slow regional pulse, as of convection cells below the crust.
-        float pulse = 0.85 + 0.15 * sin(t * 0.8 + warp * 6.0);
-
-        vec3 color = crustCol * pulse +
-                    glowCol * glow * materialParams.glowIntensity * 0.38;
-
-        // Melt the plane edge into the dark background.
-        float horizon = smoothstep(5.0, 7.6, length(pos.xz));
-        color = mix(color, vec3(0.004, 0.005, 0.012), horizon);
-
+        // Branching hairline cracks carry residual heat into the plate.
+        float vein = abs(surfaceNoise(drift * 8.0 + warp * 3.2 + rock).x - .5);
+        float fissure = (1.0 - smoothstep(.006, .042, vein)) * smoothstep(.32, .62, rock);
+        float heatFalloff = exp(-max(bank, 0.0) * 13.0);
+        vec3 embers = vec3(.16, .006, .0003) * heatFalloff *
+                      (.14 + .36 * (1.0 - lip) + 1.55 * fissure);
+        vec3 color = crust + (embers + channel * melt) * materialParams.glowIntensity;
+        float haze = smoothstep(3.0, 7.5, length(p));
+        color = mix(color, vec3(.022, .0035, .002), haze * .86);
         material.baseColor = vec4(color, 1.0);
     }
 }

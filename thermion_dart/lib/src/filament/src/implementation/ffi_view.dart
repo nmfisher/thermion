@@ -79,6 +79,22 @@ class FFIView extends View<Pointer<TView>> {
     await _highlightOverlayManager?.setViewport(width, height);
   }
 
+  @override
+  Future setViewportRect(int left, int bottom, int width, int height) async {
+    if (left < 0 || bottom < 0 || width < 0 || height < 0) {
+      throw ArgumentError(
+        'Viewport rectangle values must be non-negative: '
+        'left=$left, bottom=$bottom, width=$width, height=$height',
+      );
+    }
+    await withVoidCallback(
+      (requestId, cb) =>
+          View_setViewportRectJobThread(_app.jobThreadHandle, view, left, bottom, width, height, requestId, cb),
+    );
+
+    await _highlightOverlayManager?.setViewportRect(left, bottom, width, height);
+  }
+
   Future<RenderTarget?> getRenderTarget() async {
     return renderTarget;
   }
@@ -136,9 +152,9 @@ class FFIView extends View<Pointer<TView>> {
   }
 
   @override
-  Future<Camera> getCamera() async {
+  Future<Camera?> getCamera() async {
     final cameraPtr = View_getCamera(view);
-    return FFICamera(cameraPtr, _app);
+    return cameraPtr == nullptr ? null : FFICamera(cameraPtr, _app);
   }
 
   @override
@@ -230,10 +246,78 @@ class FFIView extends View<Pointer<TView>> {
   }
 
   @override
+  @Deprecated('Resets every other bloom field to the engine default on each call. Use setBloomOptions instead.')
   Future setBloom(bool enabled, double strength) async {
     await withVoidCallback((requestId, cb) {
       View_setBloomJobThread(_app.jobThreadHandle, view, enabled, strength, requestId, cb);
     });
+  }
+
+  @override
+  Future setBloomOptions(BloomOptions options) async {
+    final tOptions = StructAllocator.create<TBloomOptions>();
+    _writeBloomOptions(tOptions, options);
+    await withVoidCallback(
+      (requestId, cb) => View_setBloomOptionsJobThread(_app.jobThreadHandle, view, tOptions, requestId, cb),
+    );
+  }
+
+  void _writeBloomOptions(TBloomOptions tOptions, BloomOptions options) {
+    tOptions.dirt = (options.dirt as FFITexture?)?.pointer ?? nullptr;
+    tOptions.dirtStrength = options.dirtStrength;
+    tOptions.strength = options.strength;
+    tOptions.resolution = options.resolution;
+    tOptions.levels = options.levels;
+    tOptions.blendMode = options.blendMode.index;
+    tOptions.threshold = options.threshold;
+    tOptions.enabled = options.enabled;
+    tOptions.highlight = options.highlight;
+    tOptions.quality = options.quality.index;
+    tOptions.lensFlare = options.lensFlare;
+    tOptions.starburst = options.starburst;
+    tOptions.chromaticAberration = options.chromaticAberration;
+    tOptions.ghostCount = options.ghostCount;
+    tOptions.ghostSpacing = options.ghostSpacing;
+    tOptions.ghostThreshold = options.ghostThreshold;
+    tOptions.haloThickness = options.haloThickness;
+    tOptions.haloRadius = options.haloRadius;
+    tOptions.haloThreshold = options.haloThreshold;
+  }
+
+  @override
+  Future<BloomOptions> getBloomOptions() async {
+    // The struct is filled in on the job thread before the completion callback
+    // is dispatched, so it is complete once withSizeCallback returns.
+    final out = allocate<TBloomOptions>(sizeOf<TBloomOptions>());
+    try {
+      await withSizeCallback((callback) => View_getBloomOptionsJobThread(_app.jobThreadHandle, view, out, callback));
+      // Indexed access resolves to Pointer's [] natively and to the generated
+      // extension's [] on web, where Pointer has no `ref`.
+      final tOptions = out[0];
+      return BloomOptions(
+        dirt: tOptions.dirt == nullptr ? null : FFITexture.borrowed(_app.engine, tOptions.dirt, _app),
+        dirtStrength: tOptions.dirtStrength,
+        strength: tOptions.strength,
+        resolution: tOptions.resolution,
+        levels: tOptions.levels,
+        blendMode: BloomBlendMode.values[tOptions.blendMode],
+        threshold: tOptions.threshold,
+        enabled: tOptions.enabled,
+        highlight: tOptions.highlight,
+        quality: QualityLevel.values[tOptions.quality],
+        lensFlare: tOptions.lensFlare,
+        starburst: tOptions.starburst,
+        chromaticAberration: tOptions.chromaticAberration,
+        ghostCount: tOptions.ghostCount,
+        ghostSpacing: tOptions.ghostSpacing,
+        ghostThreshold: tOptions.ghostThreshold,
+        haloThickness: tOptions.haloThickness,
+        haloRadius: tOptions.haloRadius,
+        haloThreshold: tOptions.haloThreshold,
+      );
+    } finally {
+      free(out);
+    }
   }
 
   @override
@@ -818,6 +902,95 @@ class FFIView extends View<Pointer<TView>> {
 
   Future<bool> isTransparentPickingEnabled() async {
     return View_isTransparentPickingEnabled(getNativeHandle());
+  }
+
+  @override
+  Future setDynamicLightingOptions(double zLightNear, double zLightFar) async {
+    await withVoidCallback(
+      (requestId, cb) => View_setDynamicLightingOptionsJobThread(
+        _app.jobThreadHandle,
+        getNativeHandle(),
+        zLightNear,
+        zLightFar,
+        requestId,
+        cb,
+      ),
+    );
+  }
+
+  @override
+  Future setScreenSpaceRefractionEnabled(bool enabled) async {
+    await withVoidCallback(
+      (requestId, cb) => View_setScreenSpaceRefractionEnabledJobThread(
+        _app.jobThreadHandle,
+        getNativeHandle(),
+        enabled,
+        requestId,
+        cb,
+      ),
+    );
+  }
+
+  @override
+  Future<bool> isScreenSpaceRefractionEnabled() async {
+    return withBoolCallback(
+      (cb) => View_isScreenSpaceRefractionEnabledJobThread(_app.jobThreadHandle, getNativeHandle(), cb),
+    );
+  }
+
+  @override
+  Future setDynamicResolutionOptions(DynamicResolutionOptions options) async {
+    // Heap-allocate instead of StructAllocator.create: on web that is an
+    // unbalanced stackAlloc, leaking stack space on every call. The job
+    // thread entry point takes the struct by value, so the buffer can be
+    // released once the queued call has completed.
+    final cOptionsPtr = allocate<TDynamicResolutionOptions>(sizeOf<TDynamicResolutionOptions>());
+    try {
+      // Indexed access resolves to Pointer's [] natively and to the generated
+      // extension's [] on web, where Pointer has no `ref`.
+      final cOptions = cOptionsPtr[0];
+      cOptions.minScaleX = options.minScaleX;
+      cOptions.minScaleY = options.minScaleY;
+      cOptions.maxScaleX = options.maxScaleX;
+      cOptions.maxScaleY = options.maxScaleY;
+      cOptions.sharpness = options.sharpness;
+      cOptions.enabled = options.enabled;
+      cOptions.homogeneousScaling = options.homogeneousScaling;
+      cOptions.quality = options.quality.index;
+      await withVoidCallback(
+        (requestId, cb) =>
+            View_setDynamicResolutionOptionsJobThread(_app.jobThreadHandle, getNativeHandle(), cOptions, requestId, cb),
+      );
+    } finally {
+      free(cOptionsPtr);
+    }
+  }
+
+  @override
+  Future<DynamicResolutionOptions> getDynamicResolutionOptions() async {
+    // The struct is filled in on the job thread before the completion callback
+    // is dispatched, so it is complete once withSizeCallback returns.
+    final out = allocate<TDynamicResolutionOptions>(sizeOf<TDynamicResolutionOptions>());
+    try {
+      await withSizeCallback(
+        (callback) => View_getDynamicResolutionOptionsJobThread(_app.jobThreadHandle, getNativeHandle(), out, callback),
+      );
+      // Indexed access resolves to Pointer's [] natively and to the generated
+      // extension's [] on web, where Pointer has no `ref`.
+      final tOptions = out[0];
+      return DynamicResolutionOptions(
+        minScaleX: tOptions.minScaleX,
+        minScaleY: tOptions.minScaleY,
+        maxScaleX: tOptions.maxScaleX,
+        maxScaleY: tOptions.maxScaleY,
+        sharpness: tOptions.sharpness,
+        enabled: tOptions.enabled,
+        homogeneousScaling: tOptions.homogeneousScaling,
+        quality: QualityLevel.values[tOptions.quality],
+      );
+    } finally {
+      free(out);
+    }
   }
 
   static Future<View> create(FFIFilamentApp app) async {

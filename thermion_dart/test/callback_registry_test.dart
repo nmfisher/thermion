@@ -80,8 +80,11 @@ void main() {
           firstRequestId = requestId;
           firstCallback = callback;
         });
+        // Simulate wrap while the first ID is still pending.
+        registry.nextRequestId = firstRequestId;
         // The second request reports before the first, with the opposite result.
         final second = registry.invoke((requestId, callback) {
+          expect(requestId, isNot(firstRequestId));
           f.deliver(callback, requestId, true);
         });
         expect(registry.pendingRequestCount, 2);
@@ -148,7 +151,7 @@ void main() {
       test('request ids wrap at the 31-bit mask without losing a request', () async {
         final registry = f.create();
         // Start on the last ID below the registry's mask, so the third request
-        // gets ID 0. Every ID must stay a positive int32_t whatever trampoline
+        // gets ID 0. Every ID must stay a nonnegative int32_t whatever trampoline
         // hands it back; the old unmasked void registry hung from 2^31 on.
         const mask = 0x7FFFFFFF;
         registry.nextRequestId = mask - 1;

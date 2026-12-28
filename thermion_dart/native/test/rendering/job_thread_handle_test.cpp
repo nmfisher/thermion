@@ -43,14 +43,18 @@ int main() {
     JobThread_addTask(first, holdFirst);
     check(ready.wait_for(5s) == std::future_status::ready);
 
-    // B already exists. Submissions to A must still wait behind A's held job.
+    // B already exists, but every worker runs its tasks under the shared
+    // engine API lock (see NativeJobThread::run), so B's job cannot start
+    // while A's job holds it. Submissions to A also wait behind A's held job.
     JobThread_addTask(first, finishFirst);
     JobThread_addTask(second, finishSecond);
-    check(secondResult.wait_for(5s) == std::future_status::ready);
+    check(secondResult.wait_for(200ms) == std::future_status::timeout);
     check(firstResult.wait_for(0s) == std::future_status::timeout);
     releaseFirst.set_value();
     check(firstResult.wait_for(5s) == std::future_status::ready);
+    check(secondResult.wait_for(5s) == std::future_status::ready);
     const auto firstId = firstResult.get();
+    // Each handle still owns its own worker thread.
     check(firstId != secondResult.get());
     check(firstId != std::this_thread::get_id());
 

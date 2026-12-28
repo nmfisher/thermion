@@ -85,6 +85,13 @@ EMSCRIPTEN_KEEPALIVE void RenderManager_setMaterialOverride(TRenderManager *tRen
     renderManager->setMaterialOverride(view, materialInstance);
 }
 
+EMSCRIPTEN_KEEPALIVE void RenderManager_setAutoGenerateMipmaps(TRenderManager *tRenderManager, TView *tView, bool enabled) {
+    THERMION_ENGINE_API_GUARD;
+    auto *renderManager = reinterpret_cast<RenderManager *>(tRenderManager);
+    auto *view = reinterpret_cast<filament::View *>(tView);
+    renderManager->setAutoGenerateMipmaps(view, enabled);
+}
+
 EMSCRIPTEN_KEEPALIVE void RenderManager_renderView(TRenderManager *tRenderManager, TView *tView, bool standalone) {
     THERMION_ENGINE_API_GUARD;
     auto *renderManager = reinterpret_cast<RenderManager *>(tRenderManager);

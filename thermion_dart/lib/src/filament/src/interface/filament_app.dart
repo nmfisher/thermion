@@ -2,6 +2,55 @@ import 'package:thermion_dart/src/filament/src/interface/animation_manager.dart'
 import 'package:thermion_dart/src/filament/src/interface/scene.dart';
 import 'package:thermion_dart/thermion_dart.dart';
 
+/// GPU power preference hint passed when creating a WebGL2 context.
+enum WebGLPowerPreference {
+  /// Let the browser choose (`EM_WEBGL_POWER_PREFERENCE_DEFAULT`).
+  defaultPreference,
+
+  /// Prefer integrated/low-power GPU (`EM_WEBGL_POWER_PREFERENCE_LOW_POWER`).
+  lowPower,
+
+  /// Prefer discrete/high-performance GPU (`EM_WEBGL_POWER_PREFERENCE_HIGH_PERFORMANCE`).
+  highPerformance,
+}
+
+/// Optional WebGL2 default-backbuffer attributes used when creating the engine on web.
+class WebGLContextAttributes {
+  /// Whether the default backbuffer has an alpha channel.
+  ///
+  /// Set to `false` for opaque canvases to avoid browser DOM alpha-compositing.
+  final bool alpha;
+
+  /// Whether the default backbuffer has a depth buffer.
+  ///
+  /// When Filament post-processing is enabled, Filament renders into its own
+  /// offscreen HDR and depth targets and only blits to the default backbuffer,
+  /// so `false` avoids allocating unused backbuffer depth memory. Keep `true`
+  /// if post-processing is disabled (`view.setPostProcessing(false)`).
+  final bool depth;
+
+  /// Whether the default backbuffer has a stencil buffer.
+  final bool stencil;
+
+  /// Whether the default backbuffer is antialiased.
+  final bool antialias;
+
+  /// Whether the default backbuffer contents are preserved after present.
+  final bool preserveDrawingBuffer;
+
+  /// GPU power preference hint for WebGL2 context creation.
+  final WebGLPowerPreference powerPreference;
+
+  const WebGLContextAttributes({
+    this.alpha = true,
+    this.depth = true,
+    this.stencil = true,
+    this.antialias = false,
+    this.preserveDrawingBuffer = false,
+    this.powerPreference = WebGLPowerPreference.highPerformance,
+  });
+}
+
 class FilamentConfig<T, U> {
   final Backend backend;
   Future<Uint8List> Function(String)? loadResource;
@@ -11,6 +60,10 @@ class FilamentConfig<T, U> {
   final int stereoscopicEyeCount;
   final bool disableHandleUseAfterFreeCheck;
 
+  /// Optional WebGL2 context attributes applied before engine creation on web.
+  /// Ignored on native platforms.
+  final WebGLContextAttributes? webglContextAttributes;
+
   FilamentConfig({
     required this.backend,
     required this.loadResource,
@@ -19,6 +72,7 @@ class FilamentConfig<T, U> {
     this.sharedContext,
     this.stereoscopicEyeCount = 1,
     this.disableHandleUseAfterFreeCheck = false,
+    this.webglContextAttributes,
   });
 }
 
@@ -112,7 +166,13 @@ abstract class FilamentApp<T> {
   /// `package:thermion_dart/thermion_dart_web.dart`.
   Future<SwapChain> createSwapChain(T handle, {bool hasStencilBuffer = false});
 
-  //
+  /// Creates a new [View].
+  ///
+  /// Views start with [BlendMode.transparent], frustum culling enabled,
+  /// `QualityLevel.MEDIUM`, and bloom, shadows, stencil buffer, anti-aliasing
+  /// (MSAA/FXAA/TAA), and dithering disabled. Configure every offscreen view
+  /// explicitly—in particular, call [View.setBlendMode] with [BlendMode.opaque]
+  /// if you intend to sample a [RenderTarget]'s hardware depth attachment.
   Future<View> createView({bool createScene = false});
 
   //
@@ -153,6 +213,15 @@ abstract class FilamentApp<T> {
   /// `DEPTH32F` depth attachment texture is allocated automatically. Pass
   /// `createDepth: false` (with `depth: null`) to create a color-only render
   /// target without a depth attachment.
+  ///
+  /// **Sampling the depth attachment:** Filament populates the external
+  /// `DEPTH32F` attachment only when the rendering [View] has post-processing
+  /// disabled (`view.setPostProcessing(false)`), [BlendMode.opaque], and MSAA
+  /// disabled (`1x`). Because [createView] defaults to [BlendMode.transparent],
+  /// you must explicitly set [BlendMode.opaque] (and sample with `NEAREST`
+  /// filtering unless using a comparison sampler). When MSAA or
+  /// [BlendMode.transparent] is needed, render depth into a dedicated
+  /// [TextureFormat.R32F] color pass instead.
   Future<RenderTarget> createRenderTarget(
     int width,
     int height, {
@@ -228,6 +297,10 @@ abstract class FilamentApp<T> {
   /// This checks the package layout and version, not every payload or backend
   /// requirement. Other invalid packages can still cause a native Filament panic.
   Future<Material> createMaterial(Uint8List data);
+
+  /// Creates a [MaterialBuilder] for configuring `Material::Builder` options
+  /// (shadow sampling quality, SH band count, UBO batching, and specialization constants).
+  MaterialBuilder createMaterialBuilder();
 
   /// Whether the loaded native build supports compiling materials from
   /// source at runtime (the `runtime_materials` build flag; the same fact as
@@ -464,8 +537,10 @@ abstract class FilamentApp<T> {
   ///   rejected every swapchain, or no views are attached);
   /// - `null`: the implementation does not report it (web, test doubles).
   ///
-  /// The value is deliberately untyped so implementations need not return
-  /// it. Callers that act on it should test `!= false`, never `== true`.
+  /// This describes the whole pass. It cannot confirm that a particular
+  /// view rendered. The interface retains the original Future signature
+  /// for implementations that return no result. Use `!= false` to preserve
+  /// publication for those implementations.
   ///
   /// On web, rendering runs independently on the worker's animation frames.
   /// This method returns immediately without requesting or waiting for a frame;
@@ -498,6 +573,12 @@ abstract class FilamentApp<T> {
   /// Throws [RangeError] when [count] is less than 1, or when a timing value
   /// cannot be represented exactly as an integer on web.
   Future<List<FrameTimingInfo>> getFrameInfoHistory({int count = 1});
+
+  /// Sets information about the display the renderer targets.
+  ///
+  /// [refreshRate] is in Hz (Filament defaults to `60.0`; pass `0.0` for
+  /// unpaced offscreen rendering).
+  Future<void> setDisplayInfo({required double refreshRate});
 
   //
   Future registerRequestFrameHook(Future Function() hook);

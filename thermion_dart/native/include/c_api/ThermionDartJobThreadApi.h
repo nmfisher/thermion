@@ -11,6 +11,7 @@
 #include "TVertexBuffer.h"
 #include "TIndexBuffer.h"
 #include "TBufferObject.h"
+#include "TInstanceBuffer.h"
 #include "TTransformManager.h"
 #include "TLightManager.h"
 #include "TRenderer.h"
@@ -54,7 +55,9 @@ namespace thermion
         EMSCRIPTEN_KEEPALIVE void RenderManager_setRenderableJobThread(TJobThread *jobThread, TRenderManager *tRenderer, TSwapChain *tSwapChain, TView **tViews, uint8_t numViews, uint32_t requestId, VoidCallback onComplete);
 
         // The result indicates submission of at least one swapchain in this pass.
-        EMSCRIPTEN_KEEPALIVE void RenderManager_renderWithResultJobThread(TJobThread *jobThread, TRenderManager *manager, uint64_t frameTimeInNanos, uint32_t requestId, void (*onComplete)(uint32_t requestId, bool submitted));
+        // Native only. A null reportForView reports any submission in the pass.
+        // Passing a view restricts the result to that view without filtering the draw list.
+        EMSCRIPTEN_KEEPALIVE void RenderManager_renderWithSubmissionResultJobThread(TJobThread *jobThread, TRenderManager *manager, uint64_t frameTimeInNanos, TView *reportForView, uint32_t requestId, void (*onComplete)(uint32_t requestId, bool submitted));
         EMSCRIPTEN_KEEPALIVE void RenderManager_renderJobThread(TJobThread *jobThread, TRenderManager *tRenderManager, uint64_t frameTimeInNanos, uint32_t requestId, VoidCallback onComplete);
         // Copies all per-view request arrays synchronously before queuing so
         // callers may release temporary buffers immediately on return. Delivers
@@ -108,6 +111,7 @@ namespace thermion
         EMSCRIPTEN_KEEPALIVE void Engine_destroyColorGradingJobThread(TJobThread *jobThread, TEngine *tEngine, TColorGrading *tColorGrading, uint32_t requestId,  VoidCallback onComplete);
         EMSCRIPTEN_KEEPALIVE void Engine_destroyMaterialJobThread(TJobThread *jobThread, TEngine *tEngine, TMaterial *tMaterial, uint32_t requestId,  VoidCallback onComplete);
         EMSCRIPTEN_KEEPALIVE void Engine_destroyMaterialInstanceJobThread(TJobThread *jobThread, TEngine *tEngine, TMaterialInstance *tMaterialInstance, uint32_t requestId,  VoidCallback onComplete);
+        EMSCRIPTEN_KEEPALIVE void Engine_destroyInstanceBufferJobThread(TJobThread *jobThread, TEngine *tEngine, TInstanceBuffer *tInstanceBuffer, uint32_t requestId, VoidCallback onComplete);
 
         EMSCRIPTEN_KEEPALIVE void Engine_destroySkyboxJobThread(TJobThread *jobThread, TEngine *tEngine, TSkybox *tSkybox, uint32_t requestId,  VoidCallback onComplete);
         EMSCRIPTEN_KEEPALIVE void Engine_destroyIndirectLightJobThread(TJobThread *jobThread, TEngine *tEngine, TIndirectLight *tIndirectLight, uint32_t requestId,  VoidCallback onComplete);
@@ -157,6 +161,7 @@ namespace thermion
             size_t outLength,
             uint32_t requestId,  VoidCallback onComplete);
         EMSCRIPTEN_KEEPALIVE void Renderer_getFrameInfoHistoryJobThread(TJobThread *jobThread, TRenderer *tRenderer, TFrameInfo *out, size_t capacity, void (*onComplete)(size_t));
+        EMSCRIPTEN_KEEPALIVE void Renderer_setDisplayInfoJobThread(TJobThread *jobThread, TRenderer *tRenderer, float refreshRate, uint32_t requestId, VoidCallback onComplete);
 
         EMSCRIPTEN_KEEPALIVE void Material_createInstanceJobThread(TJobThread *jobThread, TMaterial *tMaterial, void (*onComplete)(TMaterialInstance *));
         // Queues Material_compile for `variants` (a TUserVariantFilterBit mask)
@@ -176,6 +181,10 @@ namespace thermion
         // with null if the package is absent or Filament cannot build the material.
         EMSCRIPTEN_KEEPALIVE bool Material_createBuiltInJobThread(TJobThread *jobThread, TEngine *engine, TBuiltInMaterial id, void (*onComplete)(TMaterial *));
         EMSCRIPTEN_KEEPALIVE void Material_createTranslationAxisMaterialJobThread(TJobThread *jobThread, TEngine *tEngine, void (*onComplete)(TMaterial *));
+        // Builds a Material from a configured TMaterialBuilder on the job
+        // thread and delivers it to onComplete (null if the builder has no
+        // package or the package is incompatible).
+        EMSCRIPTEN_KEEPALIVE void MaterialBuilder_buildJobThread(TJobThread *jobThread, TMaterialBuilder *tBuilder, TEngine *tEngine, void (*onComplete)(TMaterial *));
 
         EMSCRIPTEN_KEEPALIVE void ColorGradingBuilder_createJobThread(TJobThread *jobThread, void (*onComplete)(TColorGradingBuilder *));
         EMSCRIPTEN_KEEPALIVE void ColorGradingBuilder_buildJobThread(TJobThread *jobThread, TColorGradingBuilder *tBuilder, TEngine *tEngine, void (*onComplete)(TColorGrading *));
@@ -195,6 +204,10 @@ namespace thermion
         EMSCRIPTEN_KEEPALIVE void View_pickJobThread(TJobThread *jobThread, TView *tView, uint32_t requestId, uint32_t x, uint32_t y, PickCallback callback);
         EMSCRIPTEN_KEEPALIVE void View_setColorGradingJobThread(TJobThread *jobThread, TView *tView, TColorGrading *tColorGrading, uint32_t requestId,  VoidCallback onComplete);
         EMSCRIPTEN_KEEPALIVE void View_setBloomJobThread(TJobThread *jobThread, TView *tView, bool enabled, double strength, uint32_t requestId,  VoidCallback onComplete);
+        EMSCRIPTEN_KEEPALIVE void View_setBloomOptionsJobThread(TJobThread *jobThread, TView *tView, TBloomOptions options, uint32_t requestId, VoidCallback onComplete);
+        // Writes the view's current bloom options into *out on the job thread,
+        // then calls onComplete once with the number of bytes written.
+        EMSCRIPTEN_KEEPALIVE void View_getBloomOptionsJobThread(TJobThread *jobThread, TView *tView, TBloomOptions *out, void (*onComplete)(size_t));
         EMSCRIPTEN_KEEPALIVE void View_setCameraJobThread(TJobThread *jobThread, TView *tView, TCamera *tCamera, uint32_t requestId,  VoidCallback onComplete);
         // Copies the name into the caller's buffer if capacity is sufficient.
         // Calls onComplete once with the required byte count, including the null
@@ -205,6 +218,7 @@ namespace thermion
         EMSCRIPTEN_KEEPALIVE void View_getNameJobThread(TJobThread *jobThread, TView *tView, char *buffer, size_t capacity, void (*onComplete)(size_t));
         EMSCRIPTEN_KEEPALIVE void View_setNameJobThread(TJobThread *jobThread, TView *tView, const char *name, uint32_t requestId, VoidCallback onComplete);
         EMSCRIPTEN_KEEPALIVE void View_setViewportJobThread(TJobThread *jobThread, TView *tView, uint32_t width, uint32_t height, uint32_t requestId, VoidCallback onComplete);
+        EMSCRIPTEN_KEEPALIVE void View_setViewportRectJobThread(TJobThread *jobThread, TView *tView, uint32_t left, uint32_t bottom, uint32_t width, uint32_t height, uint32_t requestId, VoidCallback onComplete);
         EMSCRIPTEN_KEEPALIVE void View_setRenderTargetJobThread(TJobThread *jobThread, TView *tView, TRenderTarget *tRenderTarget, uint32_t requestId, VoidCallback onComplete);
         EMSCRIPTEN_KEEPALIVE void View_setAntiAliasingJobThread(TJobThread *jobThread, TView *tView, bool msaa, bool fxaa, bool taa, uint32_t requestId, VoidCallback onComplete);
         EMSCRIPTEN_KEEPALIVE void View_setMultiSampleAntiAliasingOptionsJobThread(TJobThread *jobThread, TView *tView, TMultiSampleAntiAliasingOptions options, uint32_t requestId, VoidCallback onComplete);
@@ -226,6 +240,13 @@ namespace thermion
         EMSCRIPTEN_KEEPALIVE void View_setSoftShadowOptionsJobThread(TJobThread *jobThread, TView *tView, TSoftShadowOptions options, uint32_t requestId, VoidCallback onComplete);
         EMSCRIPTEN_KEEPALIVE void View_setVsmShadowOptionsJobThread(TJobThread *jobThread, TView *tView, TVsmShadowOptions options, uint32_t requestId, VoidCallback onComplete);
         EMSCRIPTEN_KEEPALIVE void View_setTransparentPickingEnabledJobThread(TJobThread *jobThread, TView *tView, bool enabled, uint32_t requestId, VoidCallback onComplete);
+        EMSCRIPTEN_KEEPALIVE void View_setDynamicLightingOptionsJobThread(TJobThread *jobThread, TView *tView, float zLightNear, float zLightFar, uint32_t requestId, VoidCallback onComplete);
+        EMSCRIPTEN_KEEPALIVE void View_setScreenSpaceRefractionEnabledJobThread(TJobThread *jobThread, TView *tView, bool enabled, uint32_t requestId, VoidCallback onComplete);
+        EMSCRIPTEN_KEEPALIVE void View_isScreenSpaceRefractionEnabledJobThread(TJobThread *jobThread, TView *tView, void (*onComplete)(bool));
+        EMSCRIPTEN_KEEPALIVE void View_setDynamicResolutionOptionsJobThread(TJobThread *jobThread, TView *tView, TDynamicResolutionOptions options, uint32_t requestId, VoidCallback onComplete);
+        // Writes the view's current dynamic resolution options into *out on the
+        // job thread, then calls onComplete once with the number of bytes written.
+        EMSCRIPTEN_KEEPALIVE void View_getDynamicResolutionOptionsJobThread(TJobThread *jobThread, TView *tView, TDynamicResolutionOptions *out, void (*onComplete)(size_t));
 
         EMSCRIPTEN_KEEPALIVE void SceneAsset_destroyJobThread(TJobThread *jobThread, TSceneAsset *tSceneAsset, uint32_t requestId,  VoidCallback onComplete);
         EMSCRIPTEN_KEEPALIVE void SceneAsset_createFromFilamentAssetJobThread(TJobThread *jobThread,
@@ -501,6 +522,28 @@ namespace thermion
             VoidCallback onComplete
         );
 
+        // InstanceBuffer render thread methods. The builder's setters
+        // (InstanceBufferBuilder_localTransforms) copy their input and touch no
+        // engine state, so like BufferObjectBuilder_size they are synchronous.
+        EMSCRIPTEN_KEEPALIVE void InstanceBufferBuilder_buildJobThread(TJobThread *jobThread,
+            TInstanceBufferBuilder* tBuilder,
+            TEngine *tEngine,
+            void (*onComplete)(TInstanceBuffer*)
+        );
+
+        // Copies all count * 16 floats before returning (native Dart typed
+        // data is pinned only for the leaf call, and ffigen_js passes Emscripten
+        // stack storage), then applies them to the built buffer in the queued
+        // task.
+        EMSCRIPTEN_KEEPALIVE void InstanceBuffer_setLocalTransformsJobThread(TJobThread *jobThread,
+            TInstanceBuffer *tBuffer,
+            const float *transforms,
+            size_t count,
+            size_t offset,
+            uint32_t requestId,
+            VoidCallback onComplete
+        );
+
         // IndexBuffer render thread methods
         EMSCRIPTEN_KEEPALIVE void IndexBufferBuilder_buildJobThread(TJobThread *jobThread,
             TIndexBufferBuilder *tBuilder,
@@ -632,6 +675,27 @@ namespace thermion
             void (*callback)(bool)
         );
 
+        // Reads the culling flag on the render thread so it cannot race
+        // worker-side renderable component creation/destruction (on web,
+        // THERMION_ENGINE_API_GUARD is a no-op).
+        EMSCRIPTEN_KEEPALIVE void RenderableManager_getCullingJobThread(TJobThread *jobThread,
+            TRenderableManager *tRenderableManager,
+            EntityId entityId,
+            void (*callback)(bool)
+        );
+        EMSCRIPTEN_KEEPALIVE void RenderableManager_getInstanceCountJobThread(TJobThread *jobThread,
+            TRenderableManager *tRenderableManager,
+            EntityId entityId,
+            void (*callback)(size_t)
+        );
+        EMSCRIPTEN_KEEPALIVE void RenderableManager_setInstanceCountJobThread(TJobThread *jobThread,
+            TRenderableManager *tRenderableManager,
+            EntityId entityId,
+            size_t instanceCount,
+            uint32_t requestId,
+            VoidCallback onComplete
+        );
+
         // Shadow flags MUST be applied on the render thread — Filament's
         // RenderableManager/LightManager are not concurrency-safe, so the
         // non-render-thread setters race the renderer and the flags don't take
@@ -669,6 +733,13 @@ namespace thermion
             TRenderManager *tRenderManager,
             TView *tView,
             TMaterialInstance *tMaterialInstance,
+            uint32_t requestId,
+            VoidCallback onComplete
+        );
+        EMSCRIPTEN_KEEPALIVE void RenderManager_setAutoGenerateMipmapsJobThread(TJobThread *jobThread,
+            TRenderManager *tRenderManager,
+            TView *tView,
+            bool enabled,
             uint32_t requestId,
             VoidCallback onComplete
         );

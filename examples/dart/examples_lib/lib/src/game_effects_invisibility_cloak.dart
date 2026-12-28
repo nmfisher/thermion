@@ -13,69 +13,64 @@ Future<void> setupInvisibilityCloak(
   required String assetsDir,
 }) async {
   final camera = await viewer.getActiveCamera();
+  final viewport = await viewer.view.getViewport();
+  final aspect = viewport.height > 0 ? viewport.width / viewport.height : 1.0;
   await camera.setLensProjection(
     near: 0.1,
     far: 100,
-    aspect: 1,
+    aspect: aspect,
     focalLength: 32,
   );
-  await camera.lookAt(Vector3(1.15, 0.38, 2.25), focus: Vector3(0, -0.02, 0));
-  await viewer.loadIbl('$assetsDir/default_env_ibl.ktx', intensity: 18000);
+  final focus = Vector3(0, -0.22, 0);
+  effectCameraControls = EffectCameraControls(focus: focus);
+  await camera.lookAt(Vector3(1.05, 0.25, 2.68) * math.max(1.0, 0.82 / aspect),
+      focus: focus);
+  await viewer.loadIbl('$assetsDir/materials_studio_ibl.ktx', intensity: 11500);
   await setDarkSkybox(viewer);
-  await enableVfxPost(viewer, bloomStrength: 0.20);
+  await enableVfxPost(viewer, bloomStrength: 0.075);
+  await viewer.setAntiAliasing(true, true, false);
+  await viewer.setShadowsEnabled(false);
 
   await viewer.addDirectLight(
     DirectLight.sun(
       direction: Vector3(-0.45, -0.68, -0.58),
       color: const LinearColor(0.88, 0.94, 1.0),
-      intensity: 62000,
+      intensity: 19000,
     ),
   );
 
-  // Illuminated sci-fi security bulkhead behind the helmet so optical refraction
-  // visibly bends and warps crisp background stripes & panels!
+  // Straight light strips make the background distortion easy to see.
   final wallMat = await viewer.app.createUbershaderMaterial();
-  await wallMat.setBaseColorFactor(0.032, 0.044, 0.068, 1.0);
-  await wallMat.setMetallicFactor(0.45);
-  await wallMat.setRoughnessFactor(0.36);
-  await effectBox(viewer, Vector3(0, 0.1, -1.35), Vector3(4.6, 3.2, 0.12),
+  await wallMat.setBaseColorFactor(0.005, 0.009, 0.019, 1.0);
+  await wallMat.setMetallicFactor(0.85);
+  await wallMat.setRoughnessFactor(0.95);
+  await effectBox(viewer, Vector3(0, 0.1, -1.35), Vector3(16, 10, 0.12),
       wallMat.materialInstance);
 
-  final floorMat = await viewer.app.createUbershaderMaterial();
-  await floorMat.setBaseColorFactor(0.020, 0.028, 0.042, 1.0);
-  await floorMat.setMetallicFactor(0.40);
-  await floorMat.setRoughnessFactor(0.28);
-  await effectBox(viewer, Vector3(0, -0.62, -0.2), Vector3(4.8, 0.12, 3.6),
-      floorMat.materialInstance);
-
   final stripeCyan = await viewer.app.createUbershaderMaterial();
-  await stripeCyan.setBaseColorFactor(0.06, 0.45, 0.85, 1.0);
+  await stripeCyan.setBaseColorFactor(0.01, 0.1, 0.25, 1.0);
   await stripeCyan.materialInstance
-      .setParameterFloat4('emissiveFactor', 0.18, 0.72, 1.0, 0.85);
+      .setParameterFloat3('emissiveFactor', 0.025, 0.52, 1.0);
+  await stripeCyan.materialInstance
+      .setParameterFloat('emissiveStrength', 0.075);
   final stripeAmber = await viewer.app.createUbershaderMaterial();
-  await stripeAmber.setBaseColorFactor(0.85, 0.42, 0.08, 1.0);
+  await stripeAmber.setBaseColorFactor(0.2, 0.07, 0.01, 1.0);
   await stripeAmber.materialInstance
-      .setParameterFloat4('emissiveFactor', 1.0, 0.48, 0.10, 0.80);
+      .setParameterFloat3('emissiveFactor', 1.0, 0.26, 0.018);
+  await stripeAmber.materialInstance
+      .setParameterFloat('emissiveStrength', 0.075);
 
-  for (var i = -4; i <= 4; i++) {
-    final y = i * 0.24;
-    final mat = i.isEven ? stripeCyan.materialInstance : stripeAmber.materialInstance;
+  for (var i = -8; i <= 6; i++) {
+    final y = i * 0.18;
+    final mat =
+        i % 4 != 0 ? stripeCyan.materialInstance : stripeAmber.materialInstance;
     await effectBox(
       viewer,
       Vector3(-0.35, y, -1.26),
-      Vector3(3.8, 0.026, 0.03),
+      Vector3(14, 0.014, 0.03),
       mat,
     );
   }
-  for (var i = -5; i <= 5; i++) {
-    await effectBox(
-      viewer,
-      Vector3(-0.35 + i * 0.36, 0.1, -1.27),
-      Vector3(0.035, 2.6, 0.025),
-      wallMat.materialInstance,
-    );
-  }
-
   final asset =
       await viewer.loadGltf('$assetsDir/FlightHelmet/FlightHelmet.gltf');
   await asset.transformToUnitCube();
@@ -84,13 +79,14 @@ Future<void> setupInvisibilityCloak(
     assetsDir: assetsDir,
     name: 'invisibility_cloak',
   );
-  await cloak.setParameterFloat('time', 0.45);
-  await cloak.setParameterFloat('disruption', 0.45);
   await asset.setMaterialInstanceForAll(cloak);
-  effectAnimators.add((t) async {
+  Future<void> animate(double t) async {
     final disruption =
         0.28 + 0.72 * math.pow(0.5 + 0.5 * math.sin(t * 2.1), 4).toDouble();
-    await cloak.setParameterFloat('time', t + 0.45);
+    await cloak.setParameterFloat('time', t);
     await cloak.setParameterFloat('disruption', disruption);
-  });
+  }
+
+  await animate(0);
+  effectAnimators.add(animate);
 }

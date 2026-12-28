@@ -28,6 +28,11 @@ enable_testing()
 add_test(NAME scheduling COMMAND scheduling_test)
 set_tests_properties(scheduling PROPERTIES TIMEOUT 30)
 
+add_executable(morph_range_test morph_range_test.cpp)
+target_compile_features(morph_range_test PRIVATE cxx_std_17)
+target_include_directories(morph_range_test PRIVATE ../../include)
+add_test(NAME morph_ranges COMMAND morph_range_test)
+
 add_executable(worker_queue_test
     worker_queue_test.cpp
     ../../src/rendering/NativeJobThread.cpp)
@@ -63,28 +68,104 @@ if(THERMION_TEST_LIBRARY)
     set_tests_properties(engine_api_lock PROPERTIES TIMEOUT 90)
 endif()
 
-# Optional: the render-control regression uses Filament headers and symbols
-# from an existing native Thermion build, but does not create a GPU context.
+# The plugin registry test is built from source: Plugin.hpp includes Filament
+# headers, but nothing is linked against Filament or the Thermion library.
+if(FILAMENT_TEST_INCLUDE_DIR)
+    add_executable(plugin_registry_test
+        plugin_registry_test.cpp
+        ../../src/PluginRegistry.cpp)
+    target_compile_features(plugin_registry_test PRIVATE cxx_std_17)
+    target_include_directories(plugin_registry_test PRIVATE
+        ../../include "${FILAMENT_TEST_INCLUDE_DIR}")
+    add_test(NAME plugin_registry COMMAND plugin_registry_test)
+    set_tests_properties(plugin_registry PROPERTIES TIMEOUT 10)
+endif()
+
+# The manual input-pipeline regression is compiled from sources and must not
+# link the shared Thermion library. The test calls
+# thermion::plugin::UpdatePlugins (PluginRegistry.cpp), an ordinary C++ symbol
+# with no __declspec(dllexport) (only the extern "C" API in c_api/APIExport.h
+# is exported), so linking against the library succeeds only by accident on
+# macOS and Linux, where unhidden symbols stay visible in the .dylib/.so, and
+# fails on Windows with an unresolved external. Compiling PluginRegistry.cpp
+# into the executable while still linking the library would not do either: its
+# file-static plugin registry would then exist twice, once per image. The
+# Filament headers are still needed (the test and the c_api units include
+# <filament/Engine.h> and <utils/Entity.h>), hence the include-dir gate.
+if(FILAMENT_TEST_INCLUDE_DIR)
+    add_executable(input_pipeline_time_test
+        input_pipeline_time_test.cpp
+        ../../src/transform_pipeline/Pipeline.cpp
+        ../../src/transform_pipeline/InputEventManager.cpp
+        ../../src/transform_pipeline/MovementIntentCalculator.cpp
+        ../../src/c_api/transform_pipeline/TTransformPipeline.cpp
+        ../../src/c_api/transform_pipeline/TMovementIntentExecutor.cpp
+        ../../src/PluginRegistry.cpp
+        ../../src/rendering/NativeJobThread.cpp)
+    target_compile_features(input_pipeline_time_test PRIVATE cxx_std_17)
+    target_include_directories(input_pipeline_time_test PRIVATE
+        ../../include "${FILAMENT_TEST_INCLUDE_DIR}")
+    target_link_libraries(input_pipeline_time_test PRIVATE Threads::Threads)
+    add_test(NAME input_pipeline_time COMMAND input_pipeline_time_test)
+    set_tests_properties(input_pipeline_time PROPERTIES TIMEOUT 10)
+endif()
+
+# Optional: regressions that link an existing native Thermion build and
+# Filament headers, without creating a GPU context.
 if(THERMION_TEST_LIBRARY AND FILAMENT_TEST_INCLUDE_DIR)
+    if(WIN32)
+        # THERMION_TEST_LIBRARY is the runtime .dll (used by engine_api_lock_test);
+        # MSVC link.exe requires the sibling .lib import library instead.
+        cmake_path(SET _thermion_test_library_cmake NORMALIZE "${THERMION_TEST_LIBRARY}")
+        cmake_path(GET _thermion_test_library_cmake EXTENSION LAST_ONLY _thermion_lib_ext)
+        string(TOLOWER "${_thermion_lib_ext}" _thermion_lib_ext)
+        set(_thermion_link_library "${_thermion_test_library_cmake}")
+        if(_thermion_lib_ext STREQUAL ".dll")
+            cmake_path(REPLACE_EXTENSION _thermion_link_library LAST_ONLY ".lib")
+            if(NOT EXISTS "${_thermion_link_library}")
+                message(FATAL_ERROR
+                    "Expected MSVC import library beside ${THERMION_TEST_LIBRARY}: "
+                    "${_thermion_link_library} does not exist")
+            endif()
+        endif()
+        cmake_path(GET _thermion_test_library_cmake PARENT_PATH _thermion_dll_dir)
+    else()
+        set(_thermion_link_library "${THERMION_TEST_LIBRARY}")
+    endif()
+
     add_executable(job_thread_handle_test job_thread_handle_test.cpp)
     target_compile_features(job_thread_handle_test PRIVATE cxx_std_17)
     target_include_directories(job_thread_handle_test PRIVATE
         ../../include "${FILAMENT_TEST_INCLUDE_DIR}")
+    if(WIN32)
+        target_compile_definitions(job_thread_handle_test PRIVATE IS_DLL)
+    endif()
     target_link_libraries(job_thread_handle_test PRIVATE
-        Threads::Threads "${THERMION_TEST_LIBRARY}")
+        Threads::Threads "${_thermion_link_library}")
     add_test(NAME job_thread_handles COMMAND job_thread_handle_test)
     set_tests_properties(job_thread_handles PROPERTIES TIMEOUT 20)
+    if(WIN32 AND _thermion_dll_dir)
+        set_tests_properties(job_thread_handles PROPERTIES
+            ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<SHELL_PATH:${_thermion_dll_dir}>")
+    endif()
 
-    add_executable(render_control_test
-        render_control_test.cpp
-        ../../src/rendering/RenderManager.cpp
-        ../../src/PluginRegistry.cpp)
-    target_compile_features(render_control_test PRIVATE cxx_std_17)
-    target_include_directories(render_control_test PRIVATE
-        ../../include "${FILAMENT_TEST_INCLUDE_DIR}")
-    target_link_libraries(render_control_test PRIVATE
-        Threads::Threads "${THERMION_TEST_LIBRARY}")
-    add_test(NAME render_pause_nonblocking COMMAND render_control_test)
-    set_tests_properties(render_pause_nonblocking
-        PROPERTIES TIMEOUT 10)
+    # render_control_test compiles RenderManager.cpp into the test executable
+    # and relies on the shared library for Filament and AnimationManager C++
+    # symbols. On Windows, thermion_dart.dll only exports the extern "C" API
+    # (c_api/APIExport.h), so those C++ symbols are absent from the import
+    # library.
+    if(NOT WIN32)
+        add_executable(render_control_test
+            render_control_test.cpp
+            ../../src/rendering/RenderManager.cpp
+            ../../src/PluginRegistry.cpp)
+        target_compile_features(render_control_test PRIVATE cxx_std_17)
+        target_include_directories(render_control_test PRIVATE
+            ../../include "${FILAMENT_TEST_INCLUDE_DIR}")
+        target_link_libraries(render_control_test PRIVATE
+            Threads::Threads "${_thermion_link_library}")
+        add_test(NAME render_pause_nonblocking COMMAND render_control_test)
+        set_tests_properties(render_pause_nonblocking
+            PROPERTIES TIMEOUT 10)
+    endif()
 endif()

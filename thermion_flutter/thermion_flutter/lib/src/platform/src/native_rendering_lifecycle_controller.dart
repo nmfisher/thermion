@@ -15,18 +15,18 @@ enum _RenderingPauseReason { explicit, lifecycle, textureMutation }
 ///
 /// Texture ownership remains outside this class. Callers provide the
 /// registry-derived surface availability check and the work that should run
-/// after each rendered frame.
+/// after each render pass, including passes that submit nothing.
 class NativeRenderingLifecycleController with WidgetsBindingObserver {
   NativeRenderingLifecycleController({
     required bool Function() hasUnavailableSurfaces,
-    required Future<void> Function(bool submitted) onFrameRendered,
+    required Future<void> Function(bool submitted) onRenderPassCompleted,
   }) : _hasUnavailableSurfaces = hasUnavailableSurfaces,
-       _onFrameRendered = onFrameRendered;
+       _onRenderPassCompleted = onRenderPassCompleted;
 
   static final _logger = Logger('NativeRenderingLifecycleController');
 
   final bool Function() _hasUnavailableSurfaces;
-  final Future<void> Function(bool submitted) _onFrameRendered;
+  final Future<void> Function(bool submitted) _onRenderPassCompleted;
   final _pauseReasons = <_RenderingPauseReason>{};
 
   bool get _shouldPauseRendering =>
@@ -98,9 +98,7 @@ class NativeRenderingLifecycleController with WidgetsBindingObserver {
     _pauseReasons.add(_RenderingPauseReason.textureMutation);
     FrameScheduler.instance.pause();
     try {
-      while (FrameScheduler.instance.isRendering) {
-        await Future<void>.delayed(const Duration(milliseconds: 1));
-      }
+      await FrameScheduler.instance.whenIdle();
       final app = FilamentApp.instance;
       if (app is FFIFilamentApp) {
         await app.drainRequestFrameHooks();
@@ -126,7 +124,7 @@ class NativeRenderingLifecycleController with WidgetsBindingObserver {
 
     final submitted = await app.render(frameTimeInNanos: frameTimeNanos);
     // Other FilamentApp implementations can still complete without a result.
-    await _onFrameRendered(submitted != false);
+    await _onRenderPassCompleted(submitted != false);
   }
 
   bool _suspendForLifecycle() {

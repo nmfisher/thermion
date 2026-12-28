@@ -38,6 +38,7 @@
 #include "c_api/TVertexBuffer.h"
 #include "c_api/TIndexBuffer.h"
 #include "c_api/TBufferObject.h"
+#include "c_api/TInstanceBuffer.h"
 #include "c_api/ThermionDartJobThreadApi.h"
 
 #include "c_api/TMaterialInstance.h"
@@ -178,12 +179,12 @@ extern "C"
 
     }
 
-  EMSCRIPTEN_KEEPALIVE void RenderManager_renderWithResultJobThread(TJobThread *jobThread,
-      TRenderManager *tRenderManager, uint64_t frameTimeInNanos, uint32_t requestId,
+  EMSCRIPTEN_KEEPALIVE void RenderManager_renderWithSubmissionResultJobThread(TJobThread *jobThread,
+      TRenderManager *tRenderManager, uint64_t frameTimeInNanos, TView *reportForView, uint32_t requestId,
       void (*onComplete)(uint32_t requestId, bool submitted))
   {
-#if defined(__EMSCRIPTEN__) && !defined(THERMION_WEB_MAIN_THREAD)
-    // The worker owns its own rAF. This request submits nothing.
+#ifdef __EMSCRIPTEN__
+    // Web callers use RenderManager_renderJobThread in both threading modes.
     onComplete(requestId, false);
 #else
     auto *rt = reinterpret_cast<JobThread*>(jobThread);
@@ -191,13 +192,9 @@ extern "C"
     rt->addDetachedTask([=]() mutable {
       auto startedAt = std::chrono::steady_clock::now();
       float queueMs = std::chrono::duration_cast<std::chrono::nanoseconds>(startedAt - queuedAt).count() / 1e6f;
-      bool submitted;
-#if defined(__EMSCRIPTEN__) && defined(THERMION_WEB_MAIN_THREAD)
-      submitted = reinterpret_cast<RenderManager*>(tRenderManager)->tick(frameTimeInNanos);
-#else
-      submitted = reinterpret_cast<RenderManager*>(tRenderManager)->render(frameTimeInNanos);
-#endif
-      static int cbCount = 0;
+      const bool submitted = reinterpret_cast<RenderManager*>(tRenderManager)->render(
+          frameTimeInNanos, reinterpret_cast<const filament::View*>(reportForView));
+      static thread_local int cbCount = 0;
       cbCount++;
       if (queueMs > 5.0f) {
         TRACE("[QUEUE] render waited %.1fms in queue\n", queueMs);
@@ -227,6 +224,15 @@ extern "C"
       auto startedAt = std::chrono::steady_clock::now();
       float queueMs = std::chrono::duration_cast<std::chrono::nanoseconds>(startedAt - queuedAt).count() / 1e6f;
 #if defined(__EMSCRIPTEN__) && defined(THERMION_WEB_MAIN_THREAD)
+      // tick() drains the backend itself (without going through enqueue) and
+      // pumps release callbacks, which may submit further uploads through
+      // enqueue. Retire this job's pending drain BEFORE tick(): a second
+      // drain would execute the backend twice for one frame, and retiring it
+      // after tick would clear the mark an upload submitted from tick's own
+      // release callbacks just set. Work submitted by those callbacks or by
+      // the completion handler re-arms the drain through enqueue and gets
+      // the end-of-turn drain.
+      rt->markBackendDrained();
       reinterpret_cast<RenderManager*>(tRenderManager)->tick(frameTimeInNanos);
 #else
       RenderManager_render(tRenderManager, frameTimeInNanos);
@@ -593,6 +599,18 @@ extern "C"
     auto fut = rt->addTask(lambda);
   }
 
+  EMSCRIPTEN_KEEPALIVE void Engine_destroyInstanceBufferJobThread(TJobThread *jobThread, TEngine *tEngine, TInstanceBuffer *tInstanceBuffer, uint32_t requestId, VoidCallback onComplete)
+  {
+    auto *rt = reinterpret_cast<JobThread*>(jobThread);
+    std::packaged_task<void()> lambda(
+        [=]() mutable
+        {
+          Engine_destroyInstanceBuffer(tEngine, tInstanceBuffer);
+          PROXY(onComplete(requestId));
+        });
+    auto fut = rt->addTask(lambda);
+  }
+
   EMSCRIPTEN_KEEPALIVE void Engine_createFenceJobThread(TJobThread *jobThread, TEngine *tEngine, void (*onComplete)(TFence *))
   {
     auto *rt = reinterpret_cast<JobThread*>(jobThread);
@@ -638,6 +656,12 @@ extern "C"
         [=]() mutable
         {
           Engine_flushAndWait(tEngine);
+          // Callers use flush() to wait on GPU-side completion (buffer
+          // release, upload done) before freeing borrowed memory; the
+          // deferred post-job drain must not be what they depend on.
+#ifdef THERMION_WEB_MAIN_THREAD
+          rt->flushNow();
+#endif
           PROXY(onComplete(requestId));
         });
     auto fut = rt->addTask(lambda);
@@ -650,6 +674,16 @@ extern "C"
         [=]() mutable
         {
           Engine_execute(tEngine);
+          // This is Dart's flush() on the main-thread web build. Callers wait
+          // on it for GPU-side completion (upload release, buffer free) and
+          // free borrowed memory once it resolves, so the backend must be
+          // drained BEFORE the completion callback runs: PROXY dispatches
+          // synchronously here, and Dart resumes in a microtask after this
+          // function returns. flushNow() is conservative, so the enqueue
+          // epilogue still runs one (empty) end-of-turn drain for this job.
+#ifdef THERMION_WEB_MAIN_THREAD
+          rt->flushNow();
+#endif
           std::packaged_task<void()> callback(
           [=]() mutable
           { 
@@ -823,6 +857,18 @@ extern "C"
         {
           auto count = Renderer_getFrameInfoHistory(tRenderer, out, capacity);
           PROXY(onComplete(count));
+        });
+    auto fut = rt->addTask(lambda);
+  }
+
+  EMSCRIPTEN_KEEPALIVE void Renderer_setDisplayInfoJobThread(TJobThread *jobThread, TRenderer *tRenderer, float refreshRate, uint32_t requestId, VoidCallback onComplete)
+  {
+    auto *rt = reinterpret_cast<JobThread*>(jobThread);
+    std::packaged_task<void()> lambda(
+        [=]
+        {
+          Renderer_setDisplayInfo(tRenderer, refreshRate);
+          PROXY(onComplete(requestId));
         });
     auto fut = rt->addTask(lambda);
   }
@@ -1174,6 +1220,18 @@ extern "C"
     auto fut = rt->addTask(lambda);
   }
 
+  EMSCRIPTEN_KEEPALIVE void MaterialBuilder_buildJobThread(TJobThread *jobThread, TMaterialBuilder *tBuilder, TEngine *tEngine, void (*onComplete)(TMaterial *))
+  {
+    auto *rt = reinterpret_cast<JobThread*>(jobThread);
+    std::packaged_task<void()> lambda(
+        [=]() mutable
+        {
+          auto *material = MaterialBuilder_build(tBuilder, tEngine);
+          PROXY(onComplete(material));
+        });
+    auto fut = rt->addTask(lambda);
+  }
+
   EMSCRIPTEN_KEEPALIVE void ColorGradingBuilder_createJobThread(TJobThread *jobThread, void (*onComplete)(TColorGradingBuilder *))
   {
     auto *rt = reinterpret_cast<JobThread*>(jobThread);
@@ -1394,6 +1452,30 @@ extern "C"
     auto fut = rt->addTask(lambda);
   }
 
+  EMSCRIPTEN_KEEPALIVE void View_setBloomOptionsJobThread(TJobThread *jobThread, TView *tView, TBloomOptions options, uint32_t requestId, VoidCallback onComplete)
+  {
+    auto *rt = reinterpret_cast<JobThread*>(jobThread);
+    std::packaged_task<void()> lambda(
+        [=]
+        {
+          View_setBloomOptions(tView, options);
+          PROXY(onComplete(requestId));
+        });
+    auto fut = rt->addTask(lambda);
+  }
+
+  EMSCRIPTEN_KEEPALIVE void View_getBloomOptionsJobThread(TJobThread *jobThread, TView *tView, TBloomOptions *out, void (*onComplete)(size_t))
+  {
+    auto *rt = reinterpret_cast<JobThread*>(jobThread);
+    std::packaged_task<void()> lambda(
+        [=]() mutable
+        {
+          *out = View_getBloomOptions(tView);
+          PROXY(onComplete(sizeof(TBloomOptions)));
+        });
+    auto fut = rt->addTask(lambda);
+  }
+
   EMSCRIPTEN_KEEPALIVE void View_setCameraJobThread(TJobThread *jobThread, TView *tView, TCamera *tCamera, uint32_t requestId, VoidCallback onComplete)
   {
     auto *rt = reinterpret_cast<JobThread*>(jobThread);
@@ -1444,6 +1526,18 @@ extern "C"
         [=]
         {
           View_setViewport(tView, width, height);
+          PROXY(onComplete(requestId));
+        });
+    auto fut = rt->addTask(lambda);
+  }
+
+  EMSCRIPTEN_KEEPALIVE void View_setViewportRectJobThread(TJobThread *jobThread, TView *tView, uint32_t left, uint32_t bottom, uint32_t width, uint32_t height, uint32_t requestId, VoidCallback onComplete)
+  {
+    auto *rt = reinterpret_cast<JobThread*>(jobThread);
+    std::packaged_task<void()> lambda(
+        [=]
+        {
+          View_setViewportRect(tView, left, bottom, width, height);
           PROXY(onComplete(requestId));
         });
     auto fut = rt->addTask(lambda);
@@ -1701,6 +1795,66 @@ extern "C"
     auto fut = rt->addTask(lambda);
   }
 
+  EMSCRIPTEN_KEEPALIVE void View_setDynamicLightingOptionsJobThread(TJobThread *jobThread, TView *tView, float zLightNear, float zLightFar, uint32_t requestId, VoidCallback onComplete)
+  {
+    auto *rt = reinterpret_cast<JobThread*>(jobThread);
+    std::packaged_task<void()> lambda(
+        [=]
+        {
+          View_setDynamicLightingOptions(tView, zLightNear, zLightFar);
+          PROXY(onComplete(requestId));
+        });
+    auto fut = rt->addTask(lambda);
+  }
+
+  EMSCRIPTEN_KEEPALIVE void View_setScreenSpaceRefractionEnabledJobThread(TJobThread *jobThread, TView *tView, bool enabled, uint32_t requestId, VoidCallback onComplete)
+  {
+    auto *rt = reinterpret_cast<JobThread*>(jobThread);
+    std::packaged_task<void()> lambda(
+        [=]
+        {
+          View_setScreenSpaceRefractionEnabled(tView, enabled);
+          PROXY(onComplete(requestId));
+        });
+    auto fut = rt->addTask(lambda);
+  }
+
+  EMSCRIPTEN_KEEPALIVE void View_isScreenSpaceRefractionEnabledJobThread(TJobThread *jobThread, TView *tView, void (*onComplete)(bool))
+  {
+    auto *rt = reinterpret_cast<JobThread*>(jobThread);
+    std::packaged_task<void()> lambda(
+        [=]() mutable
+        {
+          bool result = View_isScreenSpaceRefractionEnabled(tView);
+          PROXY(onComplete(result));
+        });
+    auto fut = rt->addTask(lambda);
+  }
+
+  EMSCRIPTEN_KEEPALIVE void View_setDynamicResolutionOptionsJobThread(TJobThread *jobThread, TView *tView, TDynamicResolutionOptions options, uint32_t requestId, VoidCallback onComplete)
+  {
+    auto *rt = reinterpret_cast<JobThread*>(jobThread);
+    std::packaged_task<void()> lambda(
+        [=]
+        {
+          View_setDynamicResolutionOptions(tView, options);
+          PROXY(onComplete(requestId));
+        });
+    auto fut = rt->addTask(lambda);
+  }
+
+  EMSCRIPTEN_KEEPALIVE void View_getDynamicResolutionOptionsJobThread(TJobThread *jobThread, TView *tView, TDynamicResolutionOptions *out, void (*onComplete)(size_t))
+  {
+    auto *rt = reinterpret_cast<JobThread*>(jobThread);
+    std::packaged_task<void()> lambda(
+        [=]() mutable
+        {
+          View_getDynamicResolutionOptions(tView, out);
+          PROXY(onComplete(sizeof(TDynamicResolutionOptions)));
+        });
+    auto fut = rt->addTask(lambda);
+  }
+
   EMSCRIPTEN_KEEPALIVE void RenderManager_setMaterialOverrideJobThread(TJobThread *jobThread, TRenderManager *tRenderManager, TView *tView, TMaterialInstance *tMaterialInstance, uint32_t requestId, VoidCallback onComplete)
   {
     auto *rt = reinterpret_cast<JobThread*>(jobThread);
@@ -1708,6 +1862,18 @@ extern "C"
         [=]
         {
           RenderManager_setMaterialOverride(tRenderManager, tView, tMaterialInstance);
+          PROXY(onComplete(requestId));
+        });
+    auto fut = rt->addTask(lambda);
+  }
+
+  EMSCRIPTEN_KEEPALIVE void RenderManager_setAutoGenerateMipmapsJobThread(TJobThread *jobThread, TRenderManager *tRenderManager, TView *tView, bool enabled, uint32_t requestId, VoidCallback onComplete)
+  {
+    auto *rt = reinterpret_cast<JobThread*>(jobThread);
+    std::packaged_task<void()> lambda(
+        [=]
+        {
+          RenderManager_setAutoGenerateMipmaps(tRenderManager, tView, enabled);
           PROXY(onComplete(requestId));
         });
     auto fut = rt->addTask(lambda);
@@ -2789,6 +2955,43 @@ extern "C"
     auto fut = rt->addTask(lambda);
   }
 
+  EMSCRIPTEN_KEEPALIVE void InstanceBufferBuilder_buildJobThread(TJobThread *jobThread,
+      TInstanceBufferBuilder* tBuilder,
+      TEngine* tEngine,
+      void (*onComplete)(TInstanceBuffer*))
+  {
+    auto* rt = reinterpret_cast<JobThread*>(jobThread);
+    // Filament reads the builder's transforms during build(), so tBuilder must
+    // stay alive until onComplete, as with BufferObjectBuilder_buildJobThread.
+    std::packaged_task<void()> lambda([=]() mutable {
+      auto* buffer = InstanceBufferBuilder_build(tBuilder, tEngine);
+      PROXY(onComplete(buffer));
+    });
+    auto fut = rt->addTask(lambda);
+  }
+
+  EMSCRIPTEN_KEEPALIVE void InstanceBuffer_setLocalTransformsJobThread(TJobThread *jobThread,
+      TInstanceBuffer* tBuffer,
+      const float *transforms,
+      size_t count,
+      size_t offset,
+      uint32_t requestId,
+      VoidCallback onComplete)
+  {
+    auto *rt = reinterpret_cast<JobThread*>(jobThread);
+    // Snapshot borrowed FFI storage before returning to Dart, into typed
+    // storage as the skinning builder does. The task owns it.
+    std::vector<filament::math::mat4f> owned(transforms ? count : 0);
+    if (!owned.empty()) std::memcpy(owned.data(), transforms, owned.size() * sizeof(owned[0]));
+    std::packaged_task<void()> lambda(
+        [=, owned = std::move(owned)]() mutable
+        {
+          InstanceBuffer_setLocalTransforms(tBuffer, reinterpret_cast<const float*>(owned.data()), owned.size(), offset);
+          PROXY(onComplete(requestId));
+        });
+    auto fut = rt->addTask(lambda);
+  }
+
   EMSCRIPTEN_KEEPALIVE void IndexBufferBuilder_buildJobThread(TJobThread *jobThread,
       TIndexBufferBuilder *tBuilder,
       TEngine *tEngine,
@@ -3142,6 +3345,53 @@ extern "C"
           bool result = RenderableManager_setGeometryAtNonIndexed(
               tRenderableManager, entityId, primitiveIndex, type, tVertices, offset, count);
           PROXY(callback(result));
+        });
+    auto fut = rt->addTask(lambda);
+  }
+
+  EMSCRIPTEN_KEEPALIVE void RenderableManager_getCullingJobThread(TJobThread *jobThread,
+      TRenderableManager *tRenderableManager,
+      EntityId entityId,
+      void (*callback)(bool))
+  {
+    auto *rt = reinterpret_cast<JobThread*>(jobThread);
+    std::packaged_task<void()> lambda(
+        [=]() mutable
+        {
+          bool result = RenderableManager_getCulling(tRenderableManager, entityId);
+          PROXY(callback(result));
+        });
+    auto fut = rt->addTask(lambda);
+  }
+
+  EMSCRIPTEN_KEEPALIVE void RenderableManager_getInstanceCountJobThread(TJobThread *jobThread,
+      TRenderableManager *tRenderableManager,
+      EntityId entityId,
+      void (*callback)(size_t))
+  {
+    auto *rt = reinterpret_cast<JobThread*>(jobThread);
+    std::packaged_task<void()> lambda(
+        [=]() mutable
+        {
+          size_t result = RenderableManager_getInstanceCount(tRenderableManager, entityId);
+          PROXY(callback(result));
+        });
+    auto fut = rt->addTask(lambda);
+  }
+
+  EMSCRIPTEN_KEEPALIVE void RenderableManager_setInstanceCountJobThread(TJobThread *jobThread,
+      TRenderableManager *tRenderableManager,
+      EntityId entityId,
+      size_t instanceCount,
+      uint32_t requestId,
+      VoidCallback onComplete)
+  {
+    auto *rt = reinterpret_cast<JobThread*>(jobThread);
+    std::packaged_task<void()> lambda(
+        [=]() mutable
+        {
+          RenderableManager_setInstanceCount(tRenderableManager, entityId, instanceCount);
+          PROXY(onComplete(requestId));
         });
     auto fut = rt->addTask(lambda);
   }

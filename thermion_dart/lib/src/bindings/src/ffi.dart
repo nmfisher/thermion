@@ -13,6 +13,16 @@ const FILAMENT_SINGLE_THREADED = false;
 const FILAMENT_WASM = false;
 bool get IS_WINDOWS => Platform.isWindows;
 
+void Thermion_setGLContextAttributes(
+  ffi.Pointer<TJobThread> jobThread,
+  bool alpha,
+  bool depth,
+  bool stencil,
+  bool antialias,
+  bool preserveDrawingBuffer,
+  int powerPreference,
+) {}
+
 Uint8List? readEmbeddedMaterial(String sectionName) => throw UnsupportedError('Wasm material sections require web.');
 
 Uint8List makeUint8List(int length) {
@@ -122,7 +132,7 @@ Future<void> withVoidCallback(Function(int, Pointer<NativeFunction<Void Function
 final _boolCallbackRegistry = CallbackRegistry.boolCallbacks();
 
 /// Waits for one native bool result that native code routes back by
-/// [requestId] through a single long-lived listener, so a per-frame caller
+/// request ID through a single long-lived listener, so a per-frame caller
 /// does not allocate a [NativeCallable] on every call. [dispatch] must
 /// deliver exactly one result or throw before native code accepts the
 /// callback.

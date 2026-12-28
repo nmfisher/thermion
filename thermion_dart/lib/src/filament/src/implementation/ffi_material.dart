@@ -1,6 +1,8 @@
 import 'ffi_filament_app.dart';
 import 'dart:async';
+import 'package:thermion_dart/src/bindings/heap_buffer.dart';
 import 'package:thermion_dart/src/filament/src/implementation/ffi_texture.dart';
+import 'package:thermion_dart/src/filament/src/implementation/ffi_vertex_buffer.dart';
 import 'package:thermion_dart/thermion_dart.dart';
 
 /// Allocates [name] as a native UTF-8 string for the duration of one
@@ -218,6 +220,11 @@ class FFIMaterialInstance extends MaterialInstance<Pointer<TMaterialInstance>> {
   }
 
   @override
+  Future<Set<VertexAttribute>> getRequiredAttributes() async {
+    return vertexAttributesFromBitmask(MaterialInstance_getRequiredAttributes(pointer));
+  }
+
+  @override
   Future setStencilReadMask(int mask) async {
     MaterialInstance_setStencilReadMask(pointer, mask);
   }
@@ -299,5 +306,120 @@ extension TStencilFaceExt on StencilFace {
       StencilFace.BACK => TStencilFace.STENCIL_FACE_BACK,
       StencilFace.FRONT_AND_BACK => TStencilFace.STENCIL_FACE_FRONT_AND_BACK,
     };
+  }
+}
+
+class FFIMaterialBuilder implements MaterialBuilder {
+  final FFIFilamentApp _app;
+  Pointer<TMaterialBuilder>? _ptr;
+  Uint8List? _packageData;
+  bool _disposed = false;
+
+  FFIMaterialBuilder(this._app) : _ptr = MaterialBuilder_create();
+
+  Pointer<TMaterialBuilder> get _activePtr {
+    if (_disposed || _ptr == null || _ptr == nullptr) {
+      throw StateError('MaterialBuilder has already been built or disposed.');
+    }
+    return _ptr!;
+  }
+
+  @override
+  MaterialBuilder package(Uint8List data) {
+    if (data.isEmpty) {
+      throw const FormatException('Material package is empty.');
+    }
+    _activePtr;
+    _packageData = data;
+    return this;
+  }
+
+  @override
+  MaterialBuilder shadowSamplingQuality(ShadowSamplingQuality quality) {
+    MaterialBuilder_shadowSamplingQuality(_activePtr, quality.index);
+    return this;
+  }
+
+  @override
+  MaterialBuilder sphericalHarmonicsBandCount(int bandCount) {
+    MaterialBuilder_sphericalHarmonicsBandCount(_activePtr, bandCount);
+    return this;
+  }
+
+  @override
+  MaterialBuilder uboBatching(UboBatchingMode mode) {
+    MaterialBuilder_uboBatching(_activePtr, mode.index);
+    return this;
+  }
+
+  @override
+  MaterialBuilder constantBool(String name, bool value) {
+    _withParameterName(name, (ptr) => MaterialBuilder_constantBool(_activePtr, ptr, value));
+    return this;
+  }
+
+  @override
+  MaterialBuilder constantInt(String name, int value) {
+    _withParameterName(name, (ptr) => MaterialBuilder_constantInt(_activePtr, ptr, value));
+    return this;
+  }
+
+  @override
+  MaterialBuilder constantFloat(String name, double value) {
+    _withParameterName(name, (ptr) => MaterialBuilder_constantFloat(_activePtr, ptr, value));
+    return this;
+  }
+
+  @override
+  Future<Material> build() async {
+    // Take ownership of the native builder synchronously (before the first
+    // await) so that dispose(), further configuration or a second build()
+    // issued while this build is pending cannot touch or free the pointer
+    // the queued job-thread task is still using.
+    final ptr = _activePtr;
+    final data = _packageData;
+    _ptr = null;
+    _packageData = null;
+    _disposed = true;
+    try {
+      if (data == null || data.isEmpty) {
+        throw StateError('MaterialBuilder.package() must be called before build().');
+      }
+      final materialPtr = await data.pass<Pointer<TMaterial>>((buffer) async {
+        // Same preflight as FilamentApp.createMaterial so a stale or
+        // malformed package fails with an actionable FormatException.
+        final actualVersion = Material_getPackageVersion(buffer.address, buffer.length).toInt();
+        if (actualVersion < 0) {
+          throw const FormatException('Invalid material package chunk layout or version metadata.');
+        }
+        final expectedVersion = _app.materialVersion;
+        if (actualVersion != expectedVersion) {
+          throw FormatException(
+            'Material format version $actualVersion is incompatible with expected '
+            'version $expectedVersion. Recompile using matc from the same Filament release as this application.',
+          );
+        }
+        MaterialBuilder_package(ptr, buffer.address.cast(), buffer.length);
+        return withPointerCallback<TMaterial>((cb) {
+          MaterialBuilder_buildJobThread(_app.jobThreadHandle, ptr, _app.engine, cb);
+        });
+      });
+      if (materialPtr == nullptr) {
+        throw StateError('Filament could not create the material.');
+      }
+      return FFIMaterial(materialPtr, _app);
+    } finally {
+      MaterialBuilder_destroy(ptr);
+    }
+  }
+
+  @override
+  void dispose() {
+    if (!_disposed && _ptr != null && _ptr != nullptr) {
+      MaterialBuilder_destroy(_ptr!);
+      _ptr = null;
+      _packageData = null;
+      _disposed = true;
+    }
   }
 }

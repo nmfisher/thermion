@@ -182,6 +182,68 @@ namespace thermion
             view->setBloomOptions(opts);
         }
 
+        EMSCRIPTEN_KEEPALIVE void View_setBloomOptions(TView *tView, TBloomOptions options)
+        {
+            THERMION_ENGINE_API_GUARD;
+            auto view = reinterpret_cast<View *>(tView);
+            // Start from the view's current options, as View_setAntiAliasing does
+            // below for MSAA/TAA, then copy every field across: a field a later
+            // engine version adds is kept rather than reset. Unlike View_setBloom,
+            // nothing is silently defaulted - what the caller passes is what the
+            // view gets.
+            auto opts = view->getBloomOptions();
+            opts.dirt = reinterpret_cast<Texture *>(options.dirt);
+            opts.dirtStrength = options.dirtStrength;
+            opts.strength = options.strength;
+            opts.resolution = options.resolution;
+            opts.levels = options.levels;
+            opts.blendMode = static_cast<BloomOptions::BlendMode>(options.blendMode);
+            opts.threshold = options.threshold;
+            opts.enabled = options.enabled;
+            opts.highlight = options.highlight;
+            opts.quality = static_cast<QualityLevel>(options.quality);
+            opts.lensFlare = options.lensFlare;
+            opts.starburst = options.starburst;
+            opts.chromaticAberration = options.chromaticAberration;
+            opts.ghostCount = options.ghostCount;
+            opts.ghostSpacing = options.ghostSpacing;
+            opts.ghostThreshold = options.ghostThreshold;
+            opts.haloThickness = options.haloThickness;
+            opts.haloRadius = options.haloRadius;
+            opts.haloThreshold = options.haloThreshold;
+            TRACE("Setting bloom options {.enabled = %d, .strength = %f, .threshold = %d, .blendMode = %d}",
+                  opts.enabled, opts.strength, opts.threshold, static_cast<int>(opts.blendMode));
+            view->setBloomOptions(opts);
+        }
+
+        EMSCRIPTEN_KEEPALIVE TBloomOptions View_getBloomOptions(TView *tView)
+        {
+            THERMION_ENGINE_API_GUARD;
+            auto view = reinterpret_cast<View *>(tView);
+            auto opts = view->getBloomOptions();
+            TBloomOptions tOptions = {};
+            tOptions.dirt = reinterpret_cast<TTexture *>(opts.dirt);
+            tOptions.dirtStrength = opts.dirtStrength;
+            tOptions.strength = opts.strength;
+            tOptions.resolution = opts.resolution;
+            tOptions.levels = opts.levels;
+            tOptions.blendMode = static_cast<TBloomBlendMode>(opts.blendMode);
+            tOptions.threshold = opts.threshold;
+            tOptions.enabled = opts.enabled;
+            tOptions.highlight = opts.highlight;
+            tOptions.quality = static_cast<TQualityLevel>(opts.quality);
+            tOptions.lensFlare = opts.lensFlare;
+            tOptions.starburst = opts.starburst;
+            tOptions.chromaticAberration = opts.chromaticAberration;
+            tOptions.ghostCount = opts.ghostCount;
+            tOptions.ghostSpacing = opts.ghostSpacing;
+            tOptions.ghostThreshold = opts.ghostThreshold;
+            tOptions.haloThickness = opts.haloThickness;
+            tOptions.haloRadius = opts.haloRadius;
+            tOptions.haloThreshold = opts.haloThreshold;
+            return tOptions;
+        }
+
         EMSCRIPTEN_KEEPALIVE void View_setColorGrading(TView *tView, TColorGrading *tColorGrading)
         {
             THERMION_ENGINE_API_GUARD;
@@ -578,6 +640,9 @@ namespace thermion
         {
             THERMION_ENGINE_API_GUARD;
             auto view = reinterpret_cast<View *>(tView);
+            if (!view->hasCamera()) {
+                return nullptr;
+            }
             return reinterpret_cast<TCamera *>(&(view->getCamera()));
         }
 
@@ -698,7 +763,7 @@ namespace thermion
             auto view = reinterpret_cast<View *>(tView);
             auto options = view->getFogOptions();
 
-            TFogOptions tOptions;
+            TFogOptions tOptions = {};
             tOptions.distance = options.distance;
             tOptions.cutOffDistance = options.cutOffDistance;
             tOptions.maximumOpacity = options.maximumOpacity;
@@ -778,7 +843,7 @@ namespace thermion
             auto view = reinterpret_cast<View *>(tView);
             auto options = view->getAmbientOcclusionOptions();
 
-            TAmbientOcclusionOptions tOptions;
+            TAmbientOcclusionOptions tOptions = {};
             tOptions.aoType = static_cast<TAmbientOcclusionType>(options.aoType);
             tOptions.radius = options.radius;
             tOptions.power = options.power;
@@ -818,6 +883,36 @@ namespace thermion
             return tOptions;
         }
 
+        EMSCRIPTEN_KEEPALIVE void View_setDynamicResolutionOptions(TView *tView, TDynamicResolutionOptions options) {
+            THERMION_ENGINE_API_GUARD;
+            auto view = reinterpret_cast<View *>(tView);
+            auto drOpts = view->getDynamicResolutionOptions();
+            drOpts.minScale = {options.minScaleX, options.minScaleY};
+            drOpts.maxScale = {options.maxScaleX, options.maxScaleY};
+            drOpts.sharpness = options.sharpness;
+            drOpts.enabled = options.enabled;
+            drOpts.homogeneousScaling = options.homogeneousScaling;
+            drOpts.quality = static_cast<View::QualityLevel>(options.quality);
+            view->setDynamicResolutionOptions(drOpts);
+        }
+
+        EMSCRIPTEN_KEEPALIVE void View_getDynamicResolutionOptions(TView *tView, TDynamicResolutionOptions *out) {
+            THERMION_ENGINE_API_GUARD;
+            if (!out) {
+                return;
+            }
+            auto view = reinterpret_cast<View *>(tView);
+            auto drOpts = view->getDynamicResolutionOptions();
+            out->minScaleX = drOpts.minScale.x;
+            out->minScaleY = drOpts.minScale.y;
+            out->maxScaleX = drOpts.maxScale.x;
+            out->maxScaleY = drOpts.maxScale.y;
+            out->sharpness = drOpts.sharpness;
+            out->enabled = drOpts.enabled;
+            out->homogeneousScaling = drOpts.homogeneousScaling;
+            out->quality = static_cast<TQualityLevel>(drOpts.quality);
+        }
+
         EMSCRIPTEN_KEEPALIVE void View_setTransparentPickingEnabled(TView* tView, bool enabled) {
             THERMION_ENGINE_API_GUARD;
             auto view = reinterpret_cast<View *>(tView);
@@ -828,6 +923,24 @@ namespace thermion
             THERMION_ENGINE_API_GUARD;
             auto view = reinterpret_cast<View *>(tView);
             return view->isTransparentPickingEnabled();
+        }
+
+        EMSCRIPTEN_KEEPALIVE void View_setDynamicLightingOptions(TView* tView, float zLightNear, float zLightFar) {
+            THERMION_ENGINE_API_GUARD;
+            auto view = reinterpret_cast<View *>(tView);
+            view->setDynamicLightingOptions(zLightNear, zLightFar);
+        }
+
+        EMSCRIPTEN_KEEPALIVE void View_setScreenSpaceRefractionEnabled(TView* tView, bool enabled) {
+            THERMION_ENGINE_API_GUARD;
+            auto view = reinterpret_cast<View *>(tView);
+            view->setScreenSpaceRefractionEnabled(enabled);
+        }
+
+        EMSCRIPTEN_KEEPALIVE bool View_isScreenSpaceRefractionEnabled(TView* tView) {
+            THERMION_ENGINE_API_GUARD;
+            auto view = reinterpret_cast<View *>(tView);
+            return view->isScreenSpaceRefractionEnabled();
         }
 
 #ifdef __cplusplus

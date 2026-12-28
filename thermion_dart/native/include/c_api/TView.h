@@ -10,19 +10,6 @@ extern "C"
 
 #include "APIBoundaryTypes.h"
 
-// Default member initializers below are C++-only syntax. ffigen parses
-// these headers as C, where "float distance = 0.0f;" is a hard parse
-// error ("expected ';' at end of declaration list") that cascades
-// through every entry-point header including TView.h (and eventually
-// hits clang's "too many errors" bail-out, blocking binding regen).
-// Expand to nothing in C so the field lists parse cleanly; C++ sources
-// keep the defaults.
-#ifdef __cplusplus
-#define T_DEFAULT(value) = value
-#else
-#define T_DEFAULT(value)
-#endif
-
 struct TViewport { 
     int32_t left;
     int32_t bottom;
@@ -35,20 +22,20 @@ typedef struct TViewport TViewport;
  * Copied from FogOptions in View.h
  */
 struct TFogOptions {
-    float distance T_DEFAULT(0.0f);
-    float cutOffDistance T_DEFAULT(INFINITY);
-    float maximumOpacity T_DEFAULT(1.0f);
-    float height T_DEFAULT(0.0f);
-    float heightFalloff T_DEFAULT(1.0f);
-    float density T_DEFAULT(0.1f);
-    float inScatteringStart T_DEFAULT(0.0f);
-    float inScatteringSize T_DEFAULT(-1.0f);
-    TTexture* skyColor T_DEFAULT(nullptr);
-    float linearColorR T_DEFAULT(1.0);
-    float linearColorG T_DEFAULT(1.0);
-    float linearColorB T_DEFAULT(1.0);
-    bool fogColorFromIbl T_DEFAULT(0);
-    bool enabled T_DEFAULT(0);
+    float distance;
+    float cutOffDistance;
+    float maximumOpacity;
+    float height;
+    float heightFalloff;
+    float density;
+    float inScatteringStart;
+    float inScatteringSize;
+    TTexture* skyColor;
+    float linearColorR;
+    float linearColorG;
+    float linearColorB;
+    bool fogColorFromIbl;
+    bool enabled;
 };
 typedef struct TFogOptions TFogOptions;
 
@@ -185,6 +172,56 @@ EMSCRIPTEN_KEEPALIVE void View_setVsmShadowOptions(TView* tView, TVsmShadowOptio
 EMSCRIPTEN_KEEPALIVE TVsmShadowOptions View_getVsmShadowOptions(TView* tView);
 
 EMSCRIPTEN_KEEPALIVE void View_setBloom(TView* tView, bool enabled, float strength);
+
+/**
+ * How the bloom effect is applied (filament::View::BloomOptions::BlendMode).
+ */
+enum TBloomBlendMode {
+    /** Bloom is modulated by the strength parameter and added to the scene. */
+    BLOOM_BLEND_ADD,
+    /** Bloom is interpolated with the scene using the strength parameter. */
+    BLOOM_BLEND_INTERPOLATE
+};
+typedef enum TBloomBlendMode TBloomBlendMode;
+
+/**
+ * Mirrors filament::View::BloomOptions (filament/Options.h). Every field is
+ * copied in and out by View_setBloomOptions / View_getBloomOptions.
+ *
+ * View_setBloom resets every field to the engine default and only sets
+ * enabled/strength, which leaves `threshold` on. The engine then thresholds
+ * the bloom source at a level fixed at 1.0, measured on the HDR colour buffer
+ * after the camera's exposure (so the level is reached through scene
+ * brightness, exposure or emissive materials alike), and a scene that stays
+ * below it never blooms. Set `threshold` to false here to bloom from sub-1.0
+ * content.
+ */
+struct TBloomOptions {
+    TTexture* dirt;            //!< user provided dirt texture
+    float dirtStrength;           //!< strength of the dirt texture
+    float strength;              //!< bloom's strength between 0.0 and 1.0
+    uint32_t resolution;           //!< resolution of vertical axis (2^levels to 2048)
+    uint8_t levels;                  //!< number of blur levels (1 to 11)
+    TBloomBlendMode blendMode; //!< how the bloom effect is applied
+    bool threshold;               //!< whether to threshold the source (level fixed at 1.0 after exposure)
+    bool enabled;                //!< enable or disable bloom
+    float highlight;           //!< limit highlights to this value before bloom [10, +inf]
+    TQualityLevel quality;         //!< bloom quality level
+    bool lensFlare;              //!< enable screen-space lens flare
+    bool starburst;               //!< enable starburst effect on lens flare
+    float chromaticAberration;  //!< amount of chromatic aberration
+    uint8_t ghostCount;              //!< number of flare "ghosts"
+    float ghostSpacing;           //!< spacing of the ghost in screen units [0, 1[
+    float ghostThreshold;        //!< hdr threshold for the ghosts
+    float haloThickness;          //!< thickness of halo in vertical screen units, 0 to disable
+    float haloRadius;             //!< radius of halo in vertical screen units [0, 0.5]
+    float haloThreshold;         //!< hdr threshold for the halo
+};
+typedef struct TBloomOptions TBloomOptions;
+
+EMSCRIPTEN_KEEPALIVE void View_setBloomOptions(TView* tView, TBloomOptions options);
+EMSCRIPTEN_KEEPALIVE TBloomOptions View_getBloomOptions(TView* tView);
+
 EMSCRIPTEN_KEEPALIVE void View_setRenderQuality(TView* tView, TQualityLevel qualityLevel);
 EMSCRIPTEN_KEEPALIVE void View_setAntiAliasing(TView *tView, bool msaa, bool fxaa, bool taa);
 
@@ -252,18 +289,18 @@ EMSCRIPTEN_KEEPALIVE void View_setFrontFaceWindingInverted(TView *tView, bool in
  * Ambient shadows from dominant light
  */
 struct TSsct {
-    float lightConeRad T_DEFAULT(1.0f);       //!< full cone angle in radian, between 0 and pi/2
-    float shadowDistance T_DEFAULT(0.3f);     //!< how far shadows can be cast
-    float contactDistanceMax T_DEFAULT(1.0f); //!< max distance for contact
-    float intensity T_DEFAULT(0.8f);          //!< intensity
-    float lightDirectionX T_DEFAULT(0.0f);    //!< light direction X
-    float lightDirectionY T_DEFAULT(-1.0f);   //!< light direction Y
-    float lightDirectionZ T_DEFAULT(0.0f);    //!< light direction Z
-    float depthBias T_DEFAULT(0.01f);         //!< depth bias in world units (mitigate self shadowing)
-    float depthSlopeBias T_DEFAULT(0.01f);    //!< depth slope bias (mitigate self shadowing)
-    uint8_t sampleCount T_DEFAULT(4);         //!< tracing sample count, between 1 and 255
-    uint8_t rayCount T_DEFAULT(1);            //!< # of rays to trace, between 1 and 255
-    bool enabled T_DEFAULT(false);           //!< enables or disables SSCT
+    float lightConeRad;       //!< full cone angle in radian, between 0 and pi/2
+    float shadowDistance;     //!< how far shadows can be cast
+    float contactDistanceMax; //!< max distance for contact
+    float intensity;          //!< intensity
+    float lightDirectionX;    //!< light direction X
+    float lightDirectionY;   //!< light direction Y
+    float lightDirectionZ;    //!< light direction Z
+    float depthBias;         //!< depth bias in world units (mitigate self shadowing)
+    float depthSlopeBias;    //!< depth slope bias (mitigate self shadowing)
+    uint8_t sampleCount;         //!< tracing sample count, between 1 and 255
+    uint8_t rayCount;            //!< # of rays to trace, between 1 and 255
+    bool enabled;           //!< enables or disables SSCT
 };
 typedef struct TSsct TSsct;
 
@@ -277,12 +314,12 @@ typedef enum TAmbientOcclusionType TAmbientOcclusionType;
  * Ground Truth-based Ambient Occlusion (GTAO) options
  */
 struct TGtao {
-    uint8_t sampleSliceCount T_DEFAULT(4);        //!< number of slices; higher values reduce noise
-    uint8_t sampleStepsPerSlice T_DEFAULT(3);     //!< integration steps per slice; higher values reduce bias
-    float thicknessHeuristic T_DEFAULT(0.004f);   //!< ignored when visibility bitmasks are enabled
-    bool useVisibilityBitmasks T_DEFAULT(false);  //!< enables visibility bitmasks mode
-    float constThickness T_DEFAULT(0.5f);         //!< world-space thickness used by visibility bitmasks
-    bool linearThickness T_DEFAULT(false);        //!< increases thickness with distance
+    uint8_t sampleSliceCount;        //!< number of slices; higher values reduce noise
+    uint8_t sampleStepsPerSlice;     //!< integration steps per slice; higher values reduce bias
+    float thicknessHeuristic;   //!< ignored when visibility bitmasks are enabled
+    bool useVisibilityBitmasks;  //!< enables visibility bitmasks mode
+    float constThickness;         //!< world-space thickness used by visibility bitmasks
+    bool linearThickness;        //!< increases thickness with distance
 };
 typedef struct TGtao TGtao;
 
@@ -290,21 +327,21 @@ typedef struct TGtao TGtao;
  * Options for ambient occlusion, Screen Space Cone Tracing (SSCT), and GTAO
  */
 struct TAmbientOcclusionOptions {
-    float radius T_DEFAULT(0.3f);            //!< Ambient Occlusion radius in meters, between 0 and ~10
-    float power T_DEFAULT(1.0f);             //!< Controls ambient occlusion's contrast. Must be positive
-    float bias T_DEFAULT(0.0005f);           //!< Self-occlusion bias in meters. Use to avoid self-occlusion. Between 0 and a few mm
-    float resolution T_DEFAULT(0.5f);        //!< How each dimension of the AO buffer is scaled. Must be either 0.5 or 1.0
-    float intensity T_DEFAULT(1.0f);         //!< Strength of the Ambient Occlusion effect
-    float bilateralThreshold T_DEFAULT(0.05f); //!< depth distance that constitute an edge for filtering
-    TQualityLevel quality T_DEFAULT(LOW);    //!< affects # of samples used for AO
-    TQualityLevel lowPassFilter T_DEFAULT(MEDIUM); //!< affects AO smoothness
-    TQualityLevel upsampling T_DEFAULT(LOW); //!< affects AO buffer upsampling quality
-    bool enabled T_DEFAULT(false);           //!< enables or disables screen-space ambient occlusion
-    bool bentNormals T_DEFAULT(false);       //!< enables bent normals computation from AO, and specular AO
-    float minHorizonAngleRad T_DEFAULT(0.0f); //!< min angle in radian to consider
+    float radius;            //!< Ambient Occlusion radius in meters, between 0 and ~10
+    float power;             //!< Controls ambient occlusion's contrast. Must be positive
+    float bias;           //!< Self-occlusion bias in meters. Use to avoid self-occlusion. Between 0 and a few mm
+    float resolution;        //!< How each dimension of the AO buffer is scaled. Must be either 0.5 or 1.0
+    float intensity;         //!< Strength of the Ambient Occlusion effect
+    float bilateralThreshold; //!< depth distance that constitute an edge for filtering
+    TQualityLevel quality;    //!< affects # of samples used for AO
+    TQualityLevel lowPassFilter; //!< affects AO smoothness
+    TQualityLevel upsampling; //!< affects AO buffer upsampling quality
+    bool enabled;           //!< enables or disables screen-space ambient occlusion
+    bool bentNormals;       //!< enables bent normals computation from AO, and specular AO
+    float minHorizonAngleRad; //!< min angle in radian to consider
     TSsct ssct;
     TGtao gtao;
-    TAmbientOcclusionType aoType T_DEFAULT(SAO); //!< ambient occlusion algorithm
+    TAmbientOcclusionType aoType; //!< ambient occlusion algorithm
 };
 
 typedef struct TAmbientOcclusionOptions TAmbientOcclusionOptions;
@@ -314,8 +351,26 @@ EMSCRIPTEN_KEEPALIVE TAmbientOcclusionOptions View_getAmbientOcclusionOptions(TV
 
 EMSCRIPTEN_KEEPALIVE void View_setFogOptions(TView *tView, TFogOptions tFogOptions);
 EMSCRIPTEN_KEEPALIVE TFogOptions View_getFogOptions(TView *tView);
+struct TDynamicResolutionOptions {
+    float minScaleX;
+    float minScaleY;
+    float maxScaleX;
+    float maxScaleY;
+    float sharpness;
+    bool enabled;
+    bool homogeneousScaling;
+    TQualityLevel quality;
+};
+typedef struct TDynamicResolutionOptions TDynamicResolutionOptions;
+
+EMSCRIPTEN_KEEPALIVE void View_setDynamicResolutionOptions(TView *tView, TDynamicResolutionOptions options);
+EMSCRIPTEN_KEEPALIVE void View_getDynamicResolutionOptions(TView *tView, TDynamicResolutionOptions *out);
+
 EMSCRIPTEN_KEEPALIVE void View_setTransparentPickingEnabled(TView *tView, bool enabled);
 EMSCRIPTEN_KEEPALIVE bool View_isTransparentPickingEnabled(TView *tView);
+EMSCRIPTEN_KEEPALIVE void View_setDynamicLightingOptions(TView *tView, float zLightNear, float zLightFar);
+EMSCRIPTEN_KEEPALIVE void View_setScreenSpaceRefractionEnabled(TView *tView, bool enabled);
+EMSCRIPTEN_KEEPALIVE bool View_isScreenSpaceRefractionEnabled(TView *tView);
 
 typedef void (*PickCallback)(uint32_t requestId, EntityId entityId, float depth, float fragX, float fragY, float fragZ);
 EMSCRIPTEN_KEEPALIVE void View_pick(TView* tView, uint32_t requestId, uint32_t x, uint32_t y, PickCallback callback);
