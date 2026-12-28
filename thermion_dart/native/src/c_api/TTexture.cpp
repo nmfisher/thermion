@@ -161,30 +161,17 @@ namespace thermion
             std::vector<uint8_t> copy(data, data + size);
             auto *engine = reinterpret_cast<filament::Engine *>(tEngine);
             auto reader = new ktxreader::Ktx2Reader(*engine);
-            auto result = reader->requestFormat(filament::Texture::InternalFormat::RGBA_ASTC_4x4);
-            Log("Result : %d", result);
-            result = reader->requestFormat(filament::Texture::InternalFormat::EAC_R11);
-            Log("Result : %d", result);
-            result = reader->requestFormat(filament::Texture::InternalFormat::EAC_R11_SIGNED);
-            Log("Result : %d", result);
-            result = reader->requestFormat(filament::Texture::InternalFormat::EAC_RG11);
-            Log("Result : %d", result);
-            result = reader->requestFormat(filament::Texture::InternalFormat::EAC_RG11_SIGNED);
-            Log("Result : %d", result);
-            result = reader->requestFormat(filament::Texture::InternalFormat::ETC2_RGB8);
-            Log("Result : %d", result);
-            result = reader->requestFormat(filament::Texture::InternalFormat::ETC2_SRGB8);
-            Log("Result : %d", result);
-            result = reader->requestFormat(filament::Texture::InternalFormat::ETC2_RGB8_A1);
-            Log("Result : %d", result);
-            result = reader->requestFormat(filament::Texture::InternalFormat::ETC2_SRGB8_A1);
-            Log("Result : %d", result);
-            result = reader->requestFormat(filament::Texture::InternalFormat::ETC2_EAC_RGBA8);
-            Log("Result : %d", result);
-            result = reader->requestFormat(filament::Texture::InternalFormat::ETC2_EAC_SRGBA8);
-            Log("Result : %d", result);
-            result = reader->requestFormat(filament::Texture::InternalFormat::RGBA8);
-            Log("Result : %d", result);
+            // Ktx2Reader selects the first backend-supported target matching the
+            // source transfer function. Keep all four channels on every path.
+            using Format = filament::Texture::InternalFormat;
+            for (auto format : {
+                    Format::RGBA_ASTC_4x4, Format::SRGB8_ALPHA8_ASTC_4x4,
+                    Format::RGBA_BPTC_UNORM, Format::SRGB_ALPHA_BPTC_UNORM,
+                    Format::ETC2_EAC_RGBA8, Format::ETC2_EAC_SRGBA8,
+                    Format::DXT5_RGBA, Format::DXT5_SRGBA,
+                    Format::RGBA8, Format::SRGB8_A8}) {
+                reader->requestFormat(format);
+            }
 
             Log("Finished requesting KTX2 formats, loading KTX2 data of length %zu bytes", size);
                 
@@ -539,6 +526,13 @@ namespace thermion
                 // Fallback to a common format if an unknown format is provided
                 return ::filament::Texture::InternalFormat::RGBA8;
             }
+        }
+
+        EMSCRIPTEN_KEEPALIVE bool Texture_isFormatSupported(TEngine *tEngine, TTextureFormat format)
+        {
+            THERMION_ENGINE_API_GUARD;
+            auto *engine = reinterpret_cast<filament::Engine *>(tEngine);
+            return filament::Texture::isTextureFormatSupported(*engine, convertToFilamentFormat(format));
         }
 
         EMSCRIPTEN_KEEPALIVE TTexture *Texture_build(

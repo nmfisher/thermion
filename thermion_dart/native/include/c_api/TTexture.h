@@ -210,6 +210,7 @@ enum TTextureUsage {
 };
 typedef enum TTextureUsage TTextureUsage;
 
+EMSCRIPTEN_KEEPALIVE bool Texture_isFormatSupported(TEngine *engine, TTextureFormat format);
 EMSCRIPTEN_KEEPALIVE TTexture *Texture_build(TEngine *engine, 
     uint32_t width, 
     uint32_t height, 

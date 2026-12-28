@@ -214,6 +214,24 @@ void main() async {
       final texture = await FilamentApp.instance!.loadKtx2(data);
       expect(await texture.getHeight(), 40);
       expect(await texture.getWidth(), 40);
+      expect(await texture.getLevels(), 6);
+      // The UASTC fixture is sRGB. Adapters without compression must retain
+      // the same transfer function in the uncompressed fallback.
+      final app = FilamentApp.instance!;
+      expect(await app.isTextureFormatSupported(TextureFormat.RGBA8), isTrue);
+      const targets = [
+        TextureFormat.SRGB8_ALPHA8_ASTC_4x4,
+        TextureFormat.SRGB_ALPHA_BPTC_UNORM,
+        TextureFormat.ETC2_EAC_SRGBA8,
+        TextureFormat.DXT5_SRGBA,
+        TextureFormat.SRGB8_A8,
+      ];
+      final supported = <TextureFormat>[];
+      for (final format in targets) {
+        if (await app.isTextureFormatSupported(format)) supported.add(format);
+      }
+      expect(await texture.getFormat(), supported.first);
+      await texture.dispose();
     });
   });
 
