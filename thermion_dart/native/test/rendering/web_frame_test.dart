@@ -4,8 +4,8 @@ import 'package:thermion_dart/src/bindings/src/js_interop.dart';
 
 @JS('thermion_dart._WebTest_attachScene')
 external void _attachScene(int worker, int engine, int manager, int slot, int id, int callback);
-@JS('thermion_dart._WebTest_renderedTicks')
-external void _renderedTicks(int worker, int manager, int callback);
+@JS('thermion_dart._WebTest_waitForWorker')
+external void _waitForWorker(int worker, int id, int callback);
 @JS('thermion_dart._WebTest_destroyScene')
 external void _destroyScene(int worker, int engine, int slot, int id, int callback);
 @JS('thermion_dart._WebTest_liveWorkers')
@@ -39,6 +39,7 @@ class _Engine {
     );
     final renderer = await withPointerCallback<TRenderer>((cb) => Engine_createRendererJobThread(worker, engine, cb));
     final manager = RenderManager_create(engine, renderer);
+    check(RenderManager_getSubmittedFrameCount(manager) == BigInt.zero, 'New manager has a nonzero frame count');
     RenderManager_attachToJobThread(worker, manager);
     RenderManager_setTargetFps(manager, fps);
     await withVoidCallback(
@@ -47,8 +48,7 @@ class _Engine {
     return _Engine(slot, worker, engine, renderer, manager);
   }
 
-  Future<int> renderedTicks() =>
-      withUInt32Callback((cb) => _renderedTicks(worker.address, manager.address, cb.address));
+  int get submittedFrameCount => RenderManager_getSubmittedFrameCount(manager).toInt();
 
   Future<void> destroy() async {
     // Intentionally destroy while rAF is active: queued detachment must finish
@@ -62,16 +62,16 @@ class _Engine {
 }
 
 Future<List<int>> sample(_Engine first, _Engine second) async {
-  final before = await Future.wait([first.renderedTicks(), second.renderedTicks()]);
+  final firstBefore = first.submittedFrameCount;
+  final secondBefore = second.submittedFrameCount;
   await Future<void>.delayed(const Duration(seconds: 1));
-  final after = await Future.wait([first.renderedTicks(), second.renderedTicks()]);
-  return [after[0] - before[0], after[1] - before[1]];
+  return [first.submittedFrameCount - firstBefore, second.submittedFrameCount - secondBefore];
 }
 
 Future<int> waitForFrameAfter(_Engine engine, int previous, Duration timeout) async {
   final deadline = DateTime.now().add(timeout);
   while (true) {
-    final current = await engine.renderedTicks();
+    final current = engine.submittedFrameCount;
     if (current > previous) return current;
     check(DateTime.now().isBefore(deadline), 'No new frame before the deadline');
     await Future<void>.delayed(const Duration(milliseconds: 10));
@@ -172,7 +172,8 @@ Future<void> main() async {
     // manager must keep running. Reattaching starts exactly one drawing loop.
     for (var cycle = 0; cycle < 3; cycle++) {
       RenderManager_detachFromJobThread(first.worker, first.manager);
-      await first.renderedTicks(); // Wait for the queued detach.
+      // The synchronous counter read cannot wait for the queued detach.
+      await withVoidCallback((id, cb) => _waitForWorker(first.worker.address, id, cb.address));
       await Future<void>.delayed(const Duration(milliseconds: 150));
       final detached = await sample(first, second);
       check(detached[0] == 0 && detached[1] >= 5, 'Detach affected the wrong engine: $detached');
@@ -185,17 +186,17 @@ Future<void> main() async {
     // browser callbacks. Resuming must not wait for that interval to expire.
     RenderManager_setTargetFps(first.manager, 1);
     await Future<void>.delayed(const Duration(milliseconds: 100));
-    await waitForFrameAfter(first, await first.renderedTicks(), const Duration(seconds: 2));
+    await waitForFrameAfter(first, first.submittedFrameCount, const Duration(seconds: 2));
     await Future<void>.delayed(const Duration(milliseconds: 100));
-    final beforeQuickPause = await first.renderedTicks();
+    final beforeQuickPause = first.submittedFrameCount;
     RenderManager_setPaused(first.manager, true);
     RenderManager_setPaused(first.manager, false);
     await waitForFrameAfter(first, beforeQuickPause, const Duration(milliseconds: 400));
 
     await first.destroy();
-    final before = await second.renderedTicks();
+    final before = second.submittedFrameCount;
     await Future<void>.delayed(const Duration(milliseconds: 300));
-    check(await second.renderedTicks() > before, 'Destroying one engine stopped the other');
+    check(second.submittedFrameCount > before, 'Destroying one engine stopped the other');
     await second.destroy();
     final deadline = DateTime.now().add(const Duration(seconds: 5));
     while (_liveWorkers() != 0 && DateTime.now().isBefore(deadline)) {

@@ -46,6 +46,10 @@ EMSCRIPTEN_KEEPALIVE void RenderManager_removeAnimationManager(TRenderManager *t
     renderManager->removeAnimationManager(animationManager);
 }
 
+EMSCRIPTEN_KEEPALIVE uint64_t RenderManager_getSubmittedFrameCount(TRenderManager *renderManager) {
+    return reinterpret_cast<RenderManager *>(renderManager)->getSubmittedFrameCount();
+}
+
 EMSCRIPTEN_KEEPALIVE void RenderManager_render(TRenderManager *tRenderer, uint64_t frameTimeInNanos) {
     THERMION_ENGINE_API_GUARD;
     auto *renderManager = reinterpret_cast<RenderManager *>(tRenderer);
