@@ -265,11 +265,11 @@ Canvas selection is local to the executing `WebJobThread`. A scoped thread-local
 
 ### Dart → worker call pattern
 
-Every generated FFI binding that needs to touch Filament takes the `*_JobThread` shape — e.g. `Renderer_beginFrameJobThread(..., requestId, onComplete)`. The Dart side wraps these with `withVoidCallback` / `withPointerCallback` / etc., which:
+For void and boolean jobs, Dart uses `withVoidCallback` and `withBoolCallback`. Each helper reuses one callback and tracks pending requests by ID.
 
-1. Register a callback port keyed by a fresh `requestId`.
-2. Call the `*_JobThread` FFI function. The C wrapper packages the target call + a capture of `(requestId, onComplete)` into a `std::packaged_task`, pushes it onto `JobThread::_tasks`, and returns immediately.
-3. Dart awaits the completer associated with `requestId`.
+1. The helper assigns a fresh `requestId` and stores a completer for that ID.
+2. Dart passes the ID and the shared callback to a function such as `Renderer_beginFrameJobThread(..., requestId, onComplete)`. The C wrapper queues the work on the job thread and returns immediately.
+3. The worker reports completion with the same ID and, for a boolean job, the result. The helper removes the matching completer and resolves its future, even when jobs finish out of order.
 
 On the worker, `WebJobThread::pumpTasks()` drains queued commands until the queue is empty or the 2 ms budget expires between commands. It then invokes the installed backend-flush callback and yields before another batch. A single command or the flush can take longer than 2 ms. Completions are posted asynchronously through the module-lifetime callback queue. Drawing can run between batches, so a sequence of queued commands can span frames.
 
