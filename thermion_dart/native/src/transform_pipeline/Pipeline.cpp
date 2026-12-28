@@ -89,11 +89,15 @@ namespace thermion::plugin::input {
     }
 
     void Pipeline::setEngine(filament::Engine* engine) {
-        bool g_pipeline_registered = thermion::plugin::RegisterPlugin(
-        "InputHandlerPipeline", this);
-        TRACE("[Pipeline] REGISTERED!");
+        if (engine && mEngine == engine) return;
+        // The input pipeline is a singleton. Detach before clearing the old
+        // executors so a later tick or teardown cannot touch the new owner.
+        if (mEngine && !UnregisterPlugin(mEngine, this)) return;
+        if (mEngine || !engine) cleanup();
+        if (!engine) return;
+
         mEngine = engine;
-        TRACE("[Pipeline] Engine set for pipeline (calculator and event manager don't need engine)");
+        if (!RegisterPlugin(engine, getName(), this)) mEngine = nullptr;
     }
 
     void Pipeline::registerMovementIntentExecutor(MovementIntentExecutor* executor) {

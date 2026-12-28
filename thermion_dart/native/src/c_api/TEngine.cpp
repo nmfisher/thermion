@@ -23,6 +23,7 @@
 #endif
 
 #include "c_api/TEngine.h"
+#include "PluginAPI.hpp"
 #include "c_api/TMaterialPackage.h"
 
 #include <filament/Camera.h>
@@ -172,6 +173,7 @@ namespace thermion
         EMSCRIPTEN_KEEPALIVE void Engine_destroy(TEngine *tEngine) {
             THERMION_ENGINE_API_GUARD;
             auto *engine = reinterpret_cast<Engine *>(tEngine);
+            thermion::plugin::CleanupPlugins(engine);
             Engine::destroy(engine);
             TRACE("Engine destroyed");
         }

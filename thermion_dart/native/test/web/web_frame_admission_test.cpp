@@ -1,4 +1,5 @@
 #include "rendering/RenderManager.hpp"
+#include "Plugin.hpp"
 
 #include <filament/RenderTarget.h>
 #include <filament/Texture.h>
@@ -33,7 +34,11 @@ struct Renderer : filament::Renderer {
     filament::SwapChain* active = nullptr;
     std::vector<std::pair<uint64_t, SkipFrameHint>> skips;
 };
-unsigned pluginUpdates = 0;
+struct CountingPlugin final : thermion::plugin::Plugin {
+    void update(uint64_t) override { ++updates; }
+    const char* getName() const override { return "test"; }
+    unsigned updates = 0;
+};
 }
 
 namespace filament {
@@ -97,11 +102,13 @@ void panic(const char*, const char*, int, const char*) noexcept { std::abort(); 
 
 namespace thermion {
 void AnimationManager::update(uint64_t) {}
-namespace plugin { void UpdatePlugins(uint64_t) { ++test::pluginUpdates; } }
 }
 
 int main() {
     constexpr uint64_t timestamp = 123456789;
+    test::Engine other;
+    test::CountingPlugin otherPlugin;
+    thermion::plugin::RegisterPlugin(&other, "test", &otherPlugin);
     auto run = [&](std::vector<bool> results, bool accepted) {
         test::Engine engine;
         test::Renderer renderer;
@@ -110,7 +117,8 @@ int main() {
         thermion::RenderManager manager(&engine, &renderer);
         filament::View* views[] = {&view};
         manager.setRenderable(&chain, views, 1);
-        const auto updates = test::pluginUpdates;
+        test::CountingPlugin plugin;
+        thermion::plugin::RegisterPlugin(&engine, "test", &plugin);
         check(manager.tick(timestamp) == accepted, "wrong admission result");
         check(manager.getSubmittedFrameCount() == (accepted ? 1u : 0u),
               "only a successful tick should advance the frame count");
@@ -118,13 +126,14 @@ int main() {
         check(chain.next == chain.results.size(), "expected attempts were skipped");
         check(renderer.draws.size() == (accepted ? 1u : 0u), "wrong draw count");
         check(renderer.submissions.size() == renderer.draws.size(), "wrong submission count");
-        check(test::pluginUpdates == updates + 1, "retry repeated plugin updates");
+        check(plugin.updates == 1, "retry repeated plugin updates");
         check(engine.executions == 1 && engine.pumps == 1,
               "retry added an execute or repeated the end-of-tick drain");
         for (const auto& attempt : renderer.attempts) {
             check(attempt.first == &chain && attempt.second == timestamp,
                   "retry changed swapchain or timestamp");
         }
+        thermion::plugin::CleanupPlugins(&engine);
     };
     run({true}, true);
     run({false, true}, true);
@@ -138,7 +147,8 @@ int main() {
     filament::View* views[] = {&view};
     manager.setRenderable(&ready, views, 1);
     manager.setRenderable(&stale, views, 1);
-    const auto updates = test::pluginUpdates;
+    test::CountingPlugin plugin;
+    thermion::plugin::RegisterPlugin(&engine, "test", &plugin);
     check(manager.tick(timestamp), "both swapchains were rejected");
     check(manager.getSubmittedFrameCount() == 1, "two swapchains should count as one frame");
     check(renderer.attempts.size() == 3 && renderer.attempts[0].first == &ready &&
@@ -146,7 +156,7 @@ int main() {
           "retry resubmitted a previously accepted swapchain");
     check(renderer.draws == std::vector<filament::SwapChain*>({&ready, &stale}) &&
           renderer.submissions == renderer.draws, "swapchains were not submitted once each");
-    check(test::pluginUpdates == updates + 1 && engine.executions == 1,
+    check(plugin.updates == 1 && engine.executions == 1,
           "multiple swapchains repeated updates or backend execution");
     using Hint = filament::Renderer::SkipFrameHint;
     manager.setTargetFps(30);
@@ -161,7 +171,7 @@ int main() {
     check(!manager.tick(timestamp + 24000000), "second paused tick rendered");
     check(renderer.skips.size() == 2 && renderer.skips[1].second == Hint::RECLAIM_MEMORY,
           "pause must request eviction exactly once");
-    check(engine.executions == 5 && engine.pumps == 5 && test::pluginUpdates == updates + 2,
+    check(engine.executions == 5 && engine.pumps == 5 && plugin.updates == 2,
           "skips must drain commands without updating plugins");
     check(manager.getSubmittedFrameCount() == 2, "skip advanced the submitted frame count");
     manager.setPaused(false);
@@ -169,5 +179,8 @@ int main() {
     stale.results.push_back(true);
     check(manager.tick(timestamp + 25000000), "resume must reset the FPS gate");
     check(manager.getSubmittedFrameCount() == 3, "resume should submit one more frame");
+    check(otherPlugin.updates == 0, "a tick updated another engine's plugin");
+    thermion::plugin::CleanupPlugins(&engine);
+    thermion::plugin::CleanupPlugins(&other);
     std::puts("PASS: production render loop bounds admission retries and updates once");
 }
