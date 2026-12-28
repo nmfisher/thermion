@@ -56,6 +56,11 @@ namespace thermion
                     mTransformManager(transformManager), mRenderableManager(renderableManager) {};
             ~BoneAnimationComponentManager() {};
             
+            bool hasActiveAnimations(utils::Entity entity) const {
+                const auto instance = getInstance(entity);
+                return instance && !elementAt<0>(instance).animations.empty();
+            }
+
             void addAnimationComponent(SceneAsset *target);
             void removeAnimationComponent(SceneAsset *target);
             void update(uint64_t frameTimeInNanos); 

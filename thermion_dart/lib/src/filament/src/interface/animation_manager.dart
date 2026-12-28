@@ -18,10 +18,9 @@ import 'package:thermion_dart/thermion_dart.dart';
 //
 // The (Dart) AnimationManager class is a thin wrapper over the C++ class.
 abstract class AnimationManager<T> extends NativeHandle<T> {
-  // Adds a glTF animation component to [asset]. These are added at the asset
-  // level (rather than entity) because the underlying animator drives the
-  // entire FilamentInstance, rather than individual entities.
-  // Returns true if successful, false otherwise
+  /// Registers [asset] for glTF playback. Playing a clip also registers it.
+  /// If you edit joint transforms directly, call [updateBoneMatrices] after
+  /// the edits, even if you have already registered the asset.
   Future<bool> addGltfAnimationComponent(ThermionAsset asset);
 
   // Removes the glTF animation component from [asset].
@@ -177,10 +176,9 @@ abstract class AnimationManager<T> extends NativeHandle<T> {
   // floats), or empty list if not found
   Future<List<double>> getInverseBindMatrix(ThermionAsset asset, int skinIndex, int boneIndex);
 
-  // Calls [updateBoneMatrices] on the Animator instance for the
-  // FilamentInstance (which uses the local bone transform and the inverse bind
-  // matrix to set the bone matrix). [asset] The asset to update. This must be
-  // an instance. Returns true if successful, false otherwise
+  /// Applies the current joint transforms to the mesh. Call this once
+  /// after editing one or more joints directly. For a glTF owner asset,
+  /// this updates its first instance.
   Future<bool> updateBoneMatrices(ThermionAsset asset);
 
   // Resets [asset] to its rest pose.

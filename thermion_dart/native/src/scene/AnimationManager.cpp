@@ -375,7 +375,7 @@ namespace thermion
         // clips last would clobber runtime animations every frame.
         for (auto *tickable : mTickables)
         {
-            tickable->update(frameTimeInNanos);
+            tickable->update(frameTimeInNanos, *mBoneAnimationComponentManager);
         }
         mMorphAnimationComponentManager->update(frameTimeInNanos);
         mBoneAnimationComponentManager->update(frameTimeInNanos);

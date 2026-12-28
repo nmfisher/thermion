@@ -79,7 +79,7 @@ namespace thermion
             void removeGltfAnimation(FilamentInstance *target, int index);
             void setGltfAnimationTime(FilamentInstance *target, int animationIndex, float timeInSeconds);
             float getGltfAnimationDuration(FilamentInstance *target, int animationIndex);
-            void update(uint64_t frameTimeInNanos) override;
+            void update(uint64_t frameTimeInNanos, const BoneAnimationComponentManager& bones) override;
 
         private:
             std::mutex mMutex;
