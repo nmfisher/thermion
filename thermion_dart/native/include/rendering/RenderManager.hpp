@@ -70,7 +70,10 @@ namespace thermion
         }
         ~RenderManager();
 
-        static uint64_t getRenderedFrameCount();
+        /// Count passes that submitted at least one swapchain for this manager.
+        uint64_t getSubmittedFrameCount() const {
+            return mSubmittedFrameCount.load(std::memory_order_relaxed);
+        }
 
         /// Synchronously render every attached swapchain's views in one pass.
         /// Used by the native path, where Dart awaits a queued task that
@@ -128,10 +131,6 @@ namespace thermion
         // Main-thread web mode renders explicitly and does not start a loop.
         void startFrameLoop();
         void stopFrameLoop();
-
-        /// Count ticks that actually submitted a frame. Read on the engine thread.
-        /// Filament frame IDs also advance on skipped refreshes.
-        uint32_t renderedTickCount() const { return mRenderedTicks; }
 #endif
 
         /// Web worker mode: called by this manager's browser animation callback.
@@ -169,7 +168,6 @@ namespace thermion
         void stopCapturePump();
         // Accessed only on the engine's thread.
         long mCapturePumpTimer = -1;
-        uint32_t mRenderedTicks = 0;
 #endif
 #if defined(__EMSCRIPTEN__) && !defined(THERMION_WEB_MAIN_THREAD)
         static bool onAnimationFrame(double timestamp, void* manager);
@@ -182,6 +180,8 @@ namespace thermion
         double mNextFrameTimeMs = 0;
 #endif
         std::shared_ptr<CapturePumpState> mCapturePumpState = std::make_shared<CapturePumpState>();
+        // Dart can sample the count from another thread without reading any other render state.
+        std::atomic<uint64_t> mSubmittedFrameCount{0};
         std::atomic<int> mTargetFps{0};
         // Only tick() accesses the FPS gate. Pause requests set this flag.
         std::atomic<bool> mResetFrameRateGate{false};

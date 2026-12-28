@@ -221,8 +221,13 @@ class FFIRenderManager extends RenderManager<Pointer<TRenderManager>> {
 
   FFIRenderManager(this.pointer, this.app);
 
+  bool _destroyStarted = false;
+
   @override
-  int get renderedFrameCount => RenderManager_getRenderedFrameCount().toInt();
+  int get submittedFrameCount {
+    if (_destroyStarted) throw StateError('Cannot sample a destroyed RenderManager');
+    return RenderManager_getSubmittedFrameCount(pointer).toInt();
+  }
 
   /// Per-engine view/swapchain attachment state.
   ///
@@ -407,6 +412,8 @@ class FFIRenderManager extends RenderManager<Pointer<TRenderManager>> {
 
   @override
   Future<void> destroy() => _serialize(() async {
+    // A timer can sample the counter while the worker is freeing the manager.
+    _destroyStarted = true;
     await withVoidCallback((requestId, callback) {
       RenderManager_destroyJobThread(app.jobThreadHandle, pointer, requestId, callback);
     });

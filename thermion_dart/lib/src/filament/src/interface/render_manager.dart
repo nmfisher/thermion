@@ -66,15 +66,27 @@ class ViewAttachment {
 /// that mutate attachment state are asynchronous because the updated view
 /// lists must be synchronized with the render thread.
 abstract class RenderManager<T> extends NativeHandle<T> {
-  /// Cumulative count of render passes that submitted at least one swapchain.
+  /// Number of frames submitted by this manager since it was created.
   ///
-  /// Shared by all managers in the process (or WebAssembly module), starting
-  /// at zero when the library loads. Each successful [render] or web worker
-  /// tick adds one, regardless of the number of views or swapchains rendered.
-  /// Skipped frames, capture calls, and standalone view renders do not count.
-  /// This records CPU frame submission, not GPU completion or presentation.
-  /// Sample differences over time to measure the actual render rate.
-  int get renderedFrameCount;
+  /// Starts at zero. Each [render] pass or web worker tick that submits at
+  /// least one swapchain adds one, regardless of the number of views or
+  /// swapchains. Skipped passes, captures and standalone view renders are
+  /// excluded. Submission does not guarantee GPU completion or presentation.
+  ///
+  /// Reading the count once teardown begins throws a [StateError].
+  ///
+  /// To measure submitted frames per second, sample the same live manager
+  /// twice while the app is rendering.
+  ///
+  /// ```dart
+  /// final manager = app.renderManager;
+  /// final before = manager.submittedFrameCount;
+  /// final elapsed = Stopwatch()..start();
+  /// await Future<void>.delayed(const Duration(seconds: 1));
+  /// final submitted = manager.submittedFrameCount - before;
+  /// final fps = submitted * Duration.microsecondsPerSecond / elapsed.elapsedMicroseconds;
+  /// ```
+  int get submittedFrameCount;
 
   /// Associates [view] with [swapChain] for future calls to [render].
   ///

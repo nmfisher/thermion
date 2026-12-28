@@ -112,6 +112,8 @@ int main() {
         manager.setRenderable(&chain, views, 1);
         const auto updates = test::pluginUpdates;
         check(manager.tick(timestamp) == accepted, "wrong admission result");
+        check(manager.getSubmittedFrameCount() == (accepted ? 1u : 0u),
+              "only a successful tick should advance the frame count");
         check(renderer.skips.empty(), "beginFrame already handled admission");
         check(chain.next == chain.results.size(), "expected attempts were skipped");
         check(renderer.draws.size() == (accepted ? 1u : 0u), "wrong draw count");
@@ -138,6 +140,7 @@ int main() {
     manager.setRenderable(&stale, views, 1);
     const auto updates = test::pluginUpdates;
     check(manager.tick(timestamp), "both swapchains were rejected");
+    check(manager.getSubmittedFrameCount() == 1, "two swapchains should count as one frame");
     check(renderer.attempts.size() == 3 && renderer.attempts[0].first == &ready &&
           renderer.attempts[1].first == &stale && renderer.attempts[2].first == &stale,
           "retry resubmitted a previously accepted swapchain");
@@ -160,10 +163,11 @@ int main() {
           "pause must request eviction exactly once");
     check(engine.executions == 5 && engine.pumps == 5 && test::pluginUpdates == updates + 2,
           "skips must drain commands without updating plugins");
-    check(manager.renderedTickCount() == 2, "skip advanced the rendered tick counter");
+    check(manager.getSubmittedFrameCount() == 2, "skip advanced the submitted frame count");
     manager.setPaused(false);
     ready.results.push_back(true);
     stale.results.push_back(true);
     check(manager.tick(timestamp + 25000000), "resume must reset the FPS gate");
+    check(manager.getSubmittedFrameCount() == 3, "resume should submit one more frame");
     std::puts("PASS: production render loop bounds admission retries and updates once");
 }

@@ -609,6 +609,9 @@ class _FakeRenderManager extends RenderManager<Pointer<TRenderManager>> {
   Pointer<TRenderManager> getNativeHandle() => _handle;
 
   @override
+  int get submittedFrameCount => 0;
+
+  @override
   Future attach(View view, SwapChain swapChain, {int renderOrder = 0}) async {
     attachCalls.add((view, swapChain, renderOrder));
     _state.attach(view, swapChain.getNativeHandle(), renderOrder: renderOrder);

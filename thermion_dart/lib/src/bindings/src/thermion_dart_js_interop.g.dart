@@ -1639,7 +1639,7 @@ extension type GeneratedBindings(NativeLibrary _) implements JSObject {
     Pointer<TJobThread> jobThread,
     Pointer<TRenderManager> tRenderManager,
   );
-  external JSBigInt _RenderManager_getRenderedFrameCount();
+  external JSBigInt _RenderManager_getSubmittedFrameCount(Pointer<TRenderManager> renderManager);
   external void _RenderManager_removeAnimationManager(
     Pointer<TRenderManager> tRenderer,
     Pointer<TAnimationManager> tAnimationManager,
@@ -7402,8 +7402,8 @@ void RenderManager_detachFromJobThread(Pointer<TJobThread> jobThread, Pointer<TR
   return result;
 }
 
-BigInt RenderManager_getRenderedFrameCount() {
-  final result = GeneratedBindings.instance._RenderManager_getRenderedFrameCount();
+BigInt RenderManager_getSubmittedFrameCount(Pointer<TRenderManager> renderManager) {
+  final result = GeneratedBindings.instance._RenderManager_getSubmittedFrameCount(renderManager.cast());
   return bigIntasUintN(64, result).toDart;
 }
 

@@ -48,16 +48,6 @@
 namespace thermion
 {
 
-  namespace
-  {
-    std::atomic<uint64_t> renderedFrameCount{0};
-  }
-
-  uint64_t RenderManager::getRenderedFrameCount()
-  {
-    return renderedFrameCount.load(std::memory_order_relaxed);
-  }
-
   using namespace filament;
   using namespace filament::math;
   using namespace utils;
@@ -520,7 +510,7 @@ namespace thermion
       }
     }
     if (rendered) {
-      renderedFrameCount.fetch_add(1, std::memory_order_relaxed);
+      mSubmittedFrameCount.fetch_add(1, std::memory_order_relaxed);
     }
     return rendered;
   }
@@ -590,9 +580,7 @@ namespace thermion
     // Without a rendered frame there is no endFrame() to submit uploads.
     // Submit them before draining the backend, then deliver their release
     // callbacks even when no visible frame was rendered.
-    if (anyRendered) {
-      ++mRenderedTicks;
-    } else {
+    if (!anyRendered) {
       mEngine->flush();
     }
     mEngine->execute();
@@ -602,7 +590,7 @@ namespace thermion
 #endif
 
     if (anyRendered) {
-      renderedFrameCount.fetch_add(1, std::memory_order_relaxed);
+      mSubmittedFrameCount.fetch_add(1, std::memory_order_relaxed);
     }
     return anyRendered;
   }

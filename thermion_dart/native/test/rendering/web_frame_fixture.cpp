@@ -73,12 +73,10 @@ EMSCRIPTEN_KEEPALIVE void WebTest_attachScene(TJobThread *jobThread, filament::E
     });
 }
 
-EMSCRIPTEN_KEEPALIVE void WebTest_renderedTicks(TJobThread *jobThread, RenderManager* manager,
-        void (*done)(uint32_t)) {
+EMSCRIPTEN_KEEPALIVE void WebTest_waitForWorker(TJobThread *jobThread, uint32_t id, void (*done)(uint32_t)) {
     auto* rt = reinterpret_cast<JobThread*>(jobThread);
     rt->addDetachedTask([=] {
-        const auto latest = manager->renderedTickCount();
-        rt->dispatchCallback([=] { done(latest); });
+        rt->dispatchCallback([=] { done(id); });
     });
 }
 

@@ -180,8 +180,12 @@ void main() {
 
       // Views 0..9 should all render in one RenderManager.render() pass
       // (previously views 8 and 9 were silently dropped by numViewAttachments = 8).
+      final before = app.renderManager.submittedFrameCount;
       final submitted = await app.render();
-      if (!FILAMENT_WASM) expect(submitted, isTrue);
+      if (!FILAMENT_WASM) {
+        expect(submitted, isTrue);
+        expect(app.renderManager.submittedFrameCount, before + 1);
+      }
 
       final viewColors = <(int r, int g, int b, int a)>[];
       for (int i = 0; i < viewCount; i++) {

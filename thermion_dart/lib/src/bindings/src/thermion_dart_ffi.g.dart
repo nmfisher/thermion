@@ -3310,8 +3310,8 @@ external void RenderManager_detachFromJobThread(
   ffi.Pointer<TRenderManager> tRenderManager,
 );
 
-@ffi.Native<ffi.Uint64 Function()>(isLeaf: true)
-external int RenderManager_getRenderedFrameCount();
+@ffi.Native<ffi.Uint64 Function(ffi.Pointer<TRenderManager>)>(isLeaf: true)
+external int RenderManager_getSubmittedFrameCount(ffi.Pointer<TRenderManager> renderManager);
 
 @ffi.Native<ffi.Void Function(ffi.Pointer<TRenderManager>, ffi.Pointer<TAnimationManager>)>(isLeaf: true)
 external void RenderManager_removeAnimationManager(

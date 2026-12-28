@@ -13,8 +13,8 @@ extern "C"
 	EMSCRIPTEN_KEEPALIVE void RenderManager_addAnimationManager(TRenderManager *tRenderer, TAnimationManager *tAnimationManager);
 	EMSCRIPTEN_KEEPALIVE void RenderManager_removeAnimationManager(TRenderManager *tRenderer, TAnimationManager *tAnimationManager);
 	
-	// Process-wide count of render/tick passes that rendered at least one swapchain.
-	EMSCRIPTEN_KEEPALIVE uint64_t RenderManager_getRenderedFrameCount(void);
+	// Count this manager's render passes or worker ticks that submitted at least one swapchain.
+	EMSCRIPTEN_KEEPALIVE uint64_t RenderManager_getSubmittedFrameCount(TRenderManager *renderManager);
 	EMSCRIPTEN_KEEPALIVE void RenderManager_render(TRenderManager *tRenderer, uint64_t frameTimeInNanos);
 	EMSCRIPTEN_KEEPALIVE void RenderManager_setRenderable(TRenderManager *tRenderer, TSwapChain *swapChain, TView **views, uint8_t numViews);
 	EMSCRIPTEN_KEEPALIVE void RenderManager_removeSwapChain(TRenderManager *tRenderer, TSwapChain *swapChain);
