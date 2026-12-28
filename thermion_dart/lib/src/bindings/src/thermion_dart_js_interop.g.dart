@@ -1679,7 +1679,7 @@ extension type GeneratedBindings(NativeLibrary _) implements JSObject {
     Pointer<TJobThread> jobThread,
     Pointer<TRenderManager> manager,
     JSBigInt frameTimeInNanos,
-    Pointer<TView> reportForView,
+    Pointer<TView> viewToCheckForSubmission,
     int requestId,
     Pointer<NativeFunction<void Function(int requestId, bool submitted)>> onComplete,
   );
@@ -7458,7 +7458,7 @@ void RenderManager_renderWithSubmissionResultJobThread(
   Pointer<TJobThread> jobThread,
   Pointer<TRenderManager> manager,
   BigInt frameTimeInNanos,
-  Pointer<TView> reportForView,
+  Pointer<TView> viewToCheckForSubmission,
   int requestId,
   Pointer<NativeFunction<void Function(int requestId, bool submitted)>> onComplete,
 ) {
@@ -7466,7 +7466,7 @@ void RenderManager_renderWithSubmissionResultJobThread(
     jobThread.cast(),
     manager.cast(),
     frameTimeInNanos.toJSBigInt,
-    reportForView.cast(),
+    viewToCheckForSubmission.cast(),
     requestId,
     onComplete.cast(),
   );

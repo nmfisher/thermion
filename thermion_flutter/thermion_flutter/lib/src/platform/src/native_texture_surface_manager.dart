@@ -610,11 +610,11 @@ class NativeTextureSurfaceManager {
   ) async {
     for (var attempt = 1; ; attempt++) {
       if (!_isRenderable(app, view)) return false;
-      final submitted = app is FFIFilamentApp
-          ? await app.render(reportForView: view)
+      final viewWasSubmitted = app is FFIFilamentApp
+          ? await app.render(checkSubmissionFor: view)
           : await app.render();
       // Preserve compatibility with implementations that report no result.
-      if (submitted != false) return true;
+      if (viewWasSubmitted != false) return true;
       if (attempt >= _primingAttempts) return false;
       await Future<void>.delayed(_primingRetryDelay);
     }

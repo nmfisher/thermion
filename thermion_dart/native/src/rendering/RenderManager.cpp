@@ -436,7 +436,7 @@ namespace thermion
     return numRendered > 0;
   }
 
-  bool RenderManager::render(uint64_t frameTimeInNanos, const View *reportForView)
+  bool RenderManager::render(uint64_t frameTimeInNanos, const View *viewToCheckForSubmission)
   {
     auto startTime = std::chrono::high_resolution_clock::now();
 
@@ -455,8 +455,8 @@ namespace thermion
         // The mutex still protects the exact set of views drawn on this
         // admitted swapchain. A paused view is absent from this list.
         const auto &views = mViewAttachments[i].views;
-        rendered = rendered || !reportForView || std::any_of(views.begin(), views.end(),
-            [reportForView](const auto &slot) { return slot.view == reportForView; });
+        rendered = rendered || !viewToCheckForSubmission || std::any_of(views.begin(), views.end(),
+            [viewToCheckForSubmission](const auto &slot) { return slot.view == viewToCheckForSubmission; });
       } else if (mViewAttachments[i].swapChain) {
         skippedCount++;
       }

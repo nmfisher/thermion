@@ -73,9 +73,9 @@ namespace thermion
         /// Synchronously render every attached swapchain's views in one pass.
         /// Used by the native path, where Dart awaits a queued task that
         /// invokes this directly.
-        /// By default, report whether any view was submitted. With reportForView,
-        /// report only that view's submission while still drawing the full pass.
-        bool render(uint64_t frameTimeInNanos, const View *reportForView = nullptr);
+        /// Return whether the pass submitted viewToCheckForSubmission, or
+        /// any view if null. The draw list is unchanged in either case.
+        bool render(uint64_t frameTimeInNanos, const View *viewToCheckForSubmission = nullptr);
 
         /// Atomically run beginFrame -> render -> readPixels -> endFrame on the
         /// provided swapchain while holding mMutex. Returns false without invoking

@@ -180,7 +180,7 @@ extern "C"
     }
 
   EMSCRIPTEN_KEEPALIVE void RenderManager_renderWithSubmissionResultJobThread(TJobThread *jobThread,
-      TRenderManager *tRenderManager, uint64_t frameTimeInNanos, TView *reportForView, uint32_t requestId,
+      TRenderManager *tRenderManager, uint64_t frameTimeInNanos, TView *viewToCheckForSubmission, uint32_t requestId,
       void (*onComplete)(uint32_t requestId, bool submitted))
   {
 #ifdef __EMSCRIPTEN__
@@ -193,7 +193,7 @@ extern "C"
       auto startedAt = std::chrono::steady_clock::now();
       float queueMs = std::chrono::duration_cast<std::chrono::nanoseconds>(startedAt - queuedAt).count() / 1e6f;
       const bool submitted = reinterpret_cast<RenderManager*>(tRenderManager)->render(
-          frameTimeInNanos, reinterpret_cast<const filament::View*>(reportForView));
+          frameTimeInNanos, reinterpret_cast<const filament::View*>(viewToCheckForSubmission));
       static thread_local int cbCount = 0;
       cbCount++;
       if (queueMs > 5.0f) {

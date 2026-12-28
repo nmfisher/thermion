@@ -3399,7 +3399,7 @@ external void RenderManager_renderWithSubmissionResultJobThread(
   ffi.Pointer<TJobThread> jobThread,
   ffi.Pointer<TRenderManager> manager,
   int frameTimeInNanos,
-  ffi.Pointer<TView> reportForView,
+  ffi.Pointer<TView> viewToCheckForSubmission,
   int requestId,
   ffi.Pointer<ffi.NativeFunction<ffi.Void Function(ffi.Uint32 requestId, ffi.Bool submitted)>> onComplete,
 );

@@ -1289,11 +1289,17 @@ class FFIFilamentApp extends FilamentApp<Pointer> {
     return (_hooksIdle ??= Completer<void>()).future;
   }
 
-  /// Runs the full pass. On native platforms [reportForView] restricts
-  /// the submission result to that view, even if another view rendered.
-  /// Web keeps its existing scheduling behavior and returns null.
+  /// Runs a full render pass. On native platforms the result is `true`
+  /// if any view was submitted, or `false` if the pass submitted nothing.
+  ///
+  /// Pass [checkSubmissionFor] to ask whether a specific view was submitted.
+  /// All enabled views still participate in the pass. For example,
+  /// `render(checkSubmissionFor: pausedView)` returns `false` even when
+  /// another view renders successfully.
+  ///
+  /// Web keeps its existing scheduling behavior and returns `null`.
   @override
-  Future<bool?> render({int? frameTimeInNanos, View? reportForView}) async {
+  Future<bool?> render({int? frameTimeInNanos, View? checkSubmissionFor}) async {
     if (_hooks.isNotEmpty) {
       final pass = Object();
       _activeHookPasses.add(pass);
@@ -1319,7 +1325,7 @@ class FFIFilamentApp extends FilamentApp<Pointer> {
 
     final manager = renderManager;
     if (manager is FFIRenderManager) {
-      return manager.render(frameTimeInNanos: frameTimeInNanos, reportForView: reportForView);
+      return manager.render(frameTimeInNanos: frameTimeInNanos, checkSubmissionFor: checkSubmissionFor);
     }
     return await manager.render(frameTimeInNanos: frameTimeInNanos) as bool?;
   }

@@ -199,10 +199,10 @@ void main() {
       if (!FILAMENT_WASM) {
         // Nine other views still draw. Their success cannot prime view 0.
         await app.renderManager.setRenderable(views.first, false);
-        expect(await app.render(reportForView: views.first), isFalse);
+        expect(await app.render(checkSubmissionFor: views.first), isFalse);
         await app.renderManager.setRenderable(views.first, true);
         await withVoidCallback((id, cb) => Engine_flushAndWaitJobThread(app.jobThreadHandle, app.engine, id, cb));
-        expect(await app.render(reportForView: views.first), isTrue);
+        expect(await app.render(checkSubmissionFor: views.first), isTrue);
       }
 
       // Verify setAttachments atomically updates the swapchain to only views 8 & 9.
