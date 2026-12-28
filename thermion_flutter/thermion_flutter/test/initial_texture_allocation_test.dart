@@ -57,6 +57,41 @@ void main() {
     expect(plugin.calls, ['create 100', 'resize 200']);
   });
 
+  testWidgets('returning to the current size cancels a pending resize', (
+    tester,
+  ) async {
+    plugin.initialTextureCompleter.complete(_Texture(100));
+    await tester.pumpWidget(surface(100));
+    await tester.pump();
+
+    await tester.pumpWidget(surface(200));
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.pumpWidget(surface(100));
+    await tester.pump(const Duration(milliseconds: 110));
+    expect(plugin.calls, ['create 100']);
+
+    await tester.pumpWidget(surface(200));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(plugin.calls, ['create 100', 'resize 200']);
+  });
+
+  testWidgets('zero size cancels a resize queued behind creation', (
+    tester,
+  ) async {
+    await tester.pumpWidget(surface(100));
+    await tester.pumpWidget(surface(200));
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pumpWidget(surface(0));
+
+    plugin.initialTextureCompleter.complete(_Texture(100));
+    await tester.pump();
+    expect(plugin.calls, ['create 100']);
+
+    await tester.pumpWidget(surface(200));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(plugin.calls, ['create 100', 'resize 200']);
+  });
+
   testWidgets('keeps a resize requested while the first create is pending', (
     tester,
   ) async {

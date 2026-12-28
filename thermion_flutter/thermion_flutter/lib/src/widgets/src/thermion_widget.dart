@@ -221,7 +221,7 @@ class _ThermionWidgetInternalState extends State<ThermionWidgetInternal> {
   // later layout can retry if the platform returned no texture.
   _TextureSize? _initialAllocationSize;
   _TextureSize? _currentSize; // Size of the published texture.
-  _TextureSize? _requestedSize; // Latest size scheduled for allocation.
+  _TextureSize? _requestedSize; // Latest layout, including zero size.
 
   Future<void> _textureOperations = Future<void>.value();
 
@@ -269,11 +269,15 @@ class _ThermionWidgetInternalState extends State<ThermionWidgetInternal> {
         var width = (constraints.maxWidth * dpr).ceil();
         var height = (constraints.maxHeight * dpr).ceil();
 
+        // Even a layout that needs no allocation supersedes the previous
+        // timer and any resize already queued behind texture creation.
+        final size = (width: width, height: height);
+        _requestedSize = size;
+        _debounceTimer?.cancel();
         if (width == 0 || height == 0) {
           return const SizedBox.shrink();
         }
 
-        final size = (width: width, height: height);
         if (size != _currentSize) _scheduleTextureAllocation(size);
 
         // Keep showing the old texture during debounce
@@ -295,8 +299,6 @@ class _ThermionWidgetInternalState extends State<ThermionWidgetInternal> {
   }
 
   void _scheduleTextureAllocation(_TextureSize size) {
-    _requestedSize = size;
-    _debounceTimer?.cancel();
     if (_texture == null && _initialAllocationSize == null) {
       _initialAllocationSize = size;
       _enqueueTextureAllocation(size);
