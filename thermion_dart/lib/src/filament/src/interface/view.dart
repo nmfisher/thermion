@@ -83,6 +83,7 @@ class TemporalAntiAliasingOptions {
     this.boxType = TaaBoxType.AABB,
     this.boxClipping = TaaBoxClipping.ACCURATE,
     this.jitterPattern = TaaJitterPattern.HALTON_23_X16,
+    this.upscaling = 1.0,
     this.depthDisocclusion = false,
   });
 
@@ -105,6 +106,11 @@ class TemporalAntiAliasingOptions {
 
   /// Sub-pixel jitter pattern.
   final TaaJitterPattern jitterPattern;
+
+  /// Temporal upscaling factor. At 1.0 TAA runs at native resolution.
+  /// Values above 1.0 replace dynamic resolution while TAA is active.
+  /// Pair with [TaaJitterPattern.HALTON_23_SCALED] to adapt the sample count.
+  final double upscaling;
 
   /// Compare previous-frame depth to reject stale colour on newly exposed surfaces.
   final bool depthDisocclusion;
@@ -132,7 +138,17 @@ enum TaaBoxClipping {
 }
 
 /// Mirrors `filament::TemporalAntiAliasingOptions::JitterPattern` (order matters).
-enum TaaJitterPattern { RGSS_X4, UNIFORM_HELIX_X4, HALTON_23_X8, HALTON_23_X16, HALTON_23_X32 }
+enum TaaJitterPattern {
+  RGSS_X4,
+  UNIFORM_HELIX_X4,
+  HALTON_23_X8,
+  HALTON_23_X16,
+  HALTON_23_X32,
+
+  /// Scales the Halton cycle with the square of the temporal upscaling
+  /// factor, from 8 samples at native resolution up to 128.
+  HALTON_23_SCALED,
+}
 
 class SsctOptions {
   final double lightConeRad;

@@ -195,6 +195,7 @@ class FFIView extends View<Pointer<TView>> {
     tOptions.boxType = options.boxType.index;
     tOptions.boxClipping = options.boxClipping.index;
     tOptions.jitterPattern = options.jitterPattern.index;
+    tOptions.upscaling = options.upscaling;
     tOptions.depthDisocclusion = options.depthDisocclusion;
     await withVoidCallback(
       (requestId, cb) =>
@@ -214,6 +215,7 @@ class FFIView extends View<Pointer<TView>> {
       boxType: TaaBoxType.values[tOptions.boxType],
       boxClipping: TaaBoxClipping.values[tOptions.boxClipping],
       jitterPattern: TaaJitterPattern.values[tOptions.jitterPattern],
+      upscaling: tOptions.upscaling,
       depthDisocclusion: tOptions.depthDisocclusion,
     );
   }
