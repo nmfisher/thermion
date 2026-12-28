@@ -431,6 +431,43 @@ jobs:
           cmake --build "$RUNNER_TEMP/thermion-web-tests" --parallel 2
           node "$RUNNER_TEMP/thermion-web-tests/web_upload_drain_test.js"
 
+      # WebGPU engine (backend: webgpu / hybrid; runs on the main thread using
+      # Filament's emdawnwebgpu port). native/web/CMakeLists.txt reads Filament
+      # libraries from lib/release, so we temporarily swap in the pinned
+      # web-webgpu/release archive and restore the WebGL2 tree on exit so the
+      # actions/cache post-step still caches the WebGL2 binaries.
+      - name: Compile web (WebGPU)
+        if: steps.changes.outputs.native-changed == 'true'
+        run: |
+          set -euo pipefail
+          WEB_ROOT="$GITHUB_WORKSPACE/thermion_dart/native/web"
+          filament_libs="$WEB_ROOT/lib/release"
+          restore_webgl2() {
+            if [ -d "$filament_libs.webgl2" ]; then
+              rm -rf "$filament_libs"
+              mv "$filament_libs.webgl2" "$filament_libs"
+            fi
+          }
+          trap restore_webgl2 EXIT
+          trap 'exit 130' INT
+          trap 'exit 143' TERM
+          FILAMENT_WEBGPU_URL="$(dart thermion_dart/tool/filament_artifact_url.dart web-webgpu release)"
+          archive="${RUNNER_TEMP:-/tmp}/filament-web-webgpu.zip"
+          if ! curl -fL --retry 3 --retry-all-errors -o "$archive" "$FILAMENT_WEBGPU_URL"; then
+            echo "::error::failed to fetch the Filament WebGPU web zip from $FILAMENT_WEBGPU_URL."
+            exit 1
+          fi
+          mv "$filament_libs" "$filament_libs.webgl2"
+          mkdir -p "$filament_libs"
+          unzip -oq "$archive" -d "$filament_libs"
+          if [ ! -f "$filament_libs/emdawnwebgpu_pkg/emdawnwebgpu.port.py" ]; then
+            echo "::error::the Filament WebGPU web artifact lacks emdawnwebgpu_pkg/emdawnwebgpu.port.py. Rebuild it with build-filament.yml before publishing engines."
+            exit 1
+          fi
+          emcmake cmake -S "$WEB_ROOT" -B "$WEB_ROOT/build-webgpu" \
+            -DCMAKE_BUILD_TYPE=Release -DTHERMION_ENABLE_WEBGPU=ON
+          cmake --build "$WEB_ROOT/build-webgpu" --parallel 2
+
       - name: Package and upload web artifacts to R2
         id: publish_web
         # web_publish is set by the triage job: develop/tag pushes (the
@@ -445,8 +482,22 @@ jobs:
           set -euo pipefail
           SHORT_SHA=$(git rev-parse --short HEAD)
           WEB_ROOT="$GITHUB_WORKSPACE/thermion_dart/native/web"
-          variants=("" "-main-thread" "-runtime-materials" "-main-thread-runtime-materials")
-          build_dirs=("build" "build-main-thread" "build-runtime-materials" "build-main-thread-runtime-materials")
+          variants=(
+            ""
+            "-main-thread"
+            "-runtime-materials"
+            "-main-thread-runtime-materials"
+            "-webgpu"
+            "-main-thread-webgpu"
+          )
+          build_dirs=(
+            "build"
+            "build-main-thread"
+            "build-runtime-materials"
+            "build-main-thread-runtime-materials"
+            "build-webgpu"
+            "build-webgpu"
+          )
           # Check the complete set before uploading or changing web.version.
           for build_dir in "${build_dirs[@]}"; do
             for file in thermion_dart.js thermion_dart.wasm; do
