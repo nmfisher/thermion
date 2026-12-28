@@ -1397,6 +1397,11 @@ Future<UserMaterialsResult> compileUserMaterials({
         onLog: onLog,
       );
     }
+
+    // outputDir holds the published materials. batchDir collects the files
+    // rebuilt in this run and the new manifest. If any material fails to
+    // compile, we discard the batch and leave the published files untouched.
+    // Keep batchDir under outputDir so publication can rename files on the same drive.
     final batchDir = outputDir.createTempSync(materialStagingPrefix);
     try {
       final written = <String, List<String>>{};
@@ -1521,8 +1526,10 @@ Future<List<String>> _compileOne({
   required ToolProcess runProcess,
   required void Function(String message) log,
 }) async {
-  // matc.exe and resgen.exe can hit MAX_PATH inside a deep pub cache.
-  // Only tool scratch files move. The journal and batch stay on the output volume.
+  // matc and resgen write one material's files into a fresh scratchDir.
+  // We check that all expected files exist before adding them to batchDir.
+  // On Windows, use the system temp directory because paths under a deeply
+  // nested pub cache can exceed the tools' MAX_PATH limit.
   final scratchDir = (isWindowsHost ? Directory.systemTemp : batchDir).createTempSync('thermion_mat_');
   try {
     final filamat = File(p.join(scratchDir.path, '$stem.filamat'));
