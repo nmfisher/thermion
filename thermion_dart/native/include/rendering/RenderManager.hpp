@@ -94,10 +94,9 @@ namespace thermion
             const std::vector<CaptureViewRequest> &views,
             std::function<void(std::unique_ptr<CaptureResult>)> onComplete);
 
-        /// Freeze animation and plugin updates without waiting for an in-flight
-        /// frame. Native render() can still draw the current scene. Web tick()
-        /// keeps draining commands while paused and resumes drawing on the
-        /// first frame timestamped at or after resume.
+        /// Pause or resume animation and plugin updates. A frame already in
+        /// progress can finish. While paused, native render() can still draw
+        /// the current scene. Web tick() processes queued commands without drawing.
         void setPaused(bool paused);
 
         /// Limit web drawing independently for each engine; zero is unlimited.
@@ -182,8 +181,9 @@ namespace thermion
         // Dart can sample the count from another thread without reading any other render state.
         std::atomic<uint64_t> mSubmittedFrameCount{0};
         std::atomic<int> mTargetFps{0};
-        // Publish pause and the steady-clock resume timestamp in a single
-        // atomic. The platform thread must never wait for a render callback.
+        // mResumeTimeInNanos starts at zero, holds kPaused while paused, and
+        // otherwise records when we last resumed. A frame with an earlier
+        // timestamp arrived too late to update animations or plugins.
         static constexpr uint64_t kPaused = UINT64_MAX;
         std::atomic<uint64_t> mResumeTimeInNanos{0};
         uint64_t mLastTickResumeTime = 0;

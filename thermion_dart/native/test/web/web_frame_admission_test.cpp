@@ -194,7 +194,7 @@ int main() {
     check(plugin.updates == 3 && plugin.lastDelta == 0, "resume advanced simulation");
     check(renderer.attempts.back().second == resumed, "resume changed the display timestamp");
     check(manager.getSubmittedFrameCount() == 3, "resume should submit one more frame");
-    // Exercise the same render() entry point that primes native textures.
+    // Flutter calls render() to draw into a replacement texture while paused.
     manager.setPaused(true);
     ready.results.push_back(true);
     stale.results.push_back(true);

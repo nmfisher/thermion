@@ -26,8 +26,9 @@ extern "C"
 	EMSCRIPTEN_KEEPALIVE void RenderManager_attachToJobThread(TJobThread *jobThread, TRenderManager *tRenderer);
 	EMSCRIPTEN_KEEPALIVE void RenderManager_detachFromJobThread(TJobThread *jobThread, TRenderManager *tRenderManager);
 
-	// Pause simulation on all platforms. Native manual renders can still draw
-	// the current scene. Web ticks drain commands without drawing while paused.
+	// Pause or resume animation and plugin updates on all platforms.
+	// While paused, native callers can still draw the current scene.
+	// On web, the renderer processes queued commands without drawing.
 	EMSCRIPTEN_KEEPALIVE void RenderManager_setPaused(TRenderManager *tRenderer, bool paused);
 	EMSCRIPTEN_KEEPALIVE void RenderManager_setTargetFps(TRenderManager *tRenderManager, int fps);
 

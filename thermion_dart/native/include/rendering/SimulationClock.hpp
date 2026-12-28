@@ -5,12 +5,14 @@
 
 namespace thermion {
 
-// Render-thread clock for animation and plugin updates. Frame admission and
-// Filament continue to use the original steady-clock timestamps.
+// Excludes pauses from the timestamps used to update animations and plugins.
+// After a 10-second pause, the first frame shows the same animation pose.
+// If the next frame arrives 16 ms later, the animation advances by 16 ms.
+// Frame pacing and Filament still use the original frame timestamps.
 class SimulationClock {
 public:
-    // Sample only admitted frames at or after the most recent resume.
-    // The first such frame establishes a new baseline without advancing time.
+    // Returns the simulation timestamp in nanoseconds. Call this on the render
+    // thread only for frames that will update animations and plugins.
     uint64_t sample(uint64_t frameTime, uint64_t resumeTime) {
         if (!lastFrameTime) {
             simulationTime = frameTime;
@@ -18,6 +20,8 @@ public:
             if (frameTime <= *lastFrameTime) return simulationTime;
             simulationTime += frameTime - *lastFrameTime;
         }
+        // If resumeTime changed, we skipped the gap since the previous frame.
+        // Measure the next interval from this frame, even after a long pause.
         lastFrameTime = frameTime;
         lastResumeTime = resumeTime;
         return simulationTime;

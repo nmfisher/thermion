@@ -87,7 +87,8 @@ int main() {
     check(callback.updates == 1, "manual render advanced a paused simulation");
 
     manager.setPaused(false);
-    // A pre-pause frame delayed in a Dart hook must not consume the resume.
+    // A Dart hook held up this frame until the app resumed. If we use its
+    // old timestamp, the next update will include the whole pause.
     manager.render(0);
     check(callback.updates == 1, "outstanding frame updated plugins after resume");
     const auto resumed = nowNanos();
@@ -98,7 +99,7 @@ int main() {
     check(callback.updates == 3 && callback.lastDelta == 250'000'000,
           "repeated resume lost active time");
 
-    // Native suspension can span an entire pause without a single tick.
+    // The native scheduler stops sending frames while the app is hidden.
     manager.setPaused(true);
     manager.setPaused(false);
     const auto nextFrame = nowNanos() + 10'000'000'000;

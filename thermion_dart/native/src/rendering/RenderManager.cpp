@@ -464,8 +464,9 @@ namespace thermion
 
     std::lock_guard lock(mMutex);
 
-    // A manual render can prime a texture while paused. A queued render
-    // can also arrive after resume with a timestamp from before suspension.
+    // Flutter can still draw into a replacement texture while paused.
+    // Only advance animations and plugins for frames requested since resume.
+    // An older frame might have been waiting for a Dart hook to finish.
     const auto resumeTime = mResumeTimeInNanos.load();
     if (resumeTime != kPaused && frameTimeInNanos >= resumeTime) {
       updateAnimationsAndPlugins(mSimulationClock.sample(frameTimeInNanos, resumeTime));
@@ -522,10 +523,13 @@ namespace thermion
 
   void RenderManager::setPaused(bool paused)
   {
+    // The render thread can hold mMutex while waiting for an upload callback
+    // on the main thread. Taking that lock here would deadlock both threads.
     if (paused) {
       mResumeTimeInNanos.store(kPaused);
     } else {
-      // Repeated resume notifications must not restart the clock.
+      // Ignore duplicate resume calls. Each new resume timestamp makes the
+      // clock skip the interval between two frames.
       uint64_t expected = kPaused;
       const auto now = std::chrono::steady_clock::now().time_since_epoch();
       mResumeTimeInNanos.compare_exchange_strong(expected,
@@ -551,33 +555,27 @@ namespace thermion
   {
     std::lock_guard<std::mutex> lock(mMutex);
 
-    // Render unconditionally on every worker rAF. Dart's main-thread _tick
-    // and this worker's mainLoop are independent rAFs that aren't
-    // phase-locked. Gating on a main-thread request
-    // drops ~5-10 fps whenever the worker rAF fires before Dart has had a
-    // chance to set it.
-    // Match pre-refactor RenderTicker semantics: render all swapchains
-    // synchronously and ALWAYS call mEngine->execute() — even if every
-    // beginFrame rejected or we're paused. Filament's WebGL backend queues
-    // commands in an internal buffer that needs to be drained every rAF,
-    // independent of whether a visible frame was produced. Skipping
-    // execute() stalls the backend and causes a burst on resume.
+    // The web worker draws on its own browser callbacks. Waiting for Dart
+    // to request each frame can miss a frame when the worker runs first.
+    // Even while paused, we must process queued uploads at the end of tick().
     const auto resumeTime = mResumeTimeInNanos.load();
     const bool pauseChanged = resumeTime != mLastTickResumeTime;
     if (pauseChanged) {
+      // The app may have paused and resumed between ticks. Let the first
+      // frame after resume draw immediately, even at a low target frame rate.
       mLastTickResumeTime = resumeTime;
       mFrameRateGate.reset();
     }
 
     bool anyRendered = false;
     if (resumeTime == kPaused) {
-      // Evict once on the engine thread. setPaused itself must never block.
+      // Ask Filament to free unused memory once when drawing stops.
       if (pauseChanged && mRenderer) {
         mRenderer->skipFrame(frameTimeInNanos, Renderer::SkipFrameHint::RECLAIM_MEMORY);
       }
     } else if (frameTimeInNanos < resumeTime ||
                !mFrameRateGate.admit(frameTimeInNanos, mTargetFps.load(std::memory_order_relaxed))) {
-      // One paced skip per tick, regardless of how many swapchains are attached.
+      // Tell Filament once per skipped frame, even with multiple swapchains.
       if (mRenderer) mRenderer->skipFrame(frameTimeInNanos, Renderer::SkipFrameHint::SPURIOUS);
     } else {
       updateAnimationsAndPlugins(mSimulationClock.sample(frameTimeInNanos, resumeTime));

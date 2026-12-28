@@ -68,7 +68,9 @@ class NativeRenderingLifecycleController with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
   }
 
-  // Texture replacement and temporary surface loss are still active time.
+  // Both the caller and the app lifecycle can pause animations and plugins.
+  // Wait for both to resume. Replacing a texture or losing a surface can
+  // stop drawing temporarily without pausing the animation clock.
   void _syncSimulationPause() {
     final app = FilamentApp.instance;
     if (app is FFIFilamentApp) {
