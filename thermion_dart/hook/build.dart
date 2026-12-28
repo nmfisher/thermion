@@ -811,11 +811,7 @@ outputDirectory : ${outputDirectory.path}
         // Keep every non-Linux link command unchanged. GNU ld processes
         // static archives from left to right, and CBuilder emits flags before
         // the source files, so Linux archives use `libraries` below instead.
-        if (targetOS != OS.windows && targetOS != OS.linux) ...[
-          ...libs.map((lib) => "-l$lib"),
-          if (targetOS != OS.android) ...["-lc++", ""],
-          "-L$libDir",
-        ],
+        if (targetOS != OS.windows && targetOS != OS.linux) ...[...libs.map((lib) => "-l$lib"), "-L$libDir"],
         if (targetOS == OS.linux) "-L$libDir",
         if (targetOS == OS.linux) ...[
           '-Wl,--no-as-needed',
@@ -823,8 +819,7 @@ outputDirectory : ${outputDirectory.path}
           // Linux fail at link time instead of deferring the error to
           // dlopen, where missing archive dependencies are harder to trace.
           '-Wl,-z,defs',
-        ] else if (targetOS != OS.windows && targetOS != OS.android)
-          '-lc++',
+        ],
         if (platform == "windows") ...[
           ...includeDirs.map((d) => "/I${path.join(pkgRootFilePath, d)}"),
           "@${srcs.uri.toFilePath(windows: true)}",
