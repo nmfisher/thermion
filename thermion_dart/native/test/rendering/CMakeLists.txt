@@ -56,6 +56,17 @@ if(NOT MSVC)
     set_tests_properties(worker_queue_exceptions PROPERTIES TIMEOUT 30)
 endif()
 
+# Replay the Flutter web pacer through the same gate used by RenderManager::tick.
+# Keep standalone native builds usable without the Dart SDK or the Flutter package.
+find_program(DART_EXECUTABLE dart)
+set(WEB_PACING_TEST "${CMAKE_CURRENT_SOURCE_DIR}/../../../../thermion_flutter/thermion_flutter/test/native/web_frame_pacing.dart")
+if(DART_EXECUTABLE AND EXISTS "${WEB_PACING_TEST}")
+    add_executable(web_frame_gate web_frame_gate.cpp)
+    target_compile_features(web_frame_gate PRIVATE cxx_std_17)
+    target_include_directories(web_frame_gate PRIVATE ../../include)
+    add_test(NAME web_frame_pacing COMMAND "${DART_EXECUTABLE}" "${WEB_PACING_TEST}" "$<TARGET_FILE:web_frame_gate>")
+endif()
+
 # Engine API lock regression: loads a built thermion_dart library at runtime
 # (path passed as the first argument), so it needs no Filament headers.
 add_executable(engine_api_lock_test engine_api_lock_test.cpp)
