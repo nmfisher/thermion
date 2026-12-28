@@ -2578,7 +2578,8 @@ extension type GeneratedBindings(NativeLibrary _) implements JSObject {
     Pointer<TJobThread> jobThread,
     Pointer<TEngine> tEngine,
     int format,
-    Pointer<NativeFunction<void Function(bool)>> onComplete,
+    int requestId,
+    BoolCallback onComplete,
   );
   external int _Texture_loadImage(
     Pointer<TEngine> tEngine,
@@ -9854,13 +9855,15 @@ void Texture_isFormatSupportedJobThread(
   Pointer<TJobThread> jobThread,
   Pointer<TEngine> tEngine,
   int format,
-  Pointer<NativeFunction<void Function(bool)>> onComplete,
+  int requestId,
+  DartBoolCallback onComplete,
 ) {
   final result = GeneratedBindings.instance._Texture_isFormatSupportedJobThread(
     jobThread.cast(),
     tEngine.cast(),
     format,
-    onComplete.cast(),
+    requestId,
+    onComplete as Pointer<NativeFunction<BoolCallbackFunction>>,
   );
   return result;
 }
