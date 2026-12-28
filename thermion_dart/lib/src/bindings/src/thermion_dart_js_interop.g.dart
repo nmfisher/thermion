@@ -604,6 +604,14 @@ extension type GeneratedBindings(NativeLibrary _) implements JSObject {
     int requestId,
     VoidCallback onComplete,
   );
+  external void _Engine_destroyInstanceBuffer(Pointer<TEngine> tEngine, Pointer<TInstanceBuffer> tInstanceBuffer);
+  external void _Engine_destroyInstanceBufferJobThread(
+    Pointer<TJobThread> jobThread,
+    Pointer<TEngine> tEngine,
+    Pointer<TInstanceBuffer> tInstanceBuffer,
+    int requestId,
+    VoidCallback onComplete,
+  );
   external void _Engine_destroyJobThread(
     Pointer<TJobThread> jobThread,
     Pointer<TEngine> tEngine,
@@ -947,6 +955,40 @@ extension type GeneratedBindings(NativeLibrary _) implements JSObject {
     VoidCallback onComplete,
   );
   external void _IndirectLight_setRotation(Pointer<TIndirectLight> tIndirectLight, Pointer<Float64> rotation);
+  external Pointer<TInstanceBuffer> _InstanceBufferBuilder_build(
+    Pointer<TInstanceBufferBuilder> builder,
+    Pointer<TEngine> engine,
+  );
+  external void _InstanceBufferBuilder_buildJobThread(
+    Pointer<TJobThread> jobThread,
+    Pointer<TInstanceBufferBuilder> tBuilder,
+    Pointer<TEngine> tEngine,
+    Pointer<NativeFunction<void Function(PointerClass<TInstanceBuffer>)>> onComplete,
+  );
+  external Pointer<TInstanceBufferBuilder> _InstanceBufferBuilder_create(size_t instanceCount);
+  external void _InstanceBufferBuilder_destroy(Pointer<TInstanceBufferBuilder> builder);
+  external void _InstanceBufferBuilder_localTransforms(
+    Pointer<TInstanceBufferBuilder> builder,
+    Pointer<Float32> transforms,
+    size_t count,
+    size_t offset,
+  );
+  external size_t _InstanceBuffer_getInstanceCount(Pointer<TInstanceBuffer> buffer);
+  external void _InstanceBuffer_setLocalTransforms(
+    Pointer<TInstanceBuffer> buffer,
+    Pointer<Float32> transforms,
+    size_t count,
+    size_t offset,
+  );
+  external void _InstanceBuffer_setLocalTransformsJobThread(
+    Pointer<TJobThread> jobThread,
+    Pointer<TInstanceBuffer> tBuffer,
+    Pointer<Float32> transforms,
+    size_t count,
+    size_t offset,
+    int requestId,
+    VoidCallback onComplete,
+  );
   external void _JobThread_addTask(Pointer<TJobThread> jobThread, Pointer<NativeFunction<void Function()>> task);
   external Pointer<TJobThread> _JobThread_create();
   external Pointer<TJobThread> _JobThread_createForCanvas(Pointer<Char> canvasSelector);
@@ -1114,6 +1156,22 @@ extension type GeneratedBindings(NativeLibrary _) implements JSObject {
   external Pointer<TMat4> _Mat4_create();
   external void _Mat4_destroy(Pointer<TMat4> matrix);
   external Pointer<Float64> _Mat4_getData(Pointer<TMat4> matrix);
+  external Pointer<TMaterial> _MaterialBuilder_build(Pointer<TMaterialBuilder> builder, Pointer<TEngine> tEngine);
+  external void _MaterialBuilder_buildJobThread(
+    Pointer<TJobThread> jobThread,
+    Pointer<TMaterialBuilder> tBuilder,
+    Pointer<TEngine> tEngine,
+    Pointer<NativeFunction<void Function(PointerClass<TMaterial>)>> onComplete,
+  );
+  external void _MaterialBuilder_constantBool(Pointer<TMaterialBuilder> builder, Pointer<Char> name, bool value);
+  external void _MaterialBuilder_constantFloat(Pointer<TMaterialBuilder> builder, Pointer<Char> name, double value);
+  external void _MaterialBuilder_constantInt(Pointer<TMaterialBuilder> builder, Pointer<Char> name, int value);
+  external Pointer<TMaterialBuilder> _MaterialBuilder_create();
+  external void _MaterialBuilder_destroy(Pointer<TMaterialBuilder> builder);
+  external void _MaterialBuilder_package(Pointer<TMaterialBuilder> builder, Pointer<Uint8> data, size_t length);
+  external void _MaterialBuilder_shadowSamplingQuality(Pointer<TMaterialBuilder> builder, int quality);
+  external void _MaterialBuilder_sphericalHarmonicsBandCount(Pointer<TMaterialBuilder> builder, size_t bandCount);
+  external void _MaterialBuilder_uboBatching(Pointer<TMaterialBuilder> builder, int mode);
 
   /// Compiles a full .mat material package source at runtime, using the same
   /// parser (matp) that backs the matc tool. Unlike
@@ -1248,6 +1306,7 @@ extension type GeneratedBindings(NativeLibrary _) implements JSObject {
   /// When 0, MaterialCompiler_compileMaterialSource returns null and callers
   /// should fall back to precompiled .filamat packages.
   external int _MaterialCompiler_isSupported();
+  external int _MaterialInstance_getRequiredAttributes(Pointer<TMaterialInstance> materialInstance);
   external int _MaterialInstance_getTransparencyMode(Pointer<TMaterialInstance> materialInstance);
   external int _MaterialInstance_isStencilWriteEnabled(Pointer<TMaterialInstance> materialInstance);
   external void _MaterialInstance_setCullingMode(Pointer<TMaterialInstance> materialInstance, int culling);
@@ -1616,6 +1675,19 @@ extension type GeneratedBindings(NativeLibrary _) implements JSObject {
     int requestId,
     VoidCallback onComplete,
   );
+  external void _RenderManager_setAutoGenerateMipmaps(
+    Pointer<TRenderManager> tRenderManager,
+    Pointer<TView> tView,
+    bool enabled,
+  );
+  external void _RenderManager_setAutoGenerateMipmapsJobThread(
+    Pointer<TJobThread> jobThread,
+    Pointer<TRenderManager> tRenderManager,
+    Pointer<TView> tView,
+    bool enabled,
+    int requestId,
+    VoidCallback onComplete,
+  );
   external void _RenderManager_setMaterialOverride(
     Pointer<TRenderManager> tRenderManager,
     Pointer<TView> tView,
@@ -1724,12 +1796,18 @@ extension type GeneratedBindings(NativeLibrary _) implements JSObject {
     size_t offset,
     size_t count,
   );
+  external void _RenderableBuilder_geometryType(Pointer<TRenderableBuilder> builder, int type);
   external void _RenderableBuilder_globalBlendOrderEnabled(
     Pointer<TRenderableBuilder> builder,
     size_t primitiveIndex,
     bool enabled,
   );
   external void _RenderableBuilder_instances(Pointer<TRenderableBuilder> builder, size_t instanceCount);
+  external void _RenderableBuilder_instancesWithBuffer(
+    Pointer<TRenderableBuilder> builder,
+    size_t instanceCount,
+    Pointer<TInstanceBuffer> instanceBuffer,
+  );
   external void _RenderableBuilder_layerMask(Pointer<TRenderableBuilder> builder, int select, int values);
   external void _RenderableBuilder_lightChannel(Pointer<TRenderableBuilder> builder, int channel, bool enabled);
   external void _RenderableBuilder_material(
@@ -1781,7 +1859,28 @@ extension type GeneratedBindings(NativeLibrary _) implements JSObject {
   );
   external size_t _RenderableManager_getComponentCount(Pointer<TRenderableManager> tRenderableManager);
   external int _RenderableManager_getCulling(Pointer<TRenderableManager> tRenderableManager, EntityId entityId);
+  external void _RenderableManager_getCullingJobThread(
+    Pointer<TJobThread> jobThread,
+    Pointer<TRenderableManager> tRenderableManager,
+    EntityId entityId,
+    Pointer<NativeFunction<void Function(bool)>> callback,
+  );
+  external int _RenderableManager_getEnabledAttributesAt(
+    Pointer<TRenderableManager> tRenderableManager,
+    EntityId entityId,
+    size_t primitiveIndex,
+  );
   external int _RenderableManager_getFogEnabled(Pointer<TRenderableManager> tRenderableManager, EntityId entityId);
+  external size_t _RenderableManager_getInstanceCount(
+    Pointer<TRenderableManager> tRenderableManager,
+    EntityId entityId,
+  );
+  external void _RenderableManager_getInstanceCountJobThread(
+    Pointer<TJobThread> jobThread,
+    Pointer<TRenderableManager> tRenderableManager,
+    EntityId entityId,
+    Pointer<NativeFunction<void Function(size_t)>> callback,
+  );
   external int _RenderableManager_getLayerMask(Pointer<TRenderableManager> tRenderableManager, EntityId entityId);
   external int _RenderableManager_getLightChannel(
     Pointer<TRenderableManager> tRenderableManager,
@@ -1904,6 +2003,19 @@ extension type GeneratedBindings(NativeLibrary _) implements JSObject {
     EntityId entityId,
     size_t primitiveIndex,
     bool enabled,
+  );
+  external void _RenderableManager_setInstanceCount(
+    Pointer<TRenderableManager> tRenderableManager,
+    EntityId entityId,
+    size_t instanceCount,
+  );
+  external void _RenderableManager_setInstanceCountJobThread(
+    Pointer<TJobThread> jobThread,
+    Pointer<TRenderableManager> tRenderableManager,
+    EntityId entityId,
+    size_t instanceCount,
+    int requestId,
+    VoidCallback onComplete,
   );
   external void _RenderableManager_setLayerMask(
     Pointer<TRenderableManager> tRenderableManager,
@@ -2059,6 +2171,14 @@ extension type GeneratedBindings(NativeLibrary _) implements JSObject {
     int clearStencil,
     bool clear,
     bool discard,
+    int requestId,
+    VoidCallback onComplete,
+  );
+  external void _Renderer_setDisplayInfo(Pointer<TRenderer> tRenderer, double refreshRate);
+  external void _Renderer_setDisplayInfoJobThread(
+    Pointer<TJobThread> jobThread,
+    Pointer<TRenderer> tRenderer,
+    double refreshRate,
     int requestId,
     VoidCallback onComplete,
   );
@@ -2529,9 +2649,17 @@ extension type GeneratedBindings(NativeLibrary _) implements JSObject {
   /// Compile-time feature bitmask of the loaded engine: bit 0 gltf, bit 1 ktx,
   /// bit 2 image_decoding, bit 3 runtime_materials (c_api/ThermionFeatures.h).
   external int _Thermion_getEnabledFeatures();
-  external EMSCRIPTEN_WEBGL_CONTEXT_HANDLE _Thermion_getGLContext();
   external Pointer<Char> _Thermion_getOffscreenCanvasSelector(Pointer<TJobThread> jobThread);
   external void _Thermion_setCanvasElementSize(Pointer<Char> name, int width, int height);
+  external void _Thermion_setGLContextAttributes(
+    Pointer<TJobThread> jobThread,
+    bool alpha,
+    bool depth,
+    bool stencil,
+    bool antialias,
+    bool preserveDrawingBuffer,
+    int powerPreference,
+  );
   external Pointer<TToneMapper> _ToneMapper_createACES(Pointer<TEngine> tEngine);
   external void _ToneMapper_createACESJobThread(
     Pointer<TJobThread> jobThread,
@@ -2808,8 +2936,22 @@ extension type GeneratedBindings(NativeLibrary _) implements JSObject {
     Pointer<TAmbientOcclusionOptions> TAmbientOcclusionOptions_out,
     Pointer<TView> tView,
   );
+  external void _View_getBloomOptions(Pointer<TBloomOptions> TBloomOptions_out, Pointer<TView> tView);
+  external void _View_getBloomOptionsJobThread(
+    Pointer<TJobThread> jobThread,
+    Pointer<TView> tView,
+    Pointer<TBloomOptions> out,
+    Pointer<NativeFunction<void Function(size_t)>> onComplete,
+  );
   external Pointer<TCamera> _View_getCamera(Pointer<TView> tView);
   external Pointer<TColorGrading> _View_getColorGrading(Pointer<TView> tView);
+  external void _View_getDynamicResolutionOptions(Pointer<TView> tView, Pointer<TDynamicResolutionOptions> out);
+  external void _View_getDynamicResolutionOptionsJobThread(
+    Pointer<TJobThread> jobThread,
+    Pointer<TView> tView,
+    Pointer<TDynamicResolutionOptions> out,
+    Pointer<NativeFunction<void Function(size_t)>> onComplete,
+  );
   external void _View_getFogOptions(Pointer<TFogOptions> TFogOptions_out, Pointer<TView> tView);
   external int _View_getMotionVectorsEnabled(Pointer<TView> tView);
   external void _View_getMultiSampleAntiAliasingOptions(
@@ -2836,6 +2978,12 @@ extension type GeneratedBindings(NativeLibrary _) implements JSObject {
   external int _View_getVisibleRenderableCount(Pointer<TView> view);
   external void _View_getVsmShadowOptions(Pointer<TVsmShadowOptions> TVsmShadowOptions_out, Pointer<TView> tView);
   external int _View_isDitheringEnabled(Pointer<TView> tView);
+  external int _View_isScreenSpaceRefractionEnabled(Pointer<TView> tView);
+  external void _View_isScreenSpaceRefractionEnabledJobThread(
+    Pointer<TJobThread> jobThread,
+    Pointer<TView> tView,
+    Pointer<NativeFunction<void Function(bool)>> onComplete,
+  );
   external int _View_isStencilBufferEnabled(Pointer<TView> tView);
   external int _View_isTransparentPickingEnabled(Pointer<TView> tView);
   external void _View_pick(Pointer<TView> tView, int requestId, int x, int y, PickCallback callback);
@@ -2882,6 +3030,14 @@ extension type GeneratedBindings(NativeLibrary _) implements JSObject {
     int requestId,
     VoidCallback onComplete,
   );
+  external void _View_setBloomOptions(Pointer<TView> tView, Pointer<TBloomOptions> optionsPtr);
+  external void _View_setBloomOptionsJobThread(
+    Pointer<TJobThread> jobThread,
+    Pointer<TView> tView,
+    Pointer<TBloomOptions> optionsPtr,
+    int requestId,
+    VoidCallback onComplete,
+  );
   external void _View_setCamera(Pointer<TView> tView, Pointer<TCamera> tCamera);
   external void _View_setCameraJobThread(
     Pointer<TJobThread> jobThread,
@@ -2903,6 +3059,23 @@ extension type GeneratedBindings(NativeLibrary _) implements JSObject {
     Pointer<TJobThread> jobThread,
     Pointer<TView> tView,
     bool enabled,
+    int requestId,
+    VoidCallback onComplete,
+  );
+  external void _View_setDynamicLightingOptions(Pointer<TView> tView, double zLightNear, double zLightFar);
+  external void _View_setDynamicLightingOptionsJobThread(
+    Pointer<TJobThread> jobThread,
+    Pointer<TView> tView,
+    double zLightNear,
+    double zLightFar,
+    int requestId,
+    VoidCallback onComplete,
+  );
+  external void _View_setDynamicResolutionOptions(Pointer<TView> tView, Pointer<TDynamicResolutionOptions> optionsPtr);
+  external void _View_setDynamicResolutionOptionsJobThread(
+    Pointer<TJobThread> jobThread,
+    Pointer<TView> tView,
+    Pointer<TDynamicResolutionOptions> optionsPtr,
     int requestId,
     VoidCallback onComplete,
   );
@@ -2998,6 +3171,14 @@ extension type GeneratedBindings(NativeLibrary _) implements JSObject {
     int requestId,
     VoidCallback onComplete,
   );
+  external void _View_setScreenSpaceRefractionEnabled(Pointer<TView> tView, bool enabled);
+  external void _View_setScreenSpaceRefractionEnabledJobThread(
+    Pointer<TJobThread> jobThread,
+    Pointer<TView> tView,
+    bool enabled,
+    int requestId,
+    VoidCallback onComplete,
+  );
   external void _View_setShadowType(Pointer<TView> tView, int shadowType);
   external void _View_setShadowTypeJobThread(
     Pointer<TJobThread> jobThread,
@@ -3059,6 +3240,16 @@ extension type GeneratedBindings(NativeLibrary _) implements JSObject {
     VoidCallback onComplete,
   );
   external void _View_setViewportRect(Pointer<TView> view, int left, int bottom, int width, int height);
+  external void _View_setViewportRectJobThread(
+    Pointer<TJobThread> jobThread,
+    Pointer<TView> tView,
+    int left,
+    int bottom,
+    int width,
+    int height,
+    int requestId,
+    VoidCallback onComplete,
+  );
   external void _View_setVsmShadowOptions(Pointer<TView> tView, Pointer<TVsmShadowOptions> optionsPtr);
   external void _View_setVsmShadowOptionsJobThread(
     Pointer<TJobThread> jobThread,
@@ -4577,6 +4768,28 @@ void Engine_destroyIndirectLightJobThread(
   return result;
 }
 
+void Engine_destroyInstanceBuffer(Pointer<TEngine> tEngine, Pointer<TInstanceBuffer> tInstanceBuffer) {
+  final result = GeneratedBindings.instance._Engine_destroyInstanceBuffer(tEngine.cast(), tInstanceBuffer.cast());
+  return result;
+}
+
+void Engine_destroyInstanceBufferJobThread(
+  Pointer<TJobThread> jobThread,
+  Pointer<TEngine> tEngine,
+  Pointer<TInstanceBuffer> tInstanceBuffer,
+  int requestId,
+  DartVoidCallback onComplete,
+) {
+  final result = GeneratedBindings.instance._Engine_destroyInstanceBufferJobThread(
+    jobThread.cast(),
+    tEngine.cast(),
+    tInstanceBuffer.cast(),
+    requestId,
+    onComplete as Pointer<NativeFunction<VoidCallbackFunction>>,
+  );
+  return result;
+}
+
 void Engine_destroyJobThread(
   Pointer<TJobThread> jobThread,
   Pointer<TEngine> tEngine,
@@ -5562,6 +5775,92 @@ void IndirectLight_setRotation(Pointer<TIndirectLight> tIndirectLight, Pointer<F
   return result;
 }
 
+Pointer<TInstanceBuffer> InstanceBufferBuilder_build(Pointer<TInstanceBufferBuilder> builder, Pointer<TEngine> engine) {
+  final result = GeneratedBindings.instance._InstanceBufferBuilder_build(builder.cast(), engine.cast());
+  return Pointer<TInstanceBuffer>(result);
+}
+
+void InstanceBufferBuilder_buildJobThread(
+  Pointer<TJobThread> jobThread,
+  Pointer<TInstanceBufferBuilder> tBuilder,
+  Pointer<TEngine> tEngine,
+  Pointer<NativeFunction<void Function(Pointer<TInstanceBuffer>)>> onComplete,
+) {
+  final result = GeneratedBindings.instance._InstanceBufferBuilder_buildJobThread(
+    jobThread.cast(),
+    tBuilder.cast(),
+    tEngine.cast(),
+    onComplete.cast(),
+  );
+  return result;
+}
+
+Pointer<TInstanceBufferBuilder> InstanceBufferBuilder_create(Dartsize_t instanceCount) {
+  final result = GeneratedBindings.instance._InstanceBufferBuilder_create(instanceCount);
+  return Pointer<TInstanceBufferBuilder>(result);
+}
+
+void InstanceBufferBuilder_destroy(Pointer<TInstanceBufferBuilder> builder) {
+  final result = GeneratedBindings.instance._InstanceBufferBuilder_destroy(builder.cast());
+  return result;
+}
+
+void InstanceBufferBuilder_localTransforms(
+  Pointer<TInstanceBufferBuilder> builder,
+  Pointer<Float32> transforms,
+  Dartsize_t count,
+  Dartsize_t offset,
+) {
+  final result = GeneratedBindings.instance._InstanceBufferBuilder_localTransforms(
+    builder.cast(),
+    transforms,
+    count,
+    offset,
+  );
+  return result;
+}
+
+Dartsize_t InstanceBuffer_getInstanceCount(Pointer<TInstanceBuffer> buffer) {
+  final result = GeneratedBindings.instance._InstanceBuffer_getInstanceCount(buffer.cast());
+  return result;
+}
+
+void InstanceBuffer_setLocalTransforms(
+  Pointer<TInstanceBuffer> buffer,
+  Pointer<Float32> transforms,
+  Dartsize_t count,
+  Dartsize_t offset,
+) {
+  final result = GeneratedBindings.instance._InstanceBuffer_setLocalTransforms(
+    buffer.cast(),
+    transforms,
+    count,
+    offset,
+  );
+  return result;
+}
+
+void InstanceBuffer_setLocalTransformsJobThread(
+  Pointer<TJobThread> jobThread,
+  Pointer<TInstanceBuffer> tBuffer,
+  Pointer<Float32> transforms,
+  Dartsize_t count,
+  Dartsize_t offset,
+  int requestId,
+  DartVoidCallback onComplete,
+) {
+  final result = GeneratedBindings.instance._InstanceBuffer_setLocalTransformsJobThread(
+    jobThread.cast(),
+    tBuffer.cast(),
+    transforms,
+    count,
+    offset,
+    requestId,
+    onComplete as Pointer<NativeFunction<VoidCallbackFunction>>,
+  );
+  return result;
+}
+
 void JobThread_addTask(Pointer<TJobThread> jobThread, Pointer<NativeFunction<void Function()>> task) {
   final result = GeneratedBindings.instance._JobThread_addTask(jobThread.cast(), task.cast());
   return result;
@@ -5968,6 +6267,71 @@ Pointer<Float64> Mat4_getData(Pointer<TMat4> matrix) {
   return Pointer<Float64>(result);
 }
 
+Pointer<TMaterial> MaterialBuilder_build(Pointer<TMaterialBuilder> builder, Pointer<TEngine> tEngine) {
+  final result = GeneratedBindings.instance._MaterialBuilder_build(builder.cast(), tEngine.cast());
+  return Pointer<TMaterial>(result);
+}
+
+void MaterialBuilder_buildJobThread(
+  Pointer<TJobThread> jobThread,
+  Pointer<TMaterialBuilder> tBuilder,
+  Pointer<TEngine> tEngine,
+  Pointer<NativeFunction<void Function(Pointer<TMaterial>)>> onComplete,
+) {
+  final result = GeneratedBindings.instance._MaterialBuilder_buildJobThread(
+    jobThread.cast(),
+    tBuilder.cast(),
+    tEngine.cast(),
+    onComplete.cast(),
+  );
+  return result;
+}
+
+void MaterialBuilder_constantBool(Pointer<TMaterialBuilder> builder, Pointer<Char> name, bool value) {
+  final result = GeneratedBindings.instance._MaterialBuilder_constantBool(builder.cast(), name, value);
+  return result;
+}
+
+void MaterialBuilder_constantFloat(Pointer<TMaterialBuilder> builder, Pointer<Char> name, double value) {
+  final result = GeneratedBindings.instance._MaterialBuilder_constantFloat(builder.cast(), name, value);
+  return result;
+}
+
+void MaterialBuilder_constantInt(Pointer<TMaterialBuilder> builder, Pointer<Char> name, int value) {
+  final result = GeneratedBindings.instance._MaterialBuilder_constantInt(builder.cast(), name, value);
+  return result;
+}
+
+Pointer<TMaterialBuilder> MaterialBuilder_create() {
+  final result = GeneratedBindings.instance._MaterialBuilder_create();
+  return Pointer<TMaterialBuilder>(result);
+}
+
+void MaterialBuilder_destroy(Pointer<TMaterialBuilder> builder) {
+  final result = GeneratedBindings.instance._MaterialBuilder_destroy(builder.cast());
+  return result;
+}
+
+void MaterialBuilder_package(Pointer<TMaterialBuilder> builder, Pointer<Uint8> data, Dartsize_t length) {
+  final result = GeneratedBindings.instance._MaterialBuilder_package(builder.cast(), data, length);
+  return result;
+}
+
+void MaterialBuilder_shadowSamplingQuality(Pointer<TMaterialBuilder> builder, int quality) {
+  final result = GeneratedBindings.instance._MaterialBuilder_shadowSamplingQuality(builder.cast(), quality);
+  return result;
+}
+
+void MaterialBuilder_sphericalHarmonicsBandCount(Pointer<TMaterialBuilder> builder, Dartsize_t bandCount) {
+  final result = GeneratedBindings.instance._MaterialBuilder_sphericalHarmonicsBandCount(builder.cast(), bandCount);
+  return result;
+}
+
+void MaterialBuilder_uboBatching(Pointer<TMaterialBuilder> builder, int mode) {
+  final result = GeneratedBindings.instance._MaterialBuilder_uboBatching(builder.cast(), mode);
+  return result;
+}
+
 /// Compiles a full .mat material package source at runtime, using the same
 /// parser (matp) that backs the matc tool. Unlike
 /// MaterialCompiler_compileMaterialSource, `matSource` is a complete .mat
@@ -6154,6 +6518,11 @@ Dartsize_t MaterialCompiler_getPackageSize(Pointer<TMaterialCompilerPackage> pac
 /// should fall back to precompiled .filamat packages.
 int MaterialCompiler_isSupported() {
   final result = GeneratedBindings.instance._MaterialCompiler_isSupported();
+  return result;
+}
+
+int MaterialInstance_getRequiredAttributes(Pointer<TMaterialInstance> materialInstance) {
+  final result = GeneratedBindings.instance._MaterialInstance_getRequiredAttributes(materialInstance.cast());
   return result;
 }
 
@@ -7077,6 +7446,34 @@ void RenderManager_renderViewJobThread(
   return result;
 }
 
+void RenderManager_setAutoGenerateMipmaps(Pointer<TRenderManager> tRenderManager, Pointer<TView> tView, bool enabled) {
+  final result = GeneratedBindings.instance._RenderManager_setAutoGenerateMipmaps(
+    tRenderManager.cast(),
+    tView.cast(),
+    enabled,
+  );
+  return result;
+}
+
+void RenderManager_setAutoGenerateMipmapsJobThread(
+  Pointer<TJobThread> jobThread,
+  Pointer<TRenderManager> tRenderManager,
+  Pointer<TView> tView,
+  bool enabled,
+  int requestId,
+  DartVoidCallback onComplete,
+) {
+  final result = GeneratedBindings.instance._RenderManager_setAutoGenerateMipmapsJobThread(
+    jobThread.cast(),
+    tRenderManager.cast(),
+    tView.cast(),
+    enabled,
+    requestId,
+    onComplete as Pointer<NativeFunction<VoidCallbackFunction>>,
+  );
+  return result;
+}
+
 void RenderManager_setMaterialOverride(
   Pointer<TRenderManager> tRenderManager,
   Pointer<TView> tView,
@@ -7370,6 +7767,11 @@ void RenderableBuilder_geometryNonIndexed(
   return result;
 }
 
+void RenderableBuilder_geometryType(Pointer<TRenderableBuilder> builder, int type) {
+  final result = GeneratedBindings.instance._RenderableBuilder_geometryType(builder.cast(), type);
+  return result;
+}
+
 void RenderableBuilder_globalBlendOrderEnabled(
   Pointer<TRenderableBuilder> builder,
   Dartsize_t primitiveIndex,
@@ -7385,6 +7787,19 @@ void RenderableBuilder_globalBlendOrderEnabled(
 
 void RenderableBuilder_instances(Pointer<TRenderableBuilder> builder, Dartsize_t instanceCount) {
   final result = GeneratedBindings.instance._RenderableBuilder_instances(builder.cast(), instanceCount);
+  return result;
+}
+
+void RenderableBuilder_instancesWithBuffer(
+  Pointer<TRenderableBuilder> builder,
+  Dartsize_t instanceCount,
+  Pointer<TInstanceBuffer> instanceBuffer,
+) {
+  final result = GeneratedBindings.instance._RenderableBuilder_instancesWithBuffer(
+    builder.cast(),
+    instanceCount,
+    instanceBuffer.cast(),
+  );
   return result;
 }
 
@@ -7527,9 +7942,57 @@ bool RenderableManager_getCulling(Pointer<TRenderableManager> tRenderableManager
   return result == 1;
 }
 
+void RenderableManager_getCullingJobThread(
+  Pointer<TJobThread> jobThread,
+  Pointer<TRenderableManager> tRenderableManager,
+  DartEntityId entityId,
+  Pointer<NativeFunction<void Function(bool)>> callback,
+) {
+  final result = GeneratedBindings.instance._RenderableManager_getCullingJobThread(
+    jobThread.cast(),
+    tRenderableManager.cast(),
+    entityId,
+    callback.cast(),
+  );
+  return result;
+}
+
+int RenderableManager_getEnabledAttributesAt(
+  Pointer<TRenderableManager> tRenderableManager,
+  DartEntityId entityId,
+  Dartsize_t primitiveIndex,
+) {
+  final result = GeneratedBindings.instance._RenderableManager_getEnabledAttributesAt(
+    tRenderableManager.cast(),
+    entityId,
+    primitiveIndex,
+  );
+  return result;
+}
+
 bool RenderableManager_getFogEnabled(Pointer<TRenderableManager> tRenderableManager, DartEntityId entityId) {
   final result = GeneratedBindings.instance._RenderableManager_getFogEnabled(tRenderableManager.cast(), entityId);
   return result == 1;
+}
+
+Dartsize_t RenderableManager_getInstanceCount(Pointer<TRenderableManager> tRenderableManager, DartEntityId entityId) {
+  final result = GeneratedBindings.instance._RenderableManager_getInstanceCount(tRenderableManager.cast(), entityId);
+  return result;
+}
+
+void RenderableManager_getInstanceCountJobThread(
+  Pointer<TJobThread> jobThread,
+  Pointer<TRenderableManager> tRenderableManager,
+  DartEntityId entityId,
+  Pointer<NativeFunction<void Function(size_t)>> callback,
+) {
+  final result = GeneratedBindings.instance._RenderableManager_getInstanceCountJobThread(
+    jobThread.cast(),
+    tRenderableManager.cast(),
+    entityId,
+    callback.cast(),
+  );
+  return result;
 }
 
 int RenderableManager_getLayerMask(Pointer<TRenderableManager> tRenderableManager, DartEntityId entityId) {
@@ -7822,6 +8285,38 @@ void RenderableManager_setGlobalBlendOrderEnabledAt(
     entityId,
     primitiveIndex,
     enabled,
+  );
+  return result;
+}
+
+void RenderableManager_setInstanceCount(
+  Pointer<TRenderableManager> tRenderableManager,
+  DartEntityId entityId,
+  Dartsize_t instanceCount,
+) {
+  final result = GeneratedBindings.instance._RenderableManager_setInstanceCount(
+    tRenderableManager.cast(),
+    entityId,
+    instanceCount,
+  );
+  return result;
+}
+
+void RenderableManager_setInstanceCountJobThread(
+  Pointer<TJobThread> jobThread,
+  Pointer<TRenderableManager> tRenderableManager,
+  DartEntityId entityId,
+  Dartsize_t instanceCount,
+  int requestId,
+  DartVoidCallback onComplete,
+) {
+  final result = GeneratedBindings.instance._RenderableManager_setInstanceCountJobThread(
+    jobThread.cast(),
+    tRenderableManager.cast(),
+    entityId,
+    instanceCount,
+    requestId,
+    onComplete as Pointer<NativeFunction<VoidCallbackFunction>>,
   );
   return result;
 }
@@ -8205,6 +8700,28 @@ void Renderer_setClearOptionsJobThread(
     clearStencil,
     clear,
     discard,
+    requestId,
+    onComplete as Pointer<NativeFunction<VoidCallbackFunction>>,
+  );
+  return result;
+}
+
+void Renderer_setDisplayInfo(Pointer<TRenderer> tRenderer, double refreshRate) {
+  final result = GeneratedBindings.instance._Renderer_setDisplayInfo(tRenderer.cast(), refreshRate);
+  return result;
+}
+
+void Renderer_setDisplayInfoJobThread(
+  Pointer<TJobThread> jobThread,
+  Pointer<TRenderer> tRenderer,
+  double refreshRate,
+  int requestId,
+  DartVoidCallback onComplete,
+) {
+  final result = GeneratedBindings.instance._Renderer_setDisplayInfoJobThread(
+    jobThread.cast(),
+    tRenderer.cast(),
+    refreshRate,
     requestId,
     onComplete as Pointer<NativeFunction<VoidCallbackFunction>>,
   );
@@ -9461,11 +9978,6 @@ int Thermion_getEnabledFeatures() {
   return result;
 }
 
-DartEMSCRIPTEN_WEBGL_CONTEXT_HANDLE Thermion_getGLContext() {
-  final result = GeneratedBindings.instance._Thermion_getGLContext();
-  return result;
-}
-
 Pointer<Char> Thermion_getOffscreenCanvasSelector(Pointer<TJobThread> jobThread) {
   final result = GeneratedBindings.instance._Thermion_getOffscreenCanvasSelector(jobThread.cast());
   return Pointer<Char>(result);
@@ -9473,6 +9985,27 @@ Pointer<Char> Thermion_getOffscreenCanvasSelector(Pointer<TJobThread> jobThread)
 
 void Thermion_setCanvasElementSize(Pointer<Char> name, int width, int height) {
   final result = GeneratedBindings.instance._Thermion_setCanvasElementSize(name, width, height);
+  return result;
+}
+
+void Thermion_setGLContextAttributes(
+  Pointer<TJobThread> jobThread,
+  bool alpha,
+  bool depth,
+  bool stencil,
+  bool antialias,
+  bool preserveDrawingBuffer,
+  int powerPreference,
+) {
+  final result = GeneratedBindings.instance._Thermion_setGLContextAttributes(
+    jobThread.cast(),
+    alpha,
+    depth,
+    stencil,
+    antialias,
+    preserveDrawingBuffer,
+    powerPreference,
+  );
   return result;
 }
 
@@ -10246,6 +10779,27 @@ TAmbientOcclusionOptions View_getAmbientOcclusionOptions(Pointer<TView> tView) {
   return TAmbientOcclusionOptions_out.toDart();
 }
 
+TBloomOptions View_getBloomOptions(Pointer<TView> tView) {
+  final TBloomOptions_out = TBloomOptions.stackAlloc();
+  final result = GeneratedBindings.instance._View_getBloomOptions(TBloomOptions_out.cast(), tView.cast());
+  return TBloomOptions_out.toDart();
+}
+
+void View_getBloomOptionsJobThread(
+  Pointer<TJobThread> jobThread,
+  Pointer<TView> tView,
+  Pointer<TBloomOptions> out,
+  Pointer<NativeFunction<void Function(size_t)>> onComplete,
+) {
+  final result = GeneratedBindings.instance._View_getBloomOptionsJobThread(
+    jobThread.cast(),
+    tView.cast(),
+    out.cast(),
+    onComplete.cast(),
+  );
+  return result;
+}
+
 Pointer<TCamera> View_getCamera(Pointer<TView> tView) {
   final result = GeneratedBindings.instance._View_getCamera(tView.cast());
   return Pointer<TCamera>(result);
@@ -10254,6 +10808,26 @@ Pointer<TCamera> View_getCamera(Pointer<TView> tView) {
 Pointer<TColorGrading> View_getColorGrading(Pointer<TView> tView) {
   final result = GeneratedBindings.instance._View_getColorGrading(tView.cast());
   return Pointer<TColorGrading>(result);
+}
+
+void View_getDynamicResolutionOptions(Pointer<TView> tView, Pointer<TDynamicResolutionOptions> out) {
+  final result = GeneratedBindings.instance._View_getDynamicResolutionOptions(tView.cast(), out.cast());
+  return result;
+}
+
+void View_getDynamicResolutionOptionsJobThread(
+  Pointer<TJobThread> jobThread,
+  Pointer<TView> tView,
+  Pointer<TDynamicResolutionOptions> out,
+  Pointer<NativeFunction<void Function(size_t)>> onComplete,
+) {
+  final result = GeneratedBindings.instance._View_getDynamicResolutionOptionsJobThread(
+    jobThread.cast(),
+    tView.cast(),
+    out.cast(),
+    onComplete.cast(),
+  );
+  return result;
 }
 
 TFogOptions View_getFogOptions(Pointer<TView> tView) {
@@ -10348,6 +10922,24 @@ TVsmShadowOptions View_getVsmShadowOptions(Pointer<TView> tView) {
 bool View_isDitheringEnabled(Pointer<TView> tView) {
   final result = GeneratedBindings.instance._View_isDitheringEnabled(tView.cast());
   return result == 1;
+}
+
+bool View_isScreenSpaceRefractionEnabled(Pointer<TView> tView) {
+  final result = GeneratedBindings.instance._View_isScreenSpaceRefractionEnabled(tView.cast());
+  return result == 1;
+}
+
+void View_isScreenSpaceRefractionEnabledJobThread(
+  Pointer<TJobThread> jobThread,
+  Pointer<TView> tView,
+  Pointer<NativeFunction<void Function(bool)>> onComplete,
+) {
+  final result = GeneratedBindings.instance._View_isScreenSpaceRefractionEnabledJobThread(
+    jobThread.cast(),
+    tView.cast(),
+    onComplete.cast(),
+  );
+  return result;
 }
 
 bool View_isStencilBufferEnabled(Pointer<TView> tView) {
@@ -10486,6 +11078,30 @@ void View_setBloomJobThread(
   return result;
 }
 
+void View_setBloomOptions(Pointer<TView> tView, TBloomOptions options) {
+  final optionsPtr = options.address;
+  final result = GeneratedBindings.instance._View_setBloomOptions(tView.cast(), optionsPtr.cast());
+  return result;
+}
+
+void View_setBloomOptionsJobThread(
+  Pointer<TJobThread> jobThread,
+  Pointer<TView> tView,
+  TBloomOptions options,
+  int requestId,
+  DartVoidCallback onComplete,
+) {
+  final optionsPtr = options.address;
+  final result = GeneratedBindings.instance._View_setBloomOptionsJobThread(
+    jobThread.cast(),
+    tView.cast(),
+    optionsPtr.cast(),
+    requestId,
+    onComplete as Pointer<NativeFunction<VoidCallbackFunction>>,
+  );
+  return result;
+}
+
 void View_setCamera(Pointer<TView> tView, Pointer<TCamera> tCamera) {
   final result = GeneratedBindings.instance._View_setCamera(tView.cast(), tCamera.cast());
   return result;
@@ -10546,6 +11162,54 @@ void View_setDitheringEnabledJobThread(
     jobThread.cast(),
     tView.cast(),
     enabled,
+    requestId,
+    onComplete as Pointer<NativeFunction<VoidCallbackFunction>>,
+  );
+  return result;
+}
+
+void View_setDynamicLightingOptions(Pointer<TView> tView, double zLightNear, double zLightFar) {
+  final result = GeneratedBindings.instance._View_setDynamicLightingOptions(tView.cast(), zLightNear, zLightFar);
+  return result;
+}
+
+void View_setDynamicLightingOptionsJobThread(
+  Pointer<TJobThread> jobThread,
+  Pointer<TView> tView,
+  double zLightNear,
+  double zLightFar,
+  int requestId,
+  DartVoidCallback onComplete,
+) {
+  final result = GeneratedBindings.instance._View_setDynamicLightingOptionsJobThread(
+    jobThread.cast(),
+    tView.cast(),
+    zLightNear,
+    zLightFar,
+    requestId,
+    onComplete as Pointer<NativeFunction<VoidCallbackFunction>>,
+  );
+  return result;
+}
+
+void View_setDynamicResolutionOptions(Pointer<TView> tView, TDynamicResolutionOptions options) {
+  final optionsPtr = options.address;
+  final result = GeneratedBindings.instance._View_setDynamicResolutionOptions(tView.cast(), optionsPtr.cast());
+  return result;
+}
+
+void View_setDynamicResolutionOptionsJobThread(
+  Pointer<TJobThread> jobThread,
+  Pointer<TView> tView,
+  TDynamicResolutionOptions options,
+  int requestId,
+  DartVoidCallback onComplete,
+) {
+  final optionsPtr = options.address;
+  final result = GeneratedBindings.instance._View_setDynamicResolutionOptionsJobThread(
+    jobThread.cast(),
+    tView.cast(),
+    optionsPtr.cast(),
     requestId,
     onComplete as Pointer<NativeFunction<VoidCallbackFunction>>,
   );
@@ -10800,6 +11464,28 @@ void View_setSceneJobThread(
   return result;
 }
 
+void View_setScreenSpaceRefractionEnabled(Pointer<TView> tView, bool enabled) {
+  final result = GeneratedBindings.instance._View_setScreenSpaceRefractionEnabled(tView.cast(), enabled);
+  return result;
+}
+
+void View_setScreenSpaceRefractionEnabledJobThread(
+  Pointer<TJobThread> jobThread,
+  Pointer<TView> tView,
+  bool enabled,
+  int requestId,
+  DartVoidCallback onComplete,
+) {
+  final result = GeneratedBindings.instance._View_setScreenSpaceRefractionEnabledJobThread(
+    jobThread.cast(),
+    tView.cast(),
+    enabled,
+    requestId,
+    onComplete as Pointer<NativeFunction<VoidCallbackFunction>>,
+  );
+  return result;
+}
+
 void View_setShadowType(Pointer<TView> tView, int shadowType) {
   final result = GeneratedBindings.instance._View_setShadowType(tView.cast(), shadowType);
   return result;
@@ -10962,6 +11648,29 @@ void View_setViewportJobThread(
 
 void View_setViewportRect(Pointer<TView> view, int left, int bottom, int width, int height) {
   final result = GeneratedBindings.instance._View_setViewportRect(view.cast(), left, bottom, width, height);
+  return result;
+}
+
+void View_setViewportRectJobThread(
+  Pointer<TJobThread> jobThread,
+  Pointer<TView> tView,
+  int left,
+  int bottom,
+  int width,
+  int height,
+  int requestId,
+  DartVoidCallback onComplete,
+) {
+  final result = GeneratedBindings.instance._View_setViewportRectJobThread(
+    jobThread.cast(),
+    tView.cast(),
+    left,
+    bottom,
+    width,
+    height,
+    requestId,
+    onComplete as Pointer<NativeFunction<VoidCallbackFunction>>,
+  );
   return result;
 }
 
@@ -11507,6 +12216,392 @@ sealed class TBlendingMode {
   static const BLENDING_MODE_CUSTOM = 7;
 }
 
+/// How the bloom effect is applied (filament::View::BloomOptions::BlendMode).
+sealed class TBloomBlendMode {
+  /// Bloom is modulated by the strength parameter and added to the scene.
+  static const BLOOM_BLEND_ADD = 0;
+
+  /// Bloom is interpolated with the scene using the strength parameter.
+  static const BLOOM_BLEND_INTERPOLATE = 1;
+}
+
+/// Mirrors filament::View::BloomOptions (filament/Options.h). Every field is
+/// copied in and out by View_setBloomOptions / View_getBloomOptions.
+///
+/// View_setBloom resets every field to the engine default and only sets
+/// enabled/strength, which leaves `threshold` on. The engine then thresholds
+/// the bloom source at a level fixed at 1.0, measured on the HDR colour buffer
+/// after the camera's exposure (so the level is reached through scene
+/// brightness, exposure or emissive materials alike), and a scene that stays
+/// below it never blooms. Set `threshold` to false here to bloom from sub-1.0
+/// content.
+
+extension TBloomOptionsExt on Pointer<TBloomOptions> {
+  TBloomOptions toDart() {
+    return TBloomOptions(this);
+  }
+
+  TBloomOptions operator [](int index) {
+    return TBloomOptions(Pointer<TBloomOptions>(addr + index * TBloomOptions.byteSize));
+  }
+}
+
+final class TBloomOptions extends Struct {
+  Pointer<TBloomOptions> get address => super.address.cast();
+  static const int byteSize = 68;
+
+  /// !< user provided dirt texture
+  Pointer<TTexture> get dirt {
+    final addr = Pointer<TBloomOptions>(this.address.addr + 0);
+    if (addr.addr % 4 != 0) {
+      final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
+      return Pointer<TTexture>(data.getUint32(addr.addr, Endian.little));
+    }
+    final value = NativeLibrary.instance.getValue(addr, '*');
+    return Pointer<TTexture>(value.toDartInt);
+  }
+
+  set dirt(Pointer<TTexture> val) {
+    final addr = Pointer<TBloomOptions>(this.address.addr + 0);
+    if (addr.addr % 4 != 0) {
+      final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
+      data.setUint32(addr.addr, val.addr, Endian.little);
+      return;
+    }
+    NativeLibrary.instance.setValue(addr, val.toJS, '*');
+  }
+
+  /// !< strength of the dirt texture
+  double get dirtStrength {
+    final addr = Pointer<TBloomOptions>(this.address.addr + 4);
+    if (addr.addr % 4 != 0) {
+      final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
+      return data.getFloat32(addr.addr, Endian.little);
+    }
+    final value = NativeLibrary.instance.getValue(addr, 'float').toDartDouble;
+    return value;
+  }
+
+  set dirtStrength(double val) {
+    final addr = Pointer<TBloomOptions>(this.address.addr + 4);
+    if (addr.addr % 4 != 0) {
+      final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
+      data.setFloat32(addr.addr, val, Endian.little);
+      return;
+    }
+    NativeLibrary.instance.setValue(addr, val.toJS, 'float');
+  }
+
+  /// !< bloom's strength between 0.0 and 1.0
+  double get strength {
+    final addr = Pointer<TBloomOptions>(this.address.addr + 8);
+    if (addr.addr % 4 != 0) {
+      final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
+      return data.getFloat32(addr.addr, Endian.little);
+    }
+    final value = NativeLibrary.instance.getValue(addr, 'float').toDartDouble;
+    return value;
+  }
+
+  set strength(double val) {
+    final addr = Pointer<TBloomOptions>(this.address.addr + 8);
+    if (addr.addr % 4 != 0) {
+      final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
+      data.setFloat32(addr.addr, val, Endian.little);
+      return;
+    }
+    NativeLibrary.instance.setValue(addr, val.toJS, 'float');
+  }
+
+  /// !< resolution of vertical axis (2^levels to 2048)
+  int get resolution {
+    final addr = Pointer<TBloomOptions>(this.address.addr + 12);
+    if (addr.addr % 4 != 0) {
+      final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
+      return data.getUint32(addr.addr, Endian.little);
+    }
+    final value = NativeLibrary.instance.getValue(addr, 'i32').toDartInt;
+    return value;
+  }
+
+  set resolution(int val) {
+    final addr = Pointer<TBloomOptions>(this.address.addr + 12);
+    if (addr.addr % 4 != 0) {
+      final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
+      data.setUint32(addr.addr, val, Endian.little);
+      return;
+    }
+    NativeLibrary.instance.setValue(addr, val.toJS, 'i32');
+  }
+
+  /// !< number of blur levels (1 to 11)
+  int get levels {
+    final addr = Pointer<TBloomOptions>(this.address.addr + 16);
+    final value = NativeLibrary.instance.getValue(addr, 'i8').toDartInt;
+    return value;
+  }
+
+  set levels(int val) {
+    final addr = Pointer<TBloomOptions>(this.address.addr + 16);
+    NativeLibrary.instance.setValue(addr, val.toJS, 'i8');
+  }
+
+  /// !< how the bloom effect is applied
+  int get blendMode {
+    final addr = Pointer<TBloomOptions>(this.address.addr + 20);
+    if (addr.addr % 4 != 0) {
+      final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
+      return data.getInt32(addr.addr, Endian.little);
+    }
+    final value = NativeLibrary.instance.getValue(addr, 'i32').toDartInt;
+    return value;
+  }
+
+  set blendMode(int val) {
+    final addr = Pointer<TBloomOptions>(this.address.addr + 20);
+    if (addr.addr % 4 != 0) {
+      final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
+      data.setInt32(addr.addr, val, Endian.little);
+      return;
+    }
+    NativeLibrary.instance.setValue(addr, val.toJS, 'i32');
+  }
+
+  /// !< whether to threshold the source (level fixed at 1.0 after exposure)
+  bool get threshold {
+    final addr = Pointer<TBloomOptions>(this.address.addr + 24);
+    final value = NativeLibrary.instance.getValue(addr, 'i8');
+    return value.toDartInt == 1;
+  }
+
+  set threshold(bool val) {
+    final addr = Pointer<TBloomOptions>(this.address.addr + 24);
+    NativeLibrary.instance.setValue(addr, (val ? 1 : 0).toJS, 'i8');
+  }
+
+  /// !< enable or disable bloom
+  bool get enabled {
+    final addr = Pointer<TBloomOptions>(this.address.addr + 25);
+    final value = NativeLibrary.instance.getValue(addr, 'i8');
+    return value.toDartInt == 1;
+  }
+
+  set enabled(bool val) {
+    final addr = Pointer<TBloomOptions>(this.address.addr + 25);
+    NativeLibrary.instance.setValue(addr, (val ? 1 : 0).toJS, 'i8');
+  }
+
+  /// !< limit highlights to this value before bloom [10, +inf]
+  double get highlight {
+    final addr = Pointer<TBloomOptions>(this.address.addr + 28);
+    if (addr.addr % 4 != 0) {
+      final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
+      return data.getFloat32(addr.addr, Endian.little);
+    }
+    final value = NativeLibrary.instance.getValue(addr, 'float').toDartDouble;
+    return value;
+  }
+
+  set highlight(double val) {
+    final addr = Pointer<TBloomOptions>(this.address.addr + 28);
+    if (addr.addr % 4 != 0) {
+      final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
+      data.setFloat32(addr.addr, val, Endian.little);
+      return;
+    }
+    NativeLibrary.instance.setValue(addr, val.toJS, 'float');
+  }
+
+  /// !< bloom quality level
+  int get quality {
+    final addr = Pointer<TBloomOptions>(this.address.addr + 32);
+    if (addr.addr % 4 != 0) {
+      final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
+      return data.getInt32(addr.addr, Endian.little);
+    }
+    final value = NativeLibrary.instance.getValue(addr, 'i32').toDartInt;
+    return value;
+  }
+
+  set quality(int val) {
+    final addr = Pointer<TBloomOptions>(this.address.addr + 32);
+    if (addr.addr % 4 != 0) {
+      final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
+      data.setInt32(addr.addr, val, Endian.little);
+      return;
+    }
+    NativeLibrary.instance.setValue(addr, val.toJS, 'i32');
+  }
+
+  /// !< enable screen-space lens flare
+  bool get lensFlare {
+    final addr = Pointer<TBloomOptions>(this.address.addr + 36);
+    final value = NativeLibrary.instance.getValue(addr, 'i8');
+    return value.toDartInt == 1;
+  }
+
+  set lensFlare(bool val) {
+    final addr = Pointer<TBloomOptions>(this.address.addr + 36);
+    NativeLibrary.instance.setValue(addr, (val ? 1 : 0).toJS, 'i8');
+  }
+
+  /// !< enable starburst effect on lens flare
+  bool get starburst {
+    final addr = Pointer<TBloomOptions>(this.address.addr + 37);
+    final value = NativeLibrary.instance.getValue(addr, 'i8');
+    return value.toDartInt == 1;
+  }
+
+  set starburst(bool val) {
+    final addr = Pointer<TBloomOptions>(this.address.addr + 37);
+    NativeLibrary.instance.setValue(addr, (val ? 1 : 0).toJS, 'i8');
+  }
+
+  /// !< amount of chromatic aberration
+  double get chromaticAberration {
+    final addr = Pointer<TBloomOptions>(this.address.addr + 40);
+    if (addr.addr % 4 != 0) {
+      final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
+      return data.getFloat32(addr.addr, Endian.little);
+    }
+    final value = NativeLibrary.instance.getValue(addr, 'float').toDartDouble;
+    return value;
+  }
+
+  set chromaticAberration(double val) {
+    final addr = Pointer<TBloomOptions>(this.address.addr + 40);
+    if (addr.addr % 4 != 0) {
+      final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
+      data.setFloat32(addr.addr, val, Endian.little);
+      return;
+    }
+    NativeLibrary.instance.setValue(addr, val.toJS, 'float');
+  }
+
+  /// !< number of flare "ghosts"
+  int get ghostCount {
+    final addr = Pointer<TBloomOptions>(this.address.addr + 44);
+    final value = NativeLibrary.instance.getValue(addr, 'i8').toDartInt;
+    return value;
+  }
+
+  set ghostCount(int val) {
+    final addr = Pointer<TBloomOptions>(this.address.addr + 44);
+    NativeLibrary.instance.setValue(addr, val.toJS, 'i8');
+  }
+
+  /// !< spacing of the ghost in screen units [0, 1[
+  double get ghostSpacing {
+    final addr = Pointer<TBloomOptions>(this.address.addr + 48);
+    if (addr.addr % 4 != 0) {
+      final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
+      return data.getFloat32(addr.addr, Endian.little);
+    }
+    final value = NativeLibrary.instance.getValue(addr, 'float').toDartDouble;
+    return value;
+  }
+
+  set ghostSpacing(double val) {
+    final addr = Pointer<TBloomOptions>(this.address.addr + 48);
+    if (addr.addr % 4 != 0) {
+      final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
+      data.setFloat32(addr.addr, val, Endian.little);
+      return;
+    }
+    NativeLibrary.instance.setValue(addr, val.toJS, 'float');
+  }
+
+  /// !< hdr threshold for the ghosts
+  double get ghostThreshold {
+    final addr = Pointer<TBloomOptions>(this.address.addr + 52);
+    if (addr.addr % 4 != 0) {
+      final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
+      return data.getFloat32(addr.addr, Endian.little);
+    }
+    final value = NativeLibrary.instance.getValue(addr, 'float').toDartDouble;
+    return value;
+  }
+
+  set ghostThreshold(double val) {
+    final addr = Pointer<TBloomOptions>(this.address.addr + 52);
+    if (addr.addr % 4 != 0) {
+      final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
+      data.setFloat32(addr.addr, val, Endian.little);
+      return;
+    }
+    NativeLibrary.instance.setValue(addr, val.toJS, 'float');
+  }
+
+  /// !< thickness of halo in vertical screen units, 0 to disable
+  double get haloThickness {
+    final addr = Pointer<TBloomOptions>(this.address.addr + 56);
+    if (addr.addr % 4 != 0) {
+      final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
+      return data.getFloat32(addr.addr, Endian.little);
+    }
+    final value = NativeLibrary.instance.getValue(addr, 'float').toDartDouble;
+    return value;
+  }
+
+  set haloThickness(double val) {
+    final addr = Pointer<TBloomOptions>(this.address.addr + 56);
+    if (addr.addr % 4 != 0) {
+      final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
+      data.setFloat32(addr.addr, val, Endian.little);
+      return;
+    }
+    NativeLibrary.instance.setValue(addr, val.toJS, 'float');
+  }
+
+  /// !< radius of halo in vertical screen units [0, 0.5]
+  double get haloRadius {
+    final addr = Pointer<TBloomOptions>(this.address.addr + 60);
+    if (addr.addr % 4 != 0) {
+      final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
+      return data.getFloat32(addr.addr, Endian.little);
+    }
+    final value = NativeLibrary.instance.getValue(addr, 'float').toDartDouble;
+    return value;
+  }
+
+  set haloRadius(double val) {
+    final addr = Pointer<TBloomOptions>(this.address.addr + 60);
+    if (addr.addr % 4 != 0) {
+      final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
+      data.setFloat32(addr.addr, val, Endian.little);
+      return;
+    }
+    NativeLibrary.instance.setValue(addr, val.toJS, 'float');
+  }
+
+  /// !< hdr threshold for the halo
+  double get haloThreshold {
+    final addr = Pointer<TBloomOptions>(this.address.addr + 64);
+    if (addr.addr % 4 != 0) {
+      final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
+      return data.getFloat32(addr.addr, Endian.little);
+    }
+    final value = NativeLibrary.instance.getValue(addr, 'float').toDartDouble;
+    return value;
+  }
+
+  set haloThreshold(double val) {
+    final addr = Pointer<TBloomOptions>(this.address.addr + 64);
+    if (addr.addr % 4 != 0) {
+      final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
+      data.setFloat32(addr.addr, val, Endian.little);
+      return;
+    }
+    NativeLibrary.instance.setValue(addr, val.toJS, 'float');
+  }
+
+  TBloomOptions(super.address);
+
+  static Pointer<TBloomOptions> stackAlloc() {
+    return Pointer<TBloomOptions>(NativeLibrary.instance.stackAlloc<TBloomOptions>(68));
+  }
+}
+
 extension TBufferObjectExt on Pointer<TBufferObject> {
   TBufferObject toDart() {
     return TBufferObject(this);
@@ -11784,6 +12879,170 @@ final class TDebugRegistry extends Struct {
 
   static Pointer<TDebugRegistry> stackAlloc() {
     return Pointer<TDebugRegistry>(NativeLibrary.instance.stackAlloc<TDebugRegistry>(0));
+  }
+}
+
+extension TDynamicResolutionOptionsExt on Pointer<TDynamicResolutionOptions> {
+  TDynamicResolutionOptions toDart() {
+    return TDynamicResolutionOptions(this);
+  }
+
+  TDynamicResolutionOptions operator [](int index) {
+    return TDynamicResolutionOptions(
+      Pointer<TDynamicResolutionOptions>(addr + index * TDynamicResolutionOptions.byteSize),
+    );
+  }
+}
+
+final class TDynamicResolutionOptions extends Struct {
+  Pointer<TDynamicResolutionOptions> get address => super.address.cast();
+  static const int byteSize = 28;
+  double get minScaleX {
+    final addr = Pointer<TDynamicResolutionOptions>(this.address.addr + 0);
+    if (addr.addr % 4 != 0) {
+      final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
+      return data.getFloat32(addr.addr, Endian.little);
+    }
+    final value = NativeLibrary.instance.getValue(addr, 'float').toDartDouble;
+    return value;
+  }
+
+  set minScaleX(double val) {
+    final addr = Pointer<TDynamicResolutionOptions>(this.address.addr + 0);
+    if (addr.addr % 4 != 0) {
+      final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
+      data.setFloat32(addr.addr, val, Endian.little);
+      return;
+    }
+    NativeLibrary.instance.setValue(addr, val.toJS, 'float');
+  }
+
+  double get minScaleY {
+    final addr = Pointer<TDynamicResolutionOptions>(this.address.addr + 4);
+    if (addr.addr % 4 != 0) {
+      final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
+      return data.getFloat32(addr.addr, Endian.little);
+    }
+    final value = NativeLibrary.instance.getValue(addr, 'float').toDartDouble;
+    return value;
+  }
+
+  set minScaleY(double val) {
+    final addr = Pointer<TDynamicResolutionOptions>(this.address.addr + 4);
+    if (addr.addr % 4 != 0) {
+      final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
+      data.setFloat32(addr.addr, val, Endian.little);
+      return;
+    }
+    NativeLibrary.instance.setValue(addr, val.toJS, 'float');
+  }
+
+  double get maxScaleX {
+    final addr = Pointer<TDynamicResolutionOptions>(this.address.addr + 8);
+    if (addr.addr % 4 != 0) {
+      final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
+      return data.getFloat32(addr.addr, Endian.little);
+    }
+    final value = NativeLibrary.instance.getValue(addr, 'float').toDartDouble;
+    return value;
+  }
+
+  set maxScaleX(double val) {
+    final addr = Pointer<TDynamicResolutionOptions>(this.address.addr + 8);
+    if (addr.addr % 4 != 0) {
+      final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
+      data.setFloat32(addr.addr, val, Endian.little);
+      return;
+    }
+    NativeLibrary.instance.setValue(addr, val.toJS, 'float');
+  }
+
+  double get maxScaleY {
+    final addr = Pointer<TDynamicResolutionOptions>(this.address.addr + 12);
+    if (addr.addr % 4 != 0) {
+      final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
+      return data.getFloat32(addr.addr, Endian.little);
+    }
+    final value = NativeLibrary.instance.getValue(addr, 'float').toDartDouble;
+    return value;
+  }
+
+  set maxScaleY(double val) {
+    final addr = Pointer<TDynamicResolutionOptions>(this.address.addr + 12);
+    if (addr.addr % 4 != 0) {
+      final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
+      data.setFloat32(addr.addr, val, Endian.little);
+      return;
+    }
+    NativeLibrary.instance.setValue(addr, val.toJS, 'float');
+  }
+
+  double get sharpness {
+    final addr = Pointer<TDynamicResolutionOptions>(this.address.addr + 16);
+    if (addr.addr % 4 != 0) {
+      final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
+      return data.getFloat32(addr.addr, Endian.little);
+    }
+    final value = NativeLibrary.instance.getValue(addr, 'float').toDartDouble;
+    return value;
+  }
+
+  set sharpness(double val) {
+    final addr = Pointer<TDynamicResolutionOptions>(this.address.addr + 16);
+    if (addr.addr % 4 != 0) {
+      final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
+      data.setFloat32(addr.addr, val, Endian.little);
+      return;
+    }
+    NativeLibrary.instance.setValue(addr, val.toJS, 'float');
+  }
+
+  bool get enabled {
+    final addr = Pointer<TDynamicResolutionOptions>(this.address.addr + 20);
+    final value = NativeLibrary.instance.getValue(addr, 'i8');
+    return value.toDartInt == 1;
+  }
+
+  set enabled(bool val) {
+    final addr = Pointer<TDynamicResolutionOptions>(this.address.addr + 20);
+    NativeLibrary.instance.setValue(addr, (val ? 1 : 0).toJS, 'i8');
+  }
+
+  bool get homogeneousScaling {
+    final addr = Pointer<TDynamicResolutionOptions>(this.address.addr + 21);
+    final value = NativeLibrary.instance.getValue(addr, 'i8');
+    return value.toDartInt == 1;
+  }
+
+  set homogeneousScaling(bool val) {
+    final addr = Pointer<TDynamicResolutionOptions>(this.address.addr + 21);
+    NativeLibrary.instance.setValue(addr, (val ? 1 : 0).toJS, 'i8');
+  }
+
+  int get quality {
+    final addr = Pointer<TDynamicResolutionOptions>(this.address.addr + 24);
+    if (addr.addr % 4 != 0) {
+      final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
+      return data.getInt32(addr.addr, Endian.little);
+    }
+    final value = NativeLibrary.instance.getValue(addr, 'i32').toDartInt;
+    return value;
+  }
+
+  set quality(int val) {
+    final addr = Pointer<TDynamicResolutionOptions>(this.address.addr + 24);
+    if (addr.addr % 4 != 0) {
+      final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
+      data.setInt32(addr.addr, val, Endian.little);
+      return;
+    }
+    NativeLibrary.instance.setValue(addr, val.toJS, 'i32');
+  }
+
+  TDynamicResolutionOptions(super.address);
+
+  static Pointer<TDynamicResolutionOptions> stackAlloc() {
+    return Pointer<TDynamicResolutionOptions>(NativeLibrary.instance.stackAlloc<TDynamicResolutionOptions>(28));
   }
 }
 
@@ -12273,6 +13532,12 @@ final class TFrameInfo extends Struct {
   }
 }
 
+sealed class TGeometryType {
+  static const TGEOMETRY_TYPE_DYNAMIC = 0;
+  static const TGEOMETRY_TYPE_STATIC_BOUNDS = 1;
+  static const TGEOMETRY_TYPE_STATIC = 2;
+}
+
 extension TGltfAnimationManagerExt on Pointer<TGltfAnimationManager> {
   TGltfAnimationManager toDart() {
     return TGltfAnimationManager(this);
@@ -12481,6 +13746,36 @@ final class TIndirectLight extends Struct {
   }
 }
 
+extension TInstanceBufferExt on Pointer<TInstanceBuffer> {
+  TInstanceBuffer toDart() {
+    return TInstanceBuffer(this);
+  }
+}
+
+final class TInstanceBuffer extends Struct {
+  Pointer<TInstanceBuffer> get address => super.address.cast();
+  TInstanceBuffer(super.address);
+
+  static Pointer<TInstanceBuffer> stackAlloc() {
+    return Pointer<TInstanceBuffer>(NativeLibrary.instance.stackAlloc<TInstanceBuffer>(0));
+  }
+}
+
+extension TInstanceBufferBuilderExt on Pointer<TInstanceBufferBuilder> {
+  TInstanceBufferBuilder toDart() {
+    return TInstanceBufferBuilder(this);
+  }
+}
+
+final class TInstanceBufferBuilder extends Struct {
+  Pointer<TInstanceBufferBuilder> get address => super.address.cast();
+  TInstanceBufferBuilder(super.address);
+
+  static Pointer<TInstanceBufferBuilder> stackAlloc() {
+    return Pointer<TInstanceBufferBuilder>(NativeLibrary.instance.stackAlloc<TInstanceBufferBuilder>(0));
+  }
+}
+
 sealed class TIntentAction {
   static const INTENT_ACTION_MOVE_FORWARD = 0;
   static const INTENT_ACTION_MOVE_BACKWARD = 1;
@@ -12605,6 +13900,21 @@ final class TMaterial extends Struct {
 
   static Pointer<TMaterial> stackAlloc() {
     return Pointer<TMaterial>(NativeLibrary.instance.stackAlloc<TMaterial>(0));
+  }
+}
+
+extension TMaterialBuilderExt on Pointer<TMaterialBuilder> {
+  TMaterialBuilder toDart() {
+    return TMaterialBuilder(this);
+  }
+}
+
+final class TMaterialBuilder extends Struct {
+  Pointer<TMaterialBuilder> get address => super.address.cast();
+  TMaterialBuilder(super.address);
+
+  static Pointer<TMaterialBuilder> stackAlloc() {
+    return Pointer<TMaterialBuilder>(NativeLibrary.instance.stackAlloc<TMaterialBuilder>(0));
   }
 }
 
@@ -13693,6 +15003,11 @@ final class TShadowOptions extends Struct {
   }
 }
 
+sealed class TShadowSamplingQuality {
+  static const TSHADOW_SAMPLING_QUALITY_HARD = 0;
+  static const TSHADOW_SAMPLING_QUALITY_LOW = 1;
+}
+
 extension TSkyboxExt on Pointer<TSkybox> {
   TSkybox toDart() {
     return TSkybox(this);
@@ -14525,6 +15840,11 @@ sealed class TTransparencyMode {
   static const TWO_PASSES_TWO_SIDES = 2;
 }
 
+sealed class TUboBatchingMode {
+  static const TUBO_BATCHING_MODE_DEFAULT = 0;
+  static const TUBO_BATCHING_MODE_DISABLED = 1;
+}
+
 sealed class TUserVariantFilterBit {
   static const USER_VARIANT_DIRECTIONAL_LIGHTING = 1;
   static const USER_VARIANT_DYNAMIC_LIGHTING = 2;
@@ -14988,7 +16308,9 @@ typedef Dartsize_t = int;
 int sizeOf<T extends NativeType>() {
   if (T == Aabb3) return Aabb3.byteSize;
   if (T == TAmbientOcclusionOptions) return TAmbientOcclusionOptions.byteSize;
+  if (T == TBloomOptions) return TBloomOptions.byteSize;
   if (T == TCaptureViewRequest) return TCaptureViewRequest.byteSize;
+  if (T == TDynamicResolutionOptions) return TDynamicResolutionOptions.byteSize;
   if (T == TFogOptions) return TFogOptions.byteSize;
   if (T == TFrameInfo) return TFrameInfo.byteSize;
   if (T == TGtao) return TGtao.byteSize;
@@ -15017,6 +16339,9 @@ extension StructAllocator on Struct {
       case TAnimationManager:
         final ptr = TAnimationManager.stackAlloc();
         return ptr.toDart() as T;
+      case TBloomOptions:
+        final ptr = TBloomOptions.stackAlloc();
+        return ptr.toDart() as T;
       case TBufferObject:
         final ptr = TBufferObject.stackAlloc();
         return ptr.toDart() as T;
@@ -15040,6 +16365,9 @@ extension StructAllocator on Struct {
         return ptr.toDart() as T;
       case TDebugRegistry:
         final ptr = TDebugRegistry.stackAlloc();
+        return ptr.toDart() as T;
+      case TDynamicResolutionOptions:
+        final ptr = TDynamicResolutionOptions.stackAlloc();
         return ptr.toDart() as T;
       case TEngine:
         final ptr = TEngine.stackAlloc();
@@ -15080,6 +16408,12 @@ extension StructAllocator on Struct {
       case TIndirectLight:
         final ptr = TIndirectLight.stackAlloc();
         return ptr.toDart() as T;
+      case TInstanceBuffer:
+        final ptr = TInstanceBuffer.stackAlloc();
+        return ptr.toDart() as T;
+      case TInstanceBufferBuilder:
+        final ptr = TInstanceBufferBuilder.stackAlloc();
+        return ptr.toDart() as T;
       case TJobThread:
         final ptr = TJobThread.stackAlloc();
         return ptr.toDart() as T;
@@ -15097,6 +16431,9 @@ extension StructAllocator on Struct {
         return ptr.toDart() as T;
       case TMaterial:
         final ptr = TMaterial.stackAlloc();
+        return ptr.toDart() as T;
+      case TMaterialBuilder:
+        final ptr = TMaterialBuilder.stackAlloc();
         return ptr.toDart() as T;
       case TMaterialCompilerPackage:
         final ptr = TMaterialCompilerPackage.stackAlloc();
@@ -15240,7 +16577,7 @@ extension NativeFunctionPointer25<T extends NativeType> on void Function(double)
   }
 }
 
-extension NativeFunctionPointer35<T extends NativeType> on void Function() {
+extension NativeFunctionPointer36<T extends NativeType> on void Function() {
   Pointer<NativeFunction<void Function()>> addFunction() {
     return Pointer<NativeFunction<void Function()>>(
       NativeLibrary.instance.addFunction<void Function()>(this.toJS, 'v'),

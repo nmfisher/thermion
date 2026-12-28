@@ -3,6 +3,7 @@ import 'package:thermion_dart/thermion_dart.dart' hide Transform;
 
 import 'src/physics_bindings.dart'
     if (dart.library.js_interop) 'src/physics_bindings_web.dart';
+import 'src/physics_steps.dart';
 
 /// Basic rigid-body physics scene: boxes and spheres dropped into a walled arena.
 ///
@@ -213,12 +214,15 @@ class PhysicsScene {
     if (_disposed) return;
     _accumulator += dt.clamp(0.0, 0.1);
     withPhysicsBindings(() {
-      while (_accumulator >= fixedTimeStep) {
-        _world.update(fixedTimeStep);
-        _previousPoses = _currentPoses;
-        _currentPoses = _readPoses();
-        _accumulator -= fixedTimeStep;
-      }
+      _accumulator = advancePhysics(
+        _accumulator,
+        fixedTimeStep,
+        _world.update,
+        () {
+          _previousPoses = _currentPoses;
+          _currentPoses = _readPoses();
+        },
+      );
     });
 
     final alpha = _accumulator / fixedTimeStep;

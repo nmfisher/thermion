@@ -73,17 +73,16 @@ namespace thermion
                     frameNumber = animation.lengthInFrames - 1 - frameNumber;
                 }
 
-                auto baseOffset = frameNumber * animation.morphIndices.size();
-                for (size_t targetIndex = 0; targetIndex < animation.morphIndices.size(); targetIndex++)
+                const auto& weights = animation.weights;
+                const auto baseOffset = frameNumber * weights.weightsPerFrame;
+                const auto renderableInstance = mRenderableManager.getInstance(entity);
+                for (const auto& range : weights.ranges)
                 {
-                    auto morphIndex = animation.morphIndices[targetIndex];
-                    auto renderableInstance = mRenderableManager.getInstance(entity);
-
                     mRenderableManager.setMorphWeights(
                         renderableInstance,
-                        animation.frameData.data() + baseOffset + targetIndex,
-                        1,
-                        morphIndex);
+                        weights.frameData.data() + baseOffset + range.source,
+                        range.count,
+                        range.target);
                 }
                 animationIndex++;
             }

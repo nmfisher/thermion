@@ -241,6 +241,14 @@ class EdgeDetectionView {
     _logger.info('Viewport updated to ${width}x${height} ${_view.getNativeHandle()}');
   }
 
+  /// Update the viewport rectangle.
+  Future<void> setViewportRect(int left, int bottom, int width, int height) async {
+    await _view.setViewportRect(left, bottom, width, height);
+    await _updateEdgeMaterialParams();
+
+    _logger.info('Viewport rect updated to $left,$bottom ${width}x$height');
+  }
+
   /// Clean up all resources.
   Future<void> destroy() async {
     await _view.setRenderTarget(null);

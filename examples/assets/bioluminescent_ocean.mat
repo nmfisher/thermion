@@ -1,0 +1,67 @@
+material {
+    name : BioluminescentOcean,
+    shadingModel : unlit,
+    culling : none,
+    requires : [ position ],
+    variables : [ wave ],
+    parameters : [
+        { type : float, name : time },
+        { type : float, name : radiance },
+        { type : float, name : ripple }
+    ],
+    variantFilter : [ skinning, shadowReceiver, vsm ]
+}
+vertex {
+    // Each swell contributes its height and the two partial derivatives.
+    vec3 swell(vec2 p, vec2 k, float phase, float amplitude) {
+        float a = dot(p,k) - phase;
+        return amplitude * vec3(sin(a),cos(a)*k);
+    }
+    void materialVertex(inout MaterialVertexInputs m) {
+        vec2 p = getPosition().xz;
+        float t = materialParams.time;
+        vec3 w = swell(p,vec2(.6,1.6),t*1.6,.16)
+               + swell(p,vec2(-1.9,2.55),t*2.08,.085)
+               + swell(p,vec2(3.8,4.9),t*3.0,.046)
+               + swell(p,vec2(-6.5,5.3),t*3.56,.025);
+        vec2 delta = p - vec2(sin(t*.82)*1.3,cos(t*.68)*.85);
+        float d = length(delta);
+        float pulse = d*16.0-t*5.8;
+        float decay = exp(-d*1.45) * materialParams.ripple;
+        w += vec3(.047*sin(pulse), .75*cos(pulse)*delta/max(d,.01))*decay;
+        m.worldPosition.y += w.x;
+        m.wave = vec4(w, (1.0+.7*sin(pulse))*decay);
+    }
+}
+fragment {
+    #include "cosmic_noise.glsl"
+    void material(inout MaterialInputs m) {
+        prepareMaterial(m);
+        vec2 p = getUserWorldPosition().xz;
+        vec3 view = getWorldViewVector();
+        vec4 w = variable_wave;
+        vec2 flow = p - vec2(.09,.33) * materialParams.time;
+        float eddy = cosmicFbm(vec3(flow*2.6, .14*materialParams.time));
+        float filaments = cosmicNoise(vec3(flow*12.0,eddy*4.0));
+        float activity = smoothstep(.07,.42,w.x + (eddy-.5)*.43 + w.w*.47);
+        vec3 n = normalize(vec3(-w.y + (eddy-.5)*.25,1,-w.z+(filaments-.5)*.18));
+        float rim = pow(1.0-clamp(dot(n,view),0.0,1.0),4.0);
+        vec3 reflected = reflect(-view,n);
+        float glint = pow(max(dot(reflected,normalize(vec3(-.28,.36,-1))),0.0),135.0);
+        vec3 sea = vec3(.00022,.001,.0032) + vec3(.008,.022,.071)*rim
+                 + vec3(.11,.21,.43)*glint;
+        // Plankton are bound to the moving water. Individual cells light
+        // up near the crest or the travelling disturbance and then fade.
+        vec2 grid = (flow + vec2(.038*eddy,.028*filaments)) * 39.0;
+        vec3 cell = vec3(floor(grid),9.7);
+        vec2 f = fract(grid) - .22 - .56 * vec2(cosmicHash(cell),cosmicHash(cell+11.0));
+        float aa = clamp(.095 + length(fwidth(grid))*.13,.095,.32);
+        float plankton = exp(-dot(f,f)/(aa*aa)) * .015/(aa*aa) * step(.57,cosmicHash(cell+16.3));
+        float lace = 1.0-smoothstep(.0,.14,abs(filaments-.5));
+        vec3 glow = vec3(.001,.078,.51)*activity*activity*(.28+eddy+lace*.48);
+        glow += vec3(.012,.93,.76) * (activity+.15*w.w) *
+                (plankton*3.7 + smoothstep(.58,.9,eddy)*activity*.52);
+        float fade = smoothstep(6.0,14.0,length(p));
+        m.baseColor = vec4(mix(sea+glow*materialParams.radiance,vec3(.003,.009,.029),fade),1);
+    }
+}

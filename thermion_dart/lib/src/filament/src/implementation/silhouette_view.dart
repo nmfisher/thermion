@@ -136,6 +136,14 @@ class SilhouetteView {
     }
   }
 
+  /// Renders into a sub-rectangle of the existing silhouette texture.
+  ///
+  /// The texture is not resized; the rectangle is expected to fit inside it.
+  Future<void> setViewportRect(int left, int bottom, int width, int height) async {
+    _logger.info('setViewportRect $left,$bottom ${width}x$height');
+    await _view.setViewportRect(left, bottom, width, height);
+  }
+
   Future _resizeRenderTarget(int width, int height) async {
     _logger.info("Resizing render target from ${_textureWidth}x${_textureHeight} to ${width}x${height}");
 

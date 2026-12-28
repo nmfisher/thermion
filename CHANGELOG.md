@@ -4,6 +4,86 @@ Earlier entries are consolidated. [Original detailed history](https://github.com
 
 ## Unreleased
 
+### Breaking changes
+
+- `thermion_flutter` now requires **Flutter 3.50 or later** (previously 3.44),
+  which ships **Dart 3.14**; its declared Dart minimum is `>=3.14.0` to match
+  (previously `>=3.12.0`). The Flutter minimum comes from the build hook moving
+  to `native_toolchain_c` 0.19 (`hooks` 2, `code_assets` 2.2), which needs
+  `meta ^1.19.0`; Flutter 3.44 pins `meta 1.18.0`, so `thermion_flutter` cannot
+  be resolved on it.
+- `thermion_dart` used without Flutter is unaffected by the Flutter version. Its
+  Dart minimum is unchanged at `>=3.10.0` (the new `hooks`, `code_assets` and
+  `native_toolchain_c` all require `>=3.10.0`), but the app's own `hooks` /
+  `code_assets` constraints must allow the 2.x versions.
+
+- `RenderableBuilder.instances(count)` now throws an `ArgumentError` for a count
+  below 1, where Filament clamped 0 to 1 and a negative to the maximum.
+- `Camera.setProjectionFromHorizontalFieldOfView` and
+  `setProjectionFromVerticalFieldOfView` now throw a `FormatException` when
+  `far` is not greater than `near`, instead of passing the planes to Filament's
+  native precondition check.
+- `View.getCamera()` now returns `Future<Camera?>`, which is null when the view
+  has no camera attached. Previously it wrapped a dangling native reference.
+  `ThermionViewer.getActiveCamera()` still returns `Future<Camera>` and throws a
+  `StateError` when no camera is attached.
+
+### Added
+
+#### Coalesced camera input and inversion options
+
+`OrbitInputHandlerDelegate` and `FreeFlightInputHandlerDelegateV2` now coalesce
+pointer, touch, and scroll deltas and apply them once at the start of the next
+frame on the view's active camera (direct `OrbitInputHandlerDelegate(view)`
+construction without an `app` retains immediate updates). `InputSensitivityOptions`
+adds opt-in `invertY`, `invertPinch`, and `invertZoom` flags (all `false` by
+default).
+
+#### Per-camera resize policies
+
+`ThermionViewer.setCameraResizePolicy(camera, policy)` configures how
+`setViewport` (and `ThermionWidget` layout changes) updates each camera's
+projection: `preserveVertical` (default), `preserveHorizontal`, `fixed`, or
+`custom((camera, width, height) => ...)`. The default policy now preserves
+orthographic projections (scaling horizontal bounds to match the aspect ratio)
+and leaves asymmetric or custom projection matrices untouched instead of
+overwriting them with a perspective lens.
+
+#### Instance buffers for renderables
+
+`RenderableBuilder.instances(count, buffer: ...)` draws a renderable's instances
+with per-instance transforms held in an `InstanceBuffer` (created with
+`RenderableManager.createInstanceBuffer`, updated with `setLocalTransforms`), so
+repeated geometry needs one vertex buffer instead of one per copy. A count outside
+1..`getMaxAutomaticInstances()`, or above the buffer's size, throws an `ArgumentError`;
+the buffer must outlive the renderable. Web apps need an engine build with this change.
+
+#### Full bloom options
+
+`View.setBloomOptions(BloomOptions)` and `View.getBloomOptions()` expose every
+field of Filament's `View::BloomOptions` (threshold, blend mode, levels,
+resolution, highlight, quality, lens flare, dirt texture...) on `View`,
+`ThermionViewer` and the C API. `View.setBloom` is unchanged and still leaves
+`threshold` on: only pixels at or above 1.0 on the HDR colour buffer after the
+camera's exposure feed the bloom. Web apps need an engine build that includes
+this change.
+
+#### Sub-rectangle viewports
+
+`View.setViewportRect(left, bottom, width, height)` renders a view into a
+sub-rectangle of its canvas (in pixels, origin at the bottom-left corner), for
+picture-in-picture tiles and side-by-side layouts; `setViewport(width, height)`
+returns the view to the full canvas. This goes through a new native job-thread
+function (`View_setViewportRectJobThread`), so web apps need a web engine built
+from this change or later: the published engine does not contain it.
+
+### Fixed
+
+- Fixed a camera jump in `OrbitInputHandlerDelegate` when lifting a second finger
+  during pinch-to-zoom, clamped `_radius` to `[minZoomDistance, maxZoomDistance]`
+  to prevent zoom dead-zone debt, and ignored degenerate (`<= 0.01` / non-finite)
+  pinch scales.
+
 ### Known issues
 
 #### Linux X11 OpenGL startup on older drivers

@@ -22,6 +22,7 @@ compose a matrix instead.
 ## The everyday pattern
 
 ```dart
+import 'dart:math';
 import 'package:vector_math/vector_math_64.dart';
 
 // Pure translation:
@@ -30,7 +31,7 @@ await asset.setTransform(Matrix4.translation(Vector3(0, 1, 2)));
 // Compose position + rotation + scale in one matrix:
 final transform = Matrix4.compose(
   Vector3(0, 1, 2),                      // position
-  Quaternion.fromEulerAngles(0, pi / 4, 0), // rotation
+  Quaternion.euler(0, pi / 4, 0), // rotation
   Vector3(1, 1, 1),                      // scale
 );
 await asset.setTransform(transform);
@@ -45,19 +46,17 @@ move relative to the current pose, read, modify, write:
 
 ```dart
 final current = await asset.getLocalTransform();
-current.translate(Vector3(0, 0.5, 0)); // mutate in place
+current.translateByDouble(0, 0.5, 0, 1); // mutate in place
 await asset.setTransform(current);
 ```
 
 ## Common recipes
 
 ```dart
-// Continuous spin (e.g. from a Timer.periodic or ticker):
-await asset.setTransform(Matrix4.rotationY(elapsedSeconds));
-await asset.setTransform(Matrix4.rotationX(elapsedSeconds));
+// Keep the base pose captured before the loop. Spin around the parent origin.
+await asset.setTransform(Matrix4.rotationY(elapsedSeconds) * base);
 
-// Translate THEN rotate (order matters — matrix multiplication is not
-// commutative; the rightmost operation applies first):
+// Place a rotated model at a fixed point.
 await asset.setTransform(Matrix4.translation(pos) * Matrix4.rotationY(angle));
 
 // Orbit a moon around a planet at radius r:
@@ -65,19 +64,30 @@ final orbit = Matrix4.translation(Vector3(r * cos(t), 0, r * sin(t)));
 await moon.setTransform(orbit);
 ```
 
-## Per-frame movement (Flutter)
+## Per-frame movement
+
+Capture `final base = await asset.getLocalTransform()` once after loading and
+normalizing. Use elapsed seconds from a Flutter Ticker or a monotonic clock.
+Skip callbacks while an update is pending. A slow frame should skip a pose
+without slowing subsequent motion or building an unbounded queue.
 
 ```dart
-late Timer _timer;
-final _started = DateTime.now();
-
-_timer = Timer.periodic(const Duration(milliseconds: 16), (_) async {
-  final elapsed =
-      DateTime.now().difference(_started).inMilliseconds / 1000;
-  await asset.setTransform(Matrix4.rotationY(elapsed));
-});
-// cancel in State.dispose()
+var busy = false;
+Future<void> onTick(Duration elapsed) async {
+  if (busy) return;
+  busy = true;
+  try {
+    final radians = elapsed.inMicroseconds / 1e6;
+    await asset.setTransform(Matrix4.rotationY(radians) * base);
+  } finally {
+    busy = false;
+  }
+}
 ```
+
+Stop the ticker and wait for the outstanding write before releasing the asset.
+For offline export use frame index divided by fps and await every update.
+Keep procedural motion on a parent if glTF already animates the child.
 
 ## Scene-graph hierarchy
 
@@ -108,13 +118,16 @@ await tm.setTransformAsync(entity, Matrix4.identity()); // applied on render thr
 final Matrix4 local = tm.getLocalTransform(entity);   // relative to parent
 final Matrix4 world = tm.getWorldTransform(entity);   // world space
 
-tm.setParent(child, parent);
+await tm.setParent(child, parent);
 final children = tm.getChildren(entity);
 
 // Batch many transform edits without intermediate recomputation:
 tm.openLocalTransformTransaction();
-// ... many setTransform calls ...
-tm.commitLocalTransformTransaction();
+try {
+  // Apply synchronous local changes here.
+} finally {
+  tm.commitLocalTransformTransaction();
+}
 ```
 
 `viewer.app.setTransform(entity, matrix)` and
@@ -123,15 +136,14 @@ equivalent conveniences on the app.
 
 ## Camera movement is different
 
-The camera is not moved with `setTransform` — aim it with
-`camera.lookAt(position, focus: target)` (see the `thermion-camera-input`
-skill).
+For an orbit, aim with `await camera.lookAt(position, focus: target)`.
+Use `setModelMatrix` when the complete camera pose is already available.
 
 ## Gotchas
 
 - `setTransform` replaces (not accumulates) — compose the full matrix you want.
 - Matrix multiplication order matters: `A * B` applies B first.
-- Euler angles are radians; `Quaternion.fromEulerAngles(x, y, z)` is the
+- Euler angles are radians; `Quaternion.euler(yaw, pitch, roll)` is the
   easiest rotation constructor.
 - Scale is baked into the same matrix — a non-uniform scale changes how
   rotations look.

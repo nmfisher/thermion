@@ -1,5 +1,7 @@
 import 'package:thermion_dart/thermion_dart.dart';
+
 import '../../filament/src/interface/defaults.dart';
+
 import 'dart:async';
 
 // A high-level interface for managing scene:
@@ -244,14 +246,47 @@ abstract class ThermionViewer {
   /// Does nothing once viewer disposal starts.
   Future destroyAssets();
 
-  // Enable/disable bloom.
+  // Enable/disable bloom at [strength]. Resets every other bloom field to the
+  // engine default (threshold on, at a level fixed at 1.0 on the HDR colour
+  // buffer after the camera's exposure); see [setBloomOptions] for the full
+  // set.
+  @Deprecated('Resets every other bloom field to the engine default on each call. Use setBloomOptions instead.')
   Future setBloom(bool enabled, double strength);
+
+  /// Sets every bloom option (see [BloomOptions]).
+  ///
+  /// Unlike [setBloom], no field is reset. The engine's default `threshold`
+  /// is on, at a level fixed at 1.0 on the HDR colour buffer after the
+  /// camera's exposure, so a scene that stays below it never blooms through
+  /// [setBloom]; pass `threshold: false` here (with a small strength) to
+  /// bloom from dimmer content.
+  Future setBloomOptions(BloomOptions options);
+
+  /// Reads the bloom options currently set on this viewer's view.
+  Future<BloomOptions> getBloomOptions();
 
   // Enables/disables frustum culling.
   Future setViewFrustumCulling(bool enabled);
 
-  // Sets the viewport sizes and updates all cameras to use the new aspect ratio.
+  /// Sets the viewport dimensions and applies each camera's resize policy.
+  ///
+  /// Resizes all viewer-owned cameras, including inactive ones, and the active
+  /// camera if it was created elsewhere. Throws [ArgumentError] if either
+  /// dimension is non-positive.
   Future setViewport(int width, int height);
+
+  /// Sets how this viewer resizes [camera] on subsequent viewport changes.
+  ///
+  /// The default is [CameraResizePolicy.preserveVertical]. Use
+  /// [CameraResizePolicy.fixed] to leave the projection untouched, or
+  /// [CameraResizePolicy.custom] to compute custom bounds for the new viewport
+  /// dimensions. The override follows the camera entity until [destroyCamera]
+  /// or viewer disposal. Set [CameraResizePolicy.preserveVertical] to clear it.
+  void setCameraResizePolicy(Camera camera, CameraResizePolicy policy);
+
+  /// Returns the policy for [camera] in this viewer. The default is
+  /// [CameraResizePolicy.preserveVertical].
+  CameraResizePolicy getCameraResizePolicy(Camera camera);
 
   //
   Future setLayerVisibility(VisibilityLayers layer, bool visible);
@@ -364,7 +399,7 @@ abstract class ThermionViewer {
   //
   Future setActiveCamera(covariant Camera camera);
 
-  //
+  /// Returns the active camera. Throws [StateError] if no camera is attached.
   Future<Camera> getActiveCamera();
 
   //

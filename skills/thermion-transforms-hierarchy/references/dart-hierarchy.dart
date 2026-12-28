@@ -2,7 +2,7 @@
 // a child parented via FilamentApp.setParent — then the parent moves and the
 // child follows.
 //
-// Run with:  dart run dart_hierarchy.dart [assets_dir]
+// Run with:  dart run dart-hierarchy.dart [assets_dir]
 // (default assets_dir=examples/assets)
 //
 // Adapted from examples/dart/examples_lib (transforms_and_hierarchy setup) in
@@ -16,12 +16,11 @@ import 'package:thermion_dart/src/filament/src/implementation/ffi_filament_app.d
 Future<void> main(List<String> argv) async {
   final assetsDir = argv.isNotEmpty ? argv.first : 'examples/assets';
   const width = 512, height = 512;
-  final assetUri = (String rel) => 'file://$assetsDir/$rel';
+  String assetPath(String rel) => '$assetsDir/$rel';
 
   await FFIFilamentApp.create(
     config: FFIFilamentConfig(
-      loadResource: (uri) async =>
-          io.File(uri.replaceAll('file://', '')).readAsBytes(),
+      loadResource: (path) => io.File(path).readAsBytes(),
     ),
   );
   final app = FilamentApp.instance!;
@@ -34,24 +33,29 @@ Future<void> main(List<String> argv) async {
   final camera = await viewer.getActiveCamera();
   await camera.setLensProjection(
       near: 0.1, far: 100.0, aspect: 1.0, focalLength: 28.0);
-  await camera.lookAt(Vector3(3, 3, 3), focus: Vector3(0, 0, 0));
+  await camera.lookAt(Vector3(2, 2.5, 6), focus: Vector3(0, 0, 0));
 
   await viewer.addDirectLight(DirectLight.sun(direction: Vector3(0, -1, -1)));
-  await viewer.loadSkybox(assetUri('default_env_skybox.ktx'));
-  await viewer.loadIbl(assetUri('default_env_ibl.ktx'));
+  await viewer.loadSkybox(assetPath('default_env_skybox.ktx'));
+  await viewer.loadIbl(assetPath('default_env_ibl.ktx'));
 
-  final parent = await viewer.loadGltf(assetUri('cube.glb'));
+  final parent = await viewer.loadGltf(assetPath('cube.glb'));
   await parent.transformToUnitCube();
+  final base = await parent.getLocalTransform();
 
-  final child = await viewer.loadGltf(assetUri('cube.glb'));
+  final child = await viewer.loadGltf(assetPath('cube.glb'));
   await child.transformToUnitCube();
-  await child.setTransform(Matrix4.translation(Vector3(1.0, 0.0, 0.0)));
+  final childBase = await child.getLocalTransform();
+  await child
+      .setTransform(Matrix4.translation(Vector3(2.6, 0.0, 0.0)) * childBase);
 
   // Parent the child to the parent — from now on the child follows.
   await viewer.app.setParent(child.entity, parent.entity);
 
   // Moving the parent carries the (locally offset) child with it.
-  await parent.setTransform(Matrix4.translation(Vector3(-1.0, 0.0, 0.0)));
+  await parent.setTransform(Matrix4.translation(Vector3(-0.8, 0.0, 0.0)) *
+      Matrix4.diagonal3Values(0.6, 0.6, 0.6) *
+      base);
 
   // Capture a frame for verification.
   final result = await app.capture(

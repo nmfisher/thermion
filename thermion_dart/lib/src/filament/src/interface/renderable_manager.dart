@@ -1,6 +1,18 @@
 import 'package:thermion_dart/src/filament/src/interface/native_handle.dart';
 import 'package:thermion_dart/thermion_dart.dart';
 
+/// Hints to Filament whether a renderable's geometry and bounding box change over time.
+enum GeometryType {
+  /// Dynamic geometry has no restriction on vertex or transform changes.
+  DYNAMIC,
+
+  /// Bounds are static, though vertex positions or transforms may still change within them.
+  STATIC_BOUNDS,
+
+  /// Both geometry and bounding box are static.
+  STATIC,
+}
+
 /// Manager for renderable components in Filament.
 ///
 /// RenderableManager is responsible for managing renderable entities - entities
@@ -86,6 +98,31 @@ abstract class RenderableManager<T> extends NativeHandle<T> {
   int getPrimitiveCount(ThermionEntity entity);
 
   // ============================================================================
+  // Instancing
+  // ============================================================================
+
+  /// Returns the current number of draw instances for [entity], or `0` if
+  /// [entity] has no renderable component.
+  Future<int> getInstanceCount(ThermionEntity entity);
+
+  /// Changes the number of draw instances of [entity] at runtime without
+  /// rebuilding the renderable.
+  ///
+  /// Setting [instanceCount] to `0` skips drawing in all passes (including
+  /// shadow passes) while leaving the renderable component, materials, layer
+  /// mask, bounding box, and buffers untouched.
+  ///
+  /// Throws an [ArgumentError] if [instanceCount] is negative or exceeds
+  /// `32767` (Filament's maximum for manual instancing).
+  ///
+  /// For renderables built with an [InstanceBuffer], callers are responsible
+  /// for ensuring [instanceCount] does not exceed either the buffer's
+  /// [InstanceBuffer.instanceCount] or [FilamentApp.getMaxAutomaticInstances];
+  /// exceeding the buffer's capacity triggers a fatal Filament precondition
+  /// panic (`utils::PreConditionPanic`).
+  Future<void> setInstanceCount(ThermionEntity entity, int instanceCount);
+
+  // ============================================================================
   // Bounding box management
   // ============================================================================
 
@@ -167,6 +204,9 @@ abstract class RenderableManager<T> extends NativeHandle<T> {
   /// via the material).
   Future setCulling(ThermionEntity entity, bool enabled);
 
+  /// Returns whether frustum culling is enabled for [entity].
+  Future<bool> getCulling(ThermionEntity entity);
+
   /// Controls whether this renderable is affected by large-scale fog.
   ///
   /// [entity] The entity containing the renderable
@@ -175,6 +215,17 @@ abstract class RenderableManager<T> extends NativeHandle<T> {
 
   /// Returns whether fog is enabled for this renderable.
   bool getFogEnabled(ThermionEntity entity);
+
+  /// Returns the vertex attributes enabled on [primitiveIndex] of [entity].
+  Future<Set<VertexAttribute>> getEnabledAttributesAt(ThermionEntity entity, int primitiveIndex);
+
+  /// Returns vertex attributes required by [materialInstance] that are not
+  /// enabled on [primitiveIndex] of [entity].
+  Future<Set<VertexAttribute>> getMissingAttributes(
+    ThermionEntity entity,
+    int primitiveIndex,
+    MaterialInstance materialInstance,
+  );
 
   // ============================================================================
   // Light channels
@@ -298,6 +349,16 @@ abstract class RenderableManager<T> extends NativeHandle<T> {
 
   BufferObjectBuilder createBufferObjectBuilder();
 
+  /// Creates an [InstanceBuffer] holding [instanceCount] local transforms for
+  /// renderables built with [RenderableBuilder.instances].
+  ///
+  /// [instanceCount] must be between 1 and
+  /// [FilamentApp.getMaxAutomaticInstances] (an [ArgumentError] otherwise;
+  /// Filament itself aborts above that limit). [localTransforms] optionally
+  /// sets the first transforms (the rest start as the identity); see
+  /// [InstanceBuffer] for the limits of the buffer route.
+  Future<InstanceBuffer> createInstanceBuffer(int instanceCount, {List<Matrix4>? localTransforms});
+
   /// Creates a builder for constructing index buffers.
   IndexBufferBuilder createIndexBufferBuilder();
 }
@@ -413,6 +474,9 @@ abstract class RenderableBuilder {
   /// [enabled] True for global, false for local (default)
   void globalBlendOrderEnabled(int primitiveIndex, bool enabled);
 
+  /// Sets a hint indicating whether this renderable's geometry and bounds change over time.
+  void geometryType(GeometryType type);
+
   /// Specifies the number of draw instances of this renderable.
   ///
   /// The default is 1 instance and the maximum number of instances allowed
@@ -425,8 +489,20 @@ abstract class RenderableBuilder {
   /// getInstanceIndex() in the vertex or fragment shader to get the instance
   /// index and possibly adjust the position or transform.
   ///
-  /// [instanceCount] The number of instances, silently clamped between 1 and 32767.
-  void instances(int instanceCount);
+  /// [instanceCount] The number of instances. Must be at least 1: an
+  /// [ArgumentError] is thrown below that, since Filament would otherwise
+  /// clamp 0 up to 1 and a negative value up to 32767.
+  ///
+  /// With a [buffer], Filament instead offsets each instance by the buffer's
+  /// local transform (see [InstanceBuffer]), and the material needs no
+  /// `instanced` flag for that. [instanceCount] must not exceed
+  /// [FilamentApp.getMaxAutomaticInstances] (Filament would silently clamp it)
+  /// nor the buffer's [InstanceBuffer.instanceCount] (Filament aborts the
+  /// process when `build()` finds the buffer short). Either, or a [buffer]
+  /// from another engine, throws an [ArgumentError] and leaves the builder
+  /// unchanged. The buffer must outlive this renderable, and only the
+  /// `VERTEX_DOMAIN_OBJECT` vertex domain is supported.
+  void instances(int instanceCount, {InstanceBuffer? buffer});
 
   // ============================================================================
   // Skinning

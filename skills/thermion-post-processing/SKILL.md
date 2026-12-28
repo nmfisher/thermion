@@ -13,8 +13,11 @@ description: >
   lut, fog, haze, ambient occlusion, sao, gtao.
 ---
 
-Post-processing is **off by default**. Without it there is no tone mapping,
-no anti-aliasing, and HDR scenes look wrong. If unsure, turn it on:
+Set the view state explicitly. Enable post-processing for tone mapping,
+grading, bloom and post AA. Start with a neutral baseline and add one pass
+at a time. Compare identical poses and exposure. `FilamentApp.createView()`
+starts with `BlendMode.transparent` and bloom, shadows, stencil, dithering
+and all three AA flags disabled.
 
 ```dart
 await viewer.setPostProcessing(true);
@@ -28,10 +31,30 @@ await viewer.setAntiAliasing(msaa, fxaa, taa);
 await viewer.setAntiAliasing(false, true, false);
 ```
 
+Use FXAA as a lightweight baseline. MSAA treats coverage on polygon edges
+and increases render-target cost. The multithreaded Windows viewer rejects
+MSAA. TAA needs coherent frame history. Test thin details, foliage, camera
+cuts and trails behind animated objects. Filter noisy shader detail with
+mips or derivatives before adding samples. For stills use a deterministic
+warm-up or disable temporal accumulation.
+
 ## Bloom
 
+`setBloom` is deprecated. It resets other bloom options. With thresholding
+enabled, only sufficiently bright HDR pixels contribute after exposure.
+Inspect exposure and emissive intensity before increasing strength. To soften
+the entire image try disabling the threshold at low strength. To change one
+setting preserve the rest with `copyWith`.
+
 ```dart
-await viewer.setBloom(true, 0.5); // enabled, strength
+await viewer.setBloomOptions(BloomOptions(
+  enabled: true,
+  strength: 0.1,
+  threshold: false, // bloom from content below the 1.0 level (a soft "develop" lift)
+  blendMode: BloomBlendMode.add,
+));
+final current = await viewer.getBloomOptions();
+await viewer.setBloomOptions(current.copyWith(strength: 0.2)); // tweak, keep the rest
 ```
 
 ## Color grading & tone mapping
@@ -96,14 +119,26 @@ await viewer.view.setAmbientOcclusionOptions(
 
 ## Gotchas
 
-- `setPostProcessing(true)` gates everything else — no point tuning bloom or
-  grading while it's off.
+- Tune the light and exposure before grading. Keep a neutral reference in
+  frame and check for clipped highlights and crushed dark colors. Excessive
+  bloom obscures material roughness and silhouettes.
+- AO can double-darken baked crevices. Match its radius to scene scale,
+  check grazing silhouettes for halos and compare GPU time with AO disabled.
 - Builder and tone mapper are **disposable**: dispose both after `build()`;
   the built `ColorGrading` is yours to detach (`setColorGrading(null)`) and
   dispose when replacing.
 - `setAntiAliasing` is a three-flag tuple `(msaa, fxaa, taa)`.
+- `setBloom` only sets `enabled`/`strength` and resets the rest (threshold on
+  at 1.0 after exposure); use `setBloomOptions`/`getBloomOptions` when the
+  other fields matter.
 - Grading quality: use `QualityLevel.HIGH` for stills, lower for mobile.
 - Fog with `fogColorFromIbl: true` ignores `linearColor`.
+- Sampling an offscreen `RenderTarget`'s hardware `DEPTH32F` attachment only
+  receives scene depth with `setPostProcessing(false)`, `BlendMode.opaque`,
+  and MSAA disabled (`1x`). Under `BlendMode.transparent` (the `createView`
+  default) or MSAA, Filament blits only color to the target and leaves the
+  external depth attachment zeroed—render linear depth to a separate `R32F`
+  color pass when MSAA or translucent compositing is needed.
 
 ## References
 

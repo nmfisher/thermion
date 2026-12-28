@@ -43,7 +43,7 @@ namespace thermion
         RenderableManager::Builder builder(1);
         builder.boundingBox(boundingBox)
             .geometry(0, _primitiveType, _vertexBuffer, _indexBuffer)
-            .culling(false)
+            .culling(!boundingBox.isEmpty())
             .receiveShadows(false)
             .castShadows(false);
 
@@ -94,6 +94,20 @@ namespace thermion
             TRACE("No material instances provided, re-using %d existing material instances", materialInstanceCount);
         }
 
+        auto &rm = _engine->getRenderableManager();
+        auto ri = rm.getInstance(_entity);
+        filament::Box boundingBox = ri.isValid()
+            ? rm.getAxisAlignedBoundingBox(ri)
+            : filament::Box().set(_boundingBox.min, _boundingBox.max);
+
+        // Copy the owner's live culling/shadow flags rather than re-deriving
+        // them from the bounding box, so explicit setCulling /
+        // setCastShadows / setReceiveShadows calls on the owner are inherited
+        // by instances created afterwards.
+        bool culling = ri.isValid() ? rm.isCullingEnabled(ri) : !boundingBox.isEmpty();
+        bool castShadows = ri.isValid() ? rm.isShadowCaster(ri) : false;
+        bool receiveShadows = ri.isValid() ? rm.isShadowReceiver(ri) : false;
+
         std::unique_ptr<GeometrySceneAsset> instance = std::make_unique<GeometrySceneAsset>(
             _engine,
             _vertexBuffer,
@@ -101,10 +115,16 @@ namespace thermion
             materialInstances,
             materialInstanceCount,
             _primitiveType,
-            filament::Box().set(_boundingBox.min, _boundingBox.max),
+            boundingBox,
             _vertexBufferStorageMode,
             this);
         auto *raw = instance.get();
+        auto instanceRi = rm.getInstance(raw->_entity);
+        if (instanceRi.isValid()) {
+            rm.setCulling(instanceRi, culling);
+            rm.setCastShadows(instanceRi, castShadows);
+            rm.setReceiveShadows(instanceRi, receiveShadows);
+        }
         _instances.push_back(std::move(instance));
         return raw;
     }

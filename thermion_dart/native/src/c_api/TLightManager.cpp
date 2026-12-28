@@ -75,7 +75,7 @@ EMSCRIPTEN_KEEPALIVE void LightManager_setColor(TLightManager *tLightManager, En
         return;
     }
     lm->setColor(instance, color);
-    Log("Set light color to %f %f %f (RGB)", color.r, color.g, color.b);
+    TRACE("Set light color to %f %f %f (RGB)", color.r, color.g, color.b);
 }
 
 EMSCRIPTEN_KEEPALIVE void LightManager_setColorTemperature(TLightManager *tLightManager, EntityId entity, double colorTemperature) {
@@ -89,7 +89,7 @@ EMSCRIPTEN_KEEPALIVE void LightManager_setColorTemperature(TLightManager *tLight
         return;
     }
     lm->setColor(instance, color);
-    Log("Set light color to %f %f %f (%fK)", color.r, color.g, color.b, colorTemperature);
+    TRACE("Set light color to %f %f %f (%fK)", color.r, color.g, color.b, colorTemperature);
 }
 
 

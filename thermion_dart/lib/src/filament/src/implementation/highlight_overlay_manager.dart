@@ -10,6 +10,7 @@ abstract class HighlightOverlayManager {
   Future setSwapChain(SwapChain swapChain);
   Future setCamera(Camera? camera);
   Future setViewport(int width, int height);
+  Future setViewportRect(int left, int bottom, int width, int height);
   Future setRenderTarget(View mainView, RenderTarget? renderTarget);
   Future destroy();
   Set<ThermionEntity> get highlightedEntities;
@@ -192,6 +193,13 @@ class FFIHighlightOverlayManager extends HighlightOverlayManager {
   Future<void> setViewport(int width, int height) async {
     await _silhouettePass.setViewport(width, height);
     await _edgeDetectionPass.setViewport(width, height);
+  }
+
+  /// Update the viewport rectangle for both views.
+  @override
+  Future<void> setViewportRect(int left, int bottom, int width, int height) async {
+    await _silhouettePass.setViewportRect(left, bottom, width, height);
+    await _edgeDetectionPass.setViewportRect(left, bottom, width, height);
   }
 
   /// Add a highlight for an entity.

@@ -95,8 +95,9 @@ class Geometry {
       throw Exception("Expected ${expectedUvs} UV1s, got ${this.uvs1.length}");
     }
 
-    if (hasAttribute0 && this.attribute0.length != (this.vertices.length ~/ 3 * 4)) {
-      throw Exception("Expected ${indices.length * 4} ATTRIBUTE0, got ${this.attribute0.length}");
+    final expectedAttribute0 = numVertices * 4;
+    if (hasAttribute0 && this.attribute0.length != expectedAttribute0) {
+      throw Exception("Expected $expectedAttribute0 ATTRIBUTE0, got ${this.attribute0.length}");
     }
   }
 
@@ -111,6 +112,16 @@ class Geometry {
   bool get hasUVs1 => uvs1.isNotEmpty == true;
   bool get hasColors => colors.isNotEmpty == true;
   bool get hasAttribute0 => attribute0.isNotEmpty == true;
+
+  /// Vertex attributes that will be declared when creating GPU buffers for this geometry.
+  Set<VertexAttribute> get vertexAttributes => {
+    VertexAttribute.POSITION,
+    if (hasNormals) VertexAttribute.TANGENTS,
+    if (hasUVs) VertexAttribute.UV0,
+    if (hasUVs1) VertexAttribute.UV1,
+    if (hasColors) VertexAttribute.COLOR,
+    if (hasAttribute0) VertexAttribute.CUSTOM0,
+  };
 
   void dispose() {
     vertices.free();

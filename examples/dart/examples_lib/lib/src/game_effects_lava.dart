@@ -2,25 +2,25 @@ import 'package:thermion_dart/thermion_dart.dart';
 
 import 'game_effects_shared.dart';
 
-/// Lava field: a vertex-displaced crust of slow sine lumps over a molten
-/// interior. The fragment shader drifts a domain-warped fbm crust field;
-/// where it dips low, glowing cracks show through (an inverted dissolve)
-/// with a fast-flowing interior texture and a red-orange-yellow ramp.
+/// Fractured basalt plates drift over a faster molten current. A low
+/// raking light picks out the edges of the cooling crust.
 Future<void> setupLava(
   ThermionViewer viewer, {
   required String assetsDir,
 }) async {
   final camera = await viewer.getActiveCamera();
+  final viewport = await viewer.view.getViewport();
   await camera.setLensProjection(
     near: 0.1,
     far: 100.0,
-    aspect: 1.0,
-    focalLength: 28.0,
+    aspect: viewport.width / viewport.height,
+    focalLength: 32.0,
   );
-  await camera.lookAt(Vector3(0, 2.0, 4.6), focus: Vector3(0, -0.3, 0));
+  await camera.lookAt(Vector3(1.8, 2.6, 3.95), focus: Vector3(0, -0.65, 0));
 
   await setDarkSkybox(viewer);
-  await enableVfxPost(viewer, bloomStrength: 0.38);
+  await viewer.setAntiAliasing(false, true, false);
+  await enableVfxPost(viewer, bloomStrength: 0.24);
 
   final lava = await loadEffectMaterial(
     viewer,

@@ -1,0 +1,29 @@
+material {
+    name : OceanSky,
+    shadingModel : unlit,
+    culling : front,
+    parameters : [
+        { type : float4, name : skyColor },
+        { type : float3, name : sunDirection },
+        { type : float, name : time }
+    ],
+    variantFilter : [ skinning, shadowReceiver, vsm ]
+}
+fragment {
+    #include "surface_noise.glsl"
+    #include "ocean_light.glsl"
+    void material(inout MaterialInputs material) {
+        prepareMaterial(material);
+        vec3 ray = -getWorldViewVector();
+        vec3 sun = normalize(-materialParams.sunDirection);
+        vec3 color = oceanSky(ray, sun, materialParams.skyColor.rgb);
+
+        float density = oceanClouds(ray, materialParams.time);
+        color = cloudLight(ray, sun, color, density);
+        float distanceToSun = length(ray - sun);
+        float aa = max(fwidth(distanceToSun), .0001);
+        float disc = 1.0 - smoothstep(.016 - aa, .016 + aa, distanceToSun);
+        color += vec3(4.0, 2.9, 1.45) * disc * (1.0 - .8 * density);
+        material.baseColor = vec4(color, 1.0);
+    }
+}

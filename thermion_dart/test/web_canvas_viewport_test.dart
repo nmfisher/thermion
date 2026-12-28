@@ -68,4 +68,45 @@ void main() {
     expect(sizes, [(90, 60), (70, 50), (70, 50), (120, 80)]);
     expect((canvas.width, canvas.height), (120, 80));
   });
+
+  test('custom resolveSize supports scaling, adaptive changes, and direct buffer sizing', () async {
+    final canvas = web.HTMLCanvasElement()..id = 'custom-resize-test';
+    canvas.style.width = '100px';
+    canvas.style.height = '50px';
+    web.document.body!.appendChild(canvas);
+    addTearDown(() => canvas.remove());
+
+    var scale = 2.0;
+    double? seenDpr;
+    final viewport = WebCanvasViewport(
+      canvas.id,
+      resolveSize: (cssW, cssH, dpr) {
+        seenDpr = dpr;
+        return ((cssW * scale).round(), (cssH * scale).round());
+      },
+    );
+    addTearDown(viewport.dispose);
+
+    expect(seenDpr, greaterThan(0));
+    expect(viewport.initialSize, (200, 100));
+    expect((canvas.width, canvas.height), (200, 100));
+
+    final sizes = <(int, int)>[];
+    // Adaptive resolution drop without any CSS layout resize.
+    scale = 0.5;
+    await viewport.resizeIfNeeded((w, h) async => sizes.add((w, h)));
+    expect(sizes, [(50, 25)]);
+    expect((canvas.width, canvas.height), (50, 25));
+
+    // Direct drawing-buffer sizing accepts both bare id and #id selector.
+    setCanvasDrawingBufferSize(canvas.id, 160, 80);
+    expect((canvas.width, canvas.height), (160, 80));
+    setCanvasDrawingBufferSize('#${canvas.id}', 120, 60);
+    expect((canvas.width, canvas.height), (120, 60));
+
+    expect(() => setCanvasDrawingBufferSize('', 64, 64), throwsArgumentError);
+    expect(() => setCanvasDrawingBufferSize('#', 64, 64), throwsArgumentError);
+    expect(() => setCanvasDrawingBufferSize(canvas.id, 0, 64), throwsArgumentError);
+    expect(() => setCanvasDrawingBufferSize(canvas.id, 64, -1), throwsArgumentError);
+  });
 }

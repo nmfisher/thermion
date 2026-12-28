@@ -55,8 +55,8 @@ jobs:
                 skip_native_build: true
           EOF
           dart pub get
-          dart test -p node test/backend_enum_test.dart test/js_pointer_callback_test.dart test/js_view_picking_test.dart test/js_geometry_memory_test.dart test/js_material_memory_test.dart test/geometry_ctor_tests.dart -r expanded
-          dart test test/pending_callback_test.dart test/material_symbol_export_test.dart test/material_tools_test.dart test/material_publication_test.dart test/material_hook_runner_test.dart test/backend_enum_test.dart test/filament_artifacts_test.dart test/web_artifacts_test.dart \
+          dart test -p node test/backend_enum_test.dart test/webgl_context_attributes_test.dart test/js_pointer_callback_test.dart test/js_view_picking_test.dart test/js_geometry_memory_test.dart test/js_material_memory_test.dart test/js_ktx_memory_test.dart test/geometry_ctor_tests.dart -r expanded
+          dart test test/pending_callback_test.dart test/material_symbol_export_test.dart test/material_tools_test.dart test/material_publication_test.dart test/material_hook_runner_test.dart test/backend_enum_test.dart test/webgl_context_attributes_test.dart test/filament_artifacts_test.dart test/web_artifacts_test.dart \
             test/filament_version_test.dart test/material_backend_resolution_test.dart test/resolve_pubspec_features_test.dart -r expanded
 
   dart-tests:
@@ -136,13 +136,20 @@ jobs:
             test/filament_cache_layout_test.dart \
             test/ffi_string_callback_test.dart \
             test/frame_scheduler_finalize_test.dart \
+            test/camera_projection_resize_test.dart \
             test/asset_tests.dart \
             test/instancing_tests.dart \
             test/light_tests.dart \
             test/entity_tests.dart \
             test/geometry_tests.dart \
+            test/vertex_attribute_layout_test.dart \
             test/viewer_lifecycle_test.dart \
             test/asset_lifecycle_test.dart \
+            test/dynamic_resolution_options_test.dart \
+            test/view_dynamic_lighting_ssr_test.dart \
+            test/display_info_test.dart \
+            test/asset_instance_inheritance_test.dart \
+            test/material_builder_test.dart \
             test/transform_tests.dart \
             test/view_tests.dart \
             test/pcss_controls_render_test.dart \
@@ -182,13 +189,20 @@ jobs:
           dart test -j1 `
             test/ffi_string_callback_test.dart `
             test/frame_scheduler_finalize_test.dart `
+            test/camera_projection_resize_test.dart `
             test/asset_tests.dart `
             test/instancing_tests.dart `
             test/light_tests.dart `
             test/entity_tests.dart `
             test/geometry_tests.dart `
+            test/vertex_attribute_layout_test.dart `
             test/viewer_lifecycle_test.dart `
             test/asset_lifecycle_test.dart `
+            test/dynamic_resolution_options_test.dart `
+            test/view_dynamic_lighting_ssr_test.dart `
+            test/display_info_test.dart `
+            test/asset_instance_inheritance_test.dart `
+            test/material_builder_test.dart `
             test/transform_tests.dart `
             test/view_tests.dart `
             test/pcss_controls_render_test.dart `
@@ -230,10 +244,19 @@ jobs:
           if len(libraries) != 1:
               raise SystemExit(f'Expected one built Thermion code asset, found: {libraries}')
           library = libraries.pop()
-          print(f'Running native regressions against {library}', flush=True)
+          # The Filament C++ headers come from the same artifact the build
+          # hook extracted (<cache>/lib/<version>/<platform>/<mode>/include).
+          # Without FILAMENT_TEST_INCLUDE_DIR the source-built regressions
+          # (input_pipeline_time_test, ...) are silently not created.
+          cache = pathlib.Path('thermion_dart/.dart_tool/thermion_dart/lib')
+          includes = sorted({p.parent.parent.resolve() for p in cache.glob('*/*/*/include/filament/Engine.h')})
+          if len(includes) != 1:
+              raise SystemExit(f'Expected one Filament include dir, found: {includes}')
+          print(f'Running native regressions against {library} (headers: {includes[0]})', flush=True)
           build = pathlib.Path(os.environ['RUNNER_TEMP'], 'engine-api-lock-tests')
           subprocess.run(['cmake', '-S', 'thermion_dart/native/test/rendering', '-B', str(build),
-                          '-DCMAKE_BUILD_TYPE=Debug', f'-DTHERMION_TEST_LIBRARY={library}'], check=True)
+                          '-DCMAKE_BUILD_TYPE=Debug', f'-DTHERMION_TEST_LIBRARY={library}',
+                          f'-DFILAMENT_TEST_INCLUDE_DIR={includes[0]}'], check=True)
           subprocess.run(['cmake', '--build', str(build), '--config', 'Debug', '--parallel', '2'], check=True)
           subprocess.run(['ctest', '--test-dir', str(build), '-C', 'Debug', '--output-on-failure'], check=True)
           PYTHON
@@ -302,9 +325,15 @@ jobs:
           dart test -j1 \
             test/ffi_string_callback_test.dart \
             test/frame_scheduler_finalize_test.dart \
+            test/camera_projection_resize_test.dart \
             test/asset_tests.dart \
             test/viewer_lifecycle_test.dart \
             test/asset_lifecycle_test.dart \
+            test/dynamic_resolution_options_test.dart \
+            test/view_dynamic_lighting_ssr_test.dart \
+            test/display_info_test.dart \
+            test/asset_instance_inheritance_test.dart \
+            test/material_builder_test.dart \
             test/transform_tests.dart \
             test/image_tests.dart \
             test/overlay_tests.dart \
@@ -387,6 +416,11 @@ jobs:
               thermion_dart:
                 mode: ${{ matrix.mode }}
                 runtime_materials: ${{ matrix.enabled }}
+                # This job replaces the test pubspec hooks. material_package_test
+                # needs a real package even with runtime compilation disabled.
+                material_compilation:
+                  inputs: [../examples/assets/solidcolor.mat]
+                  output: ../examples/assets/test_materials
           EOF
 
       - name: Clean cached Filament libraries
@@ -553,6 +587,11 @@ jobs:
               thermion_dart:
                 skip_native_build: true
                 runtime_materials: ${{ matrix.enabled }}
+                # This job replaces the test pubspec hooks. material_package_test
+                # needs a real package even with runtime compilation disabled.
+                material_compilation:
+                  inputs: [../examples/assets/solidcolor.mat]
+                  output: ../examples/assets/test_materials
                 web_variant: '${{ matrix.variant }}'
                 materials:
                   sharp_edge: true
@@ -584,6 +623,7 @@ jobs:
             test/runtime_material_${{ matrix.enabled && 'enabled' || 'disabled' }}_test.dart \
             test/material_package_test.dart \
             test/embedded_material_loading_test.dart \
+            ${{ matrix.variant == 'main_thread' && 'test/webgl_context_attributes_browser_test.dart' || '' }} \
             ${{ matrix.enabled && 'test/runtime_material_metadata_test.dart test/runtime_material_diagnostics_test.dart' || '' }}
 
   webgpu-chrome-scene:
@@ -681,7 +721,7 @@ jobs:
           ref: ${{ inputs.ref || github.head_ref || github.ref }}
       - uses: subosito/flutter-action@v2
         with:
-          flutter-version: '3.44.8'
+          flutter-version: '3.50.4'
           channel: stable
       - name: Backport Flutter simulator log-readiness fix
         run: |
@@ -725,7 +765,7 @@ jobs:
           java-version: '17'
       - uses: subosito/flutter-action@v2
         with:
-          flutter-version: '3.44.8'
+          flutter-version: '3.50.4'
           channel: stable
       - name: Generate integration harness
         run: python3 scripts/create-runtime-materials-test-app.py --platform android --destination "$RUNNER_TEMP/runtime-materials-app"

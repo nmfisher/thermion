@@ -138,6 +138,7 @@ extern "C"
 	EMSCRIPTEN_KEEPALIVE TMaterial *Material_createTranslationAxisMaterial(TEngine *tEngine);
 	EMSCRIPTEN_KEEPALIVE TMaterial *Material_createBoneOverlayMaterial(TEngine *tEngine);
 	EMSCRIPTEN_KEEPALIVE bool Material_hasParameter(TMaterial *tMaterial, const char *propertyName);
+	EMSCRIPTEN_KEEPALIVE uint32_t MaterialInstance_getRequiredAttributes(TMaterialInstance *materialInstance);
 	EMSCRIPTEN_KEEPALIVE bool MaterialInstance_isStencilWriteEnabled(TMaterialInstance *materialInstance);
 	EMSCRIPTEN_KEEPALIVE void MaterialInstance_setStencilWrite(TMaterialInstance *materialInstance, bool enabled);
 	EMSCRIPTEN_KEEPALIVE void MaterialInstance_setCullingMode(TMaterialInstance *materialInstance, TCullingMode culling);
@@ -212,6 +213,29 @@ extern "C"
 		uint32_t variants,
 		void (*onComplete)(void *userData),
 		void *userData);
+
+	typedef struct TMaterialBuilder TMaterialBuilder;
+
+	typedef enum TShadowSamplingQuality {
+		TSHADOW_SAMPLING_QUALITY_HARD = 0,
+		TSHADOW_SAMPLING_QUALITY_LOW = 1,
+	} TShadowSamplingQuality;
+
+	typedef enum TUboBatchingMode {
+		TUBO_BATCHING_MODE_DEFAULT = 0,
+		TUBO_BATCHING_MODE_DISABLED = 1,
+	} TUboBatchingMode;
+
+	EMSCRIPTEN_KEEPALIVE TMaterialBuilder *MaterialBuilder_create(void);
+	EMSCRIPTEN_KEEPALIVE void MaterialBuilder_destroy(TMaterialBuilder *builder);
+	EMSCRIPTEN_KEEPALIVE void MaterialBuilder_package(TMaterialBuilder *builder, const uint8_t *data, size_t length);
+	EMSCRIPTEN_KEEPALIVE void MaterialBuilder_shadowSamplingQuality(TMaterialBuilder *builder, TShadowSamplingQuality quality);
+	EMSCRIPTEN_KEEPALIVE void MaterialBuilder_sphericalHarmonicsBandCount(TMaterialBuilder *builder, size_t bandCount);
+	EMSCRIPTEN_KEEPALIVE void MaterialBuilder_uboBatching(TMaterialBuilder *builder, TUboBatchingMode mode);
+	EMSCRIPTEN_KEEPALIVE void MaterialBuilder_constantBool(TMaterialBuilder *builder, const char *name, bool value);
+	EMSCRIPTEN_KEEPALIVE void MaterialBuilder_constantInt(TMaterialBuilder *builder, const char *name, int32_t value);
+	EMSCRIPTEN_KEEPALIVE void MaterialBuilder_constantFloat(TMaterialBuilder *builder, const char *name, float value);
+	EMSCRIPTEN_KEEPALIVE TMaterial *MaterialBuilder_build(TMaterialBuilder *builder, TEngine *tEngine);
 
 #ifdef __cplusplus
 }

@@ -5,8 +5,8 @@ homepage: https://thermion.dev
 repository: https://github.com/nmfisher/thermion
 
 environment:
-  sdk: ">=3.12.0 <4.0.0"
-  flutter: ">=3.44.0"
+  sdk: ">=3.14.0 <4.0.0"
+  flutter: ">=3.50.0"
 
 dependencies:
   flutter:
@@ -17,7 +17,7 @@ dependencies:
   plugin_platform_interface: ^2.0.0
   ffi: ^2.1.2
   thermion_dart: ^0.8.0
-  hooks: ^1.0.0
+  hooks: ^2.0.0
   logging: ^1.2.0
   web: ^1.0.0
   objective_c: ^9.2.1

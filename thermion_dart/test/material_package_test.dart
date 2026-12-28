@@ -18,8 +18,8 @@ void main() {
 
   setUpAll(() async {
     await initTestBindings();
-    validPackage = await loadResourceBytes('../examples/assets/solidcolor.filamat');
-    // The committed fixture starts with MAT_VERS, stored as a little-endian
+    validPackage = await loadResourceBytes('../examples/assets/test_materials/solidcolor.filamat');
+    // The generated fixture starts with MAT_VERS, stored as a little-endian
     // uint64 chunk tag, a uint32 payload length, then the uint32 version.
     expect(validPackage.sublist(0, 8), 'SREV_TAM'.codeUnits);
     expect(ByteData.sublistView(validPackage).getUint32(8, Endian.little), 4);

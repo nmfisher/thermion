@@ -8,6 +8,47 @@ import 'package:thermion_flutter/src/platform/src/frame_scheduler.dart';
 /// frame source.
 ///
 void main() {
+  testWidgets(
+    'idle waiters follow the current frame across failure and reset',
+    (tester) async {
+      final scheduler = FrameScheduler.forTesting(
+        sourceClockUs: () => 0,
+        steadyClockUs: () => 0,
+      );
+      addTearDown(scheduler.reset);
+      await scheduler.whenIdle();
+
+      Future<void> start(Completer<void> gate) async {
+        scheduler.setFrameHandler((_) => gate.future);
+        await scheduler.startFlutterSynced(targetFps: () => 0);
+        await tester.pump(const Duration(milliseconds: 16));
+        scheduler.pause();
+      }
+
+      final old = Completer<void>();
+      await start(old);
+      var finished = 0;
+      scheduler.whenIdle().then((_) => finished++);
+      scheduler.whenIdle().then((_) => finished++);
+      await tester.idle();
+      expect(finished, 0);
+      scheduler.reset();
+      await tester.idle();
+      expect(finished, 2);
+
+      final current = Completer<void>();
+      await start(current);
+      scheduler.whenIdle().then((_) => finished++);
+      old.complete();
+      await tester.idle();
+      expect(finished, 2);
+      current.completeError(StateError('frame failed'));
+      await tester.idle();
+      expect(finished, 3);
+      await scheduler.whenIdle();
+    },
+  );
+
   testWidgets('FrameScheduler dispatches handlers for accepted Linux ticks', (
     tester,
   ) async {
@@ -52,7 +93,10 @@ void main() {
     await tester.pump(const Duration(milliseconds: 16));
     expect(handlerCalls, 3);
 
+    final idle = scheduler.whenIdle();
     handlerGate.complete();
+    await idle;
+    expect(scheduler.isRendering, isFalse);
     handlerGate = null;
     await tester.pump();
     expect(handlerCalls, 4);

@@ -50,11 +50,11 @@ void main() async {
           var asset = await viewer.loadGltf("file://${testHelper.assetsDir}/cube.glb");
           var light = await viewer.addDirectLight(DirectLight.point(intensity: 1000000, falloffRadius: 10));
           await viewer.setLightPosition(light, 1, 2, 2);
-          await viewer.setBloom(false, 0.5);
+          await viewer.setBloomOptions(const BloomOptions(enabled: false, strength: 0.5));
           await testHelper.capture(viewer.view, "postprocessing_no_bloom");
-          await viewer.setBloom(true, 0.5);
+          await viewer.setBloomOptions(const BloomOptions(enabled: true, strength: 0.5));
           await testHelper.capture(viewer.view, "postprocessing_bloom_0.5");
-          await viewer.setBloom(true, 1.0);
+          await viewer.setBloomOptions(const BloomOptions(enabled: true, strength: 1.0));
           await testHelper.capture(viewer.view, "postprocessing_bloom_1.0");
         },
         postProcessing: true,

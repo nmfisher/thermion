@@ -57,6 +57,8 @@ extern "C"
 	typedef struct TIndexBufferBuilder TIndexBufferBuilder;
 	typedef struct TBufferObject TBufferObject;
 	typedef struct TBufferObjectBuilder TBufferObjectBuilder;
+	typedef struct TInstanceBuffer TInstanceBuffer;
+	typedef struct TInstanceBufferBuilder TInstanceBufferBuilder;
 	typedef struct TSurfaceOrientation TSurfaceOrientation;
 	typedef struct TSurfaceOrientationBuilder TSurfaceOrientationBuilder;
 	
