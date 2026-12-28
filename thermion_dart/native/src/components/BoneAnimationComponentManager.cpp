@@ -30,18 +30,14 @@ namespace thermion
         TRACE("Updating %d BoneAnimation components at frame time %d", getComponentCount(), frameTimeInNanos);
         for (auto it = begin(); it < end(); it++)
         {
-            const auto &entity = getEntity(it);
-
-            auto componentInstance = getInstance(entity);
-            auto &animationComponent = elementAt<0>(componentInstance);
-
+            auto &animationComponent = elementAt<0>(it);
             auto &boneAnimations = animationComponent.animations;
+            if (boneAnimations.empty()) continue;
 
             auto target = animationComponent.target;
 
             // When fading in/out, interpolate between the "current" transform (which has possibly been set by the glTF animation loop above)
             // and the first (for fading in) or last (for fading out) frame.
-            bool updated = false;
             for (int i = (int)boneAnimations.size() - 1; i >= 0; i--)
             {
                 auto &animationStatus = boneAnimations[i];
@@ -157,7 +153,6 @@ namespace thermion
                 }
 
                 mTransformManager.setTransform(jointTransform, composeMatrix(newTranslation, newRotation, newScale));
-                updated = true;
 
                 if (animationStatus.loop && elapsedInSeconds >= (animationStatus.durationInSecs + animationStatus.fadeInInSecs + animationStatus.fadeOutInSecs))
                 {
@@ -165,14 +160,9 @@ namespace thermion
                 }
             }
 
-            // updateBoneMatrices() recomputes and uploads the skinning matrices for the entire
-            // skeleton, so call it once after all bone transforms for this asset have been
-            // applied rather than once per bone. Skip it entirely on idle frames where no
-            // bone transform was set.
-            if (updated)
-            {
-                target->updateBoneMatrices();
-            }
+            // The glTF clip may have changed the pose even on the first or
+            // last frame, when the bone animation itself writes no transforms.
+            target->updateBoneMatrices();
         }
     }
 }

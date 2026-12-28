@@ -106,6 +106,83 @@ void main() async {
     });
   });
 
+  int changedChannels(Uint8List a, Uint8List b) {
+    var count = 0;
+    for (var i = 0; i < a.length; ++i) {
+      if ((a[i] - b[i]).abs() > 1) count++;
+    }
+    return count;
+  }
+
+  test('direct joint edits after playback need an explicit bone matrix update', () async {
+    await ViewerBuilder(testHelper).addSun().setCameraLookAt(Vector3(3, 4, 5), focus: Vector3.zero()).execute((
+      result,
+    ) async {
+      final viewer = result.viewer;
+      final asset = await viewer.loadGltf("${testHelper.assetsDir}/cube_with_morph_targets.glb", addToScene: true);
+      final animation = viewer.app.animationManager;
+      final transforms = viewer.app.transformManager;
+      final joint = (await asset.getBones()).first;
+      await asset.playGltfAnimation(0);
+      await animation.update(1);
+      await asset.stopGltfAnimation(0);
+      // UBYTE so the per-byte tolerance below is a per-channel difference.
+      Future<Uint8List> capture() async =>
+          (await testHelper.capture(viewer.view, null, pixelDataType: PixelDataType.UBYTE)).values.first;
+      final before = await capture();
+      final local = transforms.getLocalTransform(joint);
+      transforms.setTransform(joint, local..rotateY(pi / 4));
+      await animation.update(2);
+      final idle = await capture();
+      await asset.addAnimationComponent();
+      await animation.update(3);
+      final registered = await capture();
+      await animation.updateBoneMatrices(asset);
+      final refreshed = await capture();
+      expect(changedChannels(before, idle), lessThan(100));
+      expect(changedChannels(before, registered), lessThan(100));
+      expect(changedChannels(registered, refreshed), greaterThan(100));
+    });
+  });
+
+  test('the clip pose reaches the mesh when a bone animation starts and finishes', () async {
+    await ViewerBuilder(testHelper).addSun().setCameraLookAt(Vector3(3, 4, 5), focus: Vector3.zero()).execute((
+      result,
+    ) async {
+      final viewer = result.viewer;
+      final asset = await viewer.loadGltf("${testHelper.assetsDir}/cube_with_morph_targets.glb", addToScene: true);
+      final animation = viewer.app.animationManager;
+      Future<Uint8List> capture() async =>
+          (await testHelper.capture(viewer.view, null, pixelDataType: PixelDataType.UBYTE)).values.first;
+
+      // The clip starts with the joint at rest. Rotate it first so a missing
+      // upload on the first frame would leave a visibly different pose.
+      final joint = (await asset.getBones()).first;
+      final transforms = viewer.app.transformManager;
+      transforms.setTransform(joint, transforms.getLocalTransform(joint)..rotateY(pi / 4));
+      await animation.updateBoneMatrices(asset);
+      final rotated = await capture();
+
+      final pose = [(rotation: Quaternion.axisAngle(Vector3(0, 1, 0), pi / 4), translation: Vector3.zero())];
+      await asset.playGltfAnimation(0);
+      await asset.addBoneAnimation(BoneAnimationData(['MyBone'], [pose, pose], frameLengthInMs: 100));
+      await animation.update(1_000_000_000);
+      final first = await capture();
+      expect(changedChannels(rotated, first), greaterThan(100));
+      await animation.updateBoneMatrices(asset);
+      expect(changedChannels(first, await capture()), lessThan(100));
+
+      // The override rotates the joint, then expires while the clip continues.
+      await animation.update(1_100_000_000);
+      final overridden = await capture();
+      await animation.update(1_300_000_000);
+      final last = await capture();
+      expect(changedChannels(overridden, last), greaterThan(100));
+      await animation.updateBoneMatrices(asset);
+      expect(changedChannels(last, await capture()), lessThan(100));
+    });
+  });
+
   test('resetToRestPose restores original pose visually', () async {
     await testHelper.withViewer(
       (viewer) async {

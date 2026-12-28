@@ -1195,7 +1195,7 @@ class FFIAsset extends ThermionAsset<Pointer<TSceneAsset>> {
         "components",
       );
     }
-    _app.animationManager.addGltfAnimationComponent(this);
+    await _app.animationManager.addGltfAnimationComponent(this);
   }
 
   //

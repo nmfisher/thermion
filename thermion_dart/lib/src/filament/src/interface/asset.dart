@@ -285,8 +285,11 @@ abstract class ThermionAsset<T> extends NativeHandle<T> {
     throw UnimplementedError();
   }
 
-  // Schedules the glTF animation at [index] in [asset] to start playing on the
-  // next frame.
+  /// Starts the glTF animation at [index] on the next frame.
+  ///
+  /// When playback ends, the mesh keeps its last pose. If you then change
+  /// joint transforms directly, call [AnimationManager.updateBoneMatrices]
+  /// to apply those changes to the mesh.
   Future playGltfAnimation(
     int index, {
     bool loop = false,
@@ -462,10 +465,12 @@ abstract class ThermionAsset<T> extends NativeHandle<T> {
     throw UnimplementedError();
   }
 
-  // An [entity] will only be animatable after an animation component is
-  // attached. Any calls to
-  // [playAnimation]/[addBoneAnimation]/[setMorphAnimation] will have no visual
-  // effect until [addAnimationComponent] has been called on the instance.
+  /// Registers this asset for glTF animation. [playGltfAnimation] also does
+  /// this automatically the first time you play a clip.
+  ///
+  /// Registration alone does not update the mesh when you move joints
+  /// directly. After editing the joints, call [AnimationManager.updateBoneMatrices]
+  /// once to apply all your changes.
   Future addAnimationComponent() async {
     throw UnimplementedError();
   }

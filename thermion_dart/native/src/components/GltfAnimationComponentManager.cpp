@@ -10,6 +10,7 @@
 #include <variant>
 
 #include "components/GltfAnimationComponentManager.hpp"
+#include "components/BoneAnimationComponentManager.hpp"
 
 #include "Log.hpp"
 
@@ -127,20 +128,17 @@ namespace thermion
         }
     }
 
-    void GltfAnimationComponentManager::update(uint64_t frameTimeInNanos) {
+    void GltfAnimationComponentManager::update(uint64_t frameTimeInNanos, const BoneAnimationComponentManager& bones) {
         std::lock_guard lock(mMutex);
  
         TRACE("Updating %d glTF animation components at %lu", getComponentCount(), frameTimeInNanos);
         for (auto it = begin(); it < end(); it++)
         {
-            const auto &entity = getEntity(it);
-
-            auto componentInstance = getInstance(entity);
-            auto &animationComponent = elementAt<0>(componentInstance);
-
-            auto target = animationComponent.target;
-            auto animator = target->getAnimator();
+            auto &animationComponent = elementAt<0>(it);
             auto &gltfAnimations = animationComponent.animations;
+            if (gltfAnimations.empty()) continue;
+
+            auto animator = animationComponent.target->getAnimator();
 
             for (int i = ((int)gltfAnimations.size()) - 1; i >= 0; i--)
             {
@@ -169,7 +167,6 @@ namespace thermion
                         if(endTime >= 0.0f) {
                             animator->applyAnimation(animationStatus.index, endTime);
                         }
-                        animator->updateBoneMatrices();
                         gltfAnimations.erase(gltfAnimations.begin() + i);
                         animationComponent.fadeOutAnimation.index = -1;
                         continue;
@@ -206,7 +203,11 @@ namespace thermion
                 }
             }
 
-            animator->updateBoneMatrices();
+            // A clip that just finished still needs its last pose uploaded.
+            // If a bone animation runs next, it will upload the combined pose.
+            if (!bones.hasActiveAnimations(getEntity(it))) {
+                animator->updateBoneMatrices();
+            }
         }
         mLastUpdateTime = frameTimeInNanos;
     }

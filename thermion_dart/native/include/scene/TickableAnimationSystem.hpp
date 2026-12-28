@@ -4,6 +4,8 @@
 
 namespace thermion
 {
+    class BoneAnimationComponentManager;
+
     /// An animation system driven by AnimationManager::update(). The core
     /// AnimationManager ticks its own morph/bone component managers and any
     /// systems added via addTickable() (e.g. the glTF-only embedded clip
@@ -18,6 +20,7 @@ namespace thermion
 
         /// @param frameTimeInNanos the number of nanoseconds elapsed since
         /// the engine started (same clock as AnimationManager::update).
-        virtual void update(uint64_t frameTimeInNanos) = 0;
+        /// @param bones Runtime bone animations run next and upload any skeletons they animate.
+        virtual void update(uint64_t frameTimeInNanos, const BoneAnimationComponentManager& bones) = 0;
     };
 }
