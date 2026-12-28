@@ -1,4 +1,5 @@
 import 'package:reactphysics3d_dart/reactphysics3d_dart.dart';
+import 'package:thermion_dart/src/frame_profile.dart';
 import 'package:thermion_dart/thermion_dart.dart' hide Transform;
 
 import 'src/physics_bindings.dart'
@@ -212,6 +213,7 @@ class PhysicsScene {
   /// renders between the last two simulated poses using the remaining time.
   Future<void> step(double dt) async {
     if (_disposed) return;
+    final startUs = profileFrames ? FrameProfiler.nowUs : 0;
     _accumulator += dt.clamp(0.0, 0.1);
     withPhysicsBindings(() {
       _accumulator = advancePhysics(
@@ -224,6 +226,11 @@ class PhysicsScene {
         },
       );
     });
+
+    if (profileFrames) {
+      final elapsedUs = FrameProfiler.nowUs - startUs;
+      FrameProfiler.of(this).record('physics.steps+pose-reads', elapsedUs);
+    }
 
     final alpha = _accumulator / fixedTimeStep;
     await _applyPoses([
