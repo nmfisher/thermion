@@ -503,9 +503,11 @@ class FFIFilamentApp extends FilamentApp<Pointer> {
     );
   }
 
-  //
+  bool _destroyStarted = false;
+
   @override
   Future destroy() async {
+    _destroyStarted = true;
     for (final callback in _onBeforeDestroy) {
       await callback.call();
     }
@@ -713,6 +715,7 @@ class FFIFilamentApp extends FilamentApp<Pointer> {
   //
   Future<LinearImage> decodeImage(Uint8List data, {String name = "image", bool requireAlpha = false}) async {
     checkSupported(ThermionFeature.imageDecoding, 'decodeImage');
+    if (_destroyStarted) throw StateError('Cannot decode an image after FilamentApp.destroy() has started');
     final Pointer<TLinearImage> ptr;
     if (FILAMENT_WASM) {
       // The worker borrows both pointers until its callback. A stack-allocated
@@ -741,6 +744,12 @@ class FFIFilamentApp extends FilamentApp<Pointer> {
         free(bytes);
       }
     }
+    if (_destroyStarted) {
+      // The job thread may already be gone. The decoded pixels are owned by
+      // the image alone, so we can release them directly without the engine.
+      if (ptr != nullptr) Image_destroy(ptr);
+      throw StateError('FilamentApp.destroy() started while decoding an image');
+    }
     if (ptr == nullptr) {
       throw Exception("Failed to decode image");
     }
@@ -748,11 +757,11 @@ class FFIFilamentApp extends FilamentApp<Pointer> {
   }
 
   // Only send values across the isolate boundary, never the app or FFI pointers.
-  static Future<int> _decodeNative(int bytes, int length, String name, bool requireAlpha) {
+  static Future<int> _decodeNative(int bytesAddress, int length, String name, bool requireAlpha) {
     return Isolate.run(() {
       final namePtr = name.toNativeUtf8().cast<Char>();
       try {
-        return Image_decode(Pointer<Uint8>.fromAddress(bytes), length, namePtr, requireAlpha).address;
+        return Image_decode(Pointer<Uint8>.fromAddress(bytesAddress), length, namePtr, requireAlpha).address;
       } finally {
         free(namePtr);
       }
