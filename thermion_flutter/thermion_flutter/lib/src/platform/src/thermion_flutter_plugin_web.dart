@@ -270,20 +270,23 @@ class ThermionFlutterPluginImpl extends ThermionFlutterPlugin
       _frameClockOffsetUs + (timestampMs * 1000).round(),
     );
     final frameTimeNanos = frameTimeUs * 1000;
-    var rendered = false;
+    var dispatched = false;
     // A hook may dispose a viewer during dispatch. Snapshot the current set.
     for (final bundle in _appsBySwapChain.values.toList(growable: false)) {
       // An earlier hook this tick may have disposed or replaced this viewer.
       if (!identical(_appsBySwapChain[bundle.swapChain], bundle)) continue;
-      if (bundle.pacer.shouldRender(timestampMs, bundle.app.targetFramerate)) {
+      if (bundle.pacer.shouldDispatchFrame(
+        timestampMs,
+        bundle.app.targetFramerate,
+      )) {
         bundle.app.render(frameTimeInNanos: frameTimeNanos);
-        rendered = true;
+        dispatched = true;
       }
     }
 
     // RenderManager still executes its backend task queue while paused, but
     // it does not produce a new frame, so do not notify Flutter of one.
-    if (rendered && !_renderPaused) {
+    if (dispatched && !_renderPaused) {
       _textureDescriptorRegistry.markFrameAvailable();
     }
     _frameRequestId = window.requestAnimationFrame(_tick.toJS);

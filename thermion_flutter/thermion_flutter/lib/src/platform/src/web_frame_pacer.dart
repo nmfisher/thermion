@@ -1,48 +1,40 @@
-/// Paces one viewer on the shared browser animation-frame timeline.
+/// Paces one viewer's Dart frame callbacks on the browser animation timeline.
 class WebFramePacer {
-  int _pacedFps = 0;
-  double? _nextRenderDeadlineMs;
+  int _lastDispatchFps = 0;
+  double? _lastDispatchMs;
+  double _nextDeadlineMs = 0;
 
-  /// Timestamp of the last admitted frame; null when there was none and
-  /// after the cap was removed.
-  double? _lastRenderedMs;
-
-  bool shouldRender(double timestampMs, int targetFps) {
-    final normalizedFps = targetFps > 0 ? targetFps : 0;
-    if (normalizedFps == 0) {
-      _pacedFps = 0;
-      _nextRenderDeadlineMs = null;
-      _lastRenderedMs = null;
+  /// Returns true and advances the schedule when this viewer is due.
+  bool shouldDispatchFrame(double timestampMs, int targetFps) {
+    if (targetFps <= 0) {
+      _lastDispatchFps = 0;
+      _lastDispatchMs = null;
       return true;
     }
 
-    if (_pacedFps != normalizedFps || _nextRenderDeadlineMs == null) {
-      _pacedFps = normalizedFps;
-      // Keep pacing anchored to the last rendered frame: a frame is never
-      // admitted sooner than one new interval after it. Otherwise a
-      // tightened cap would be broken once, and a caller changing the cap
-      // on every tick would bypass pacing entirely.
-      final lastRenderedMs = _lastRenderedMs;
-      _nextRenderDeadlineMs = lastRenderedMs == null
-          ? timestampMs
-          : lastRenderedMs + 1000.0 / normalizedFps;
-    }
-
     const toleranceMs = 1.0;
-    final deadline = _nextRenderDeadlineMs!;
-    if (deadline - timestampMs > toleranceMs) {
-      return false;
-    }
-
-    final intervalMs = 1000.0 / normalizedFps;
-    if (deadline <= timestampMs) {
-      final missedIntervals =
-          ((timestampMs - deadline) / intervalMs).floor() + 1;
-      _nextRenderDeadlineMs = deadline + missedIntervals * intervalMs;
+    final intervalMs = 1000.0 / targetFps;
+    if (targetFps != _lastDispatchFps) {
+      // A cap change must still respect the interval since the last dispatch.
+      final last = _lastDispatchMs;
+      if (last != null && last + intervalMs - timestampMs > toleranceMs) {
+        return false;
+      }
+      // On main-thread web, FrameRateGate sees the new cap on this tick.
+      // Start both schedules here, even if the browser tick arrived late.
+      _lastDispatchFps = targetFps;
+      _nextDeadlineMs = timestampMs + intervalMs;
     } else {
-      _nextRenderDeadlineMs = deadline + intervalMs;
+      if (_nextDeadlineMs - timestampMs > toleranceMs) return false;
+
+      // Keep the cadence across late ticks without dispatching catch-up frames.
+      final elapsedMs = timestampMs - _nextDeadlineMs;
+      final intervals = elapsedMs > 0
+          ? (elapsedMs / intervalMs).floor() + 1
+          : 1;
+      _nextDeadlineMs += intervals * intervalMs;
     }
-    _lastRenderedMs = timestampMs;
+    _lastDispatchMs = timestampMs;
     return true;
   }
 }

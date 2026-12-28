@@ -12,7 +12,7 @@ void main() {
       final counts = [0, 0];
       for (var frame = 0; frame < 60; frame++) {
         for (var i = 0; i < pacers.length; i++) {
-          if (pacers[i].shouldRender(frame * 1000 / 60, rates[i])) {
+          if (pacers[i].shouldDispatchFrame(frame * 1000 / 60, rates[i])) {
             counts[i]++;
           }
         }
@@ -24,36 +24,57 @@ void main() {
   test('changing or replacing one viewer leaves the other deadline alone', () {
     final first = WebFramePacer();
     final second = WebFramePacer();
-    expect(first.shouldRender(0, 30), isTrue);
-    expect(second.shouldRender(0, 30), isTrue);
-    expect(first.shouldRender(8, 60), isFalse);
-    expect(first.shouldRender(16, 60), isTrue);
-    expect(second.shouldRender(8, 30), isFalse);
-    expect(first.shouldRender(16, 0), isTrue);
-    expect(WebFramePacer().shouldRender(16, 30), isTrue);
-    expect(second.shouldRender(16, 30), isFalse);
-    expect(second.shouldRender(33, 30), isTrue);
+    expect(first.shouldDispatchFrame(0, 30), isTrue);
+    expect(second.shouldDispatchFrame(0, 30), isTrue);
+    expect(first.shouldDispatchFrame(8, 60), isFalse);
+    expect(first.shouldDispatchFrame(16, 60), isTrue);
+    expect(second.shouldDispatchFrame(8, 30), isFalse);
+    expect(first.shouldDispatchFrame(16, 0), isTrue);
+    expect(WebFramePacer().shouldDispatchFrame(16, 30), isTrue);
+    expect(second.shouldDispatchFrame(16, 30), isFalse);
+    expect(second.shouldDispatchFrame(33, 30), isTrue);
   });
 
   test('tightening the cap right after a frame keeps the new interval', () {
     final pacer = WebFramePacer();
-    expect(pacer.shouldRender(0, 30), isTrue);
+    expect(pacer.shouldDispatchFrame(0, 30), isTrue);
     // 30 -> 15 fps: the deadline becomes 0 + 66.67 ms, not the tick the
     // change landed on. On a 60 Hz display that skips three ticks.
     final renderedFrames = [
       for (var frame = 1; frame <= 5; frame++)
-        if (pacer.shouldRender(frame * 1000 / 60, 15)) frame,
+        if (pacer.shouldDispatchFrame(frame * 1000 / 60, 15)) frame,
     ];
     expect(renderedFrames, [4]);
   });
 
+  test('a new cap starts its cadence on the first eligible display tick', () {
+    final pacer = WebFramePacer();
+    expect(pacer.shouldDispatchFrame(0, 60), isTrue);
+    // At 24 FPS the first eligible tick is at 50 ms. The native gate then
+    // expects the next frame at 91.67 ms, so the 83.33 ms tick is too early.
+    final frames = [
+      for (var i = 1; i <= 12; i++)
+        if (pacer.shouldDispatchFrame(i * 1000 / 60, 24)) i,
+    ];
+    expect(frames, [3, 6, 8, 11]);
+  });
+
+  test('a cap never dispatched to the engine leaves its deadline intact', () {
+    final pacer = WebFramePacer();
+    expect(pacer.shouldDispatchFrame(0, 24), isTrue);
+    expect(pacer.shouldDispatchFrame(50, 24), isTrue);
+    expect(pacer.shouldDispatchFrame(66, 15), isFalse);
+    // The 24 FPS schedule still has its third deadline at 83.33 ms.
+    expect(pacer.shouldDispatchFrame(83, 24), isTrue);
+  });
+
   test('loosening the cap right after a frame keeps the new interval', () {
     final pacer = WebFramePacer();
-    expect(pacer.shouldRender(0, 30), isTrue);
+    expect(pacer.shouldDispatchFrame(0, 30), isTrue);
     // 30 -> 60 fps at +8 ms: too early for a 60 Hz frame (0 + 16.67 ms)...
-    expect(pacer.shouldRender(8, 60), isFalse);
+    expect(pacer.shouldDispatchFrame(8, 60), isFalse);
     // ...but the next 60 Hz tick at +16 ms is within the 1 ms tolerance.
-    expect(pacer.shouldRender(16, 60), isTrue);
+    expect(pacer.shouldDispatchFrame(16, 60), isTrue);
   });
 
   test(
@@ -64,7 +85,7 @@ void main() {
       for (var frame = 0; frame < 60; frame++) {
         final timestampMs = frame * 1000 / 60;
         // Alternate so that every tick looks like a fresh cap.
-        if (pacer.shouldRender(timestampMs, frame.isEven ? 30 : 31)) {
+        if (pacer.shouldDispatchFrame(timestampMs, frame.isEven ? 30 : 31)) {
           renderedAt.add(timestampMs);
         }
       }
@@ -82,14 +103,14 @@ void main() {
   );
 
   test('the first paced frame is admitted immediately', () {
-    expect(WebFramePacer().shouldRender(1234.5, 30), isTrue);
+    expect(WebFramePacer().shouldDispatchFrame(1234.5, 30), isTrue);
   });
 
   test('the first frame after the cap is removed and re-applied is admitted '
       'immediately', () {
     final pacer = WebFramePacer();
-    expect(pacer.shouldRender(0, 30), isTrue);
-    expect(pacer.shouldRender(16, 0), isTrue);
-    expect(pacer.shouldRender(17, 30), isTrue);
+    expect(pacer.shouldDispatchFrame(0, 30), isTrue);
+    expect(pacer.shouldDispatchFrame(16, 0), isTrue);
+    expect(pacer.shouldDispatchFrame(17, 30), isTrue);
   });
 }
