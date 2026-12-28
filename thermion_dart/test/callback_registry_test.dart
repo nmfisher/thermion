@@ -5,6 +5,7 @@ import 'dart:io';
 
 import 'package:test/test.dart';
 import 'package:thermion_dart/src/bindings/src/callback_registry.dart';
+import 'package:thermion_dart/src/bindings/src/ffi.dart' show withBoolCallback;
 
 /// Delivers [result] for [requestId] through the native trampoline
 /// [callback], the way native code calls back into the registry.
@@ -69,6 +70,28 @@ final _flavours = [
 ];
 
 void main() {
+  test('withBoolCallback shares a listener across overlapping requests', () async {
+    late int firstId;
+    late Pointer<NativeFunction<Void Function(Uint32, Bool)>> listener;
+    final first = withBoolCallback((id, callback) {
+      firstId = id;
+      listener = callback;
+    });
+    late int secondId;
+    late int secondAddress;
+    final second = withBoolCallback((id, callback) {
+      secondId = id;
+      secondAddress = callback.address;
+    });
+
+    expect(secondAddress, listener.address);
+    expect(secondId, isNot(firstId));
+    final complete = listener.asFunction<void Function(int, bool)>();
+    complete(secondId, false);
+    complete(firstId, true);
+    expect(await Future.wait([first, second]), [true, false]);
+  });
+
   for (final f in _flavours) {
     group('${f.name} callbacks', () {
       test('two concurrent requests each complete with their own result', () async {

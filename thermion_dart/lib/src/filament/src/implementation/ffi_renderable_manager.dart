@@ -78,7 +78,7 @@ class FFIRenderableManager extends RenderableManager<Pointer<TRenderableManager>
     // on off-thread RenderableManager mutation), so marshal through the
     // *JobThread variant and read the result from the callback.
     return withBoolCallback(
-      (cb) => RenderableManager_setGeometryAtNonIndexedJobThread(
+      (requestId, cb) => RenderableManager_setGeometryAtNonIndexedJobThread(
         app.jobThreadHandle,
         renderableManager,
         entity,
@@ -87,6 +87,7 @@ class FFIRenderableManager extends RenderableManager<Pointer<TRenderableManager>
         (vertices as FFIVertexBuffer).getNativeHandle(),
         offset,
         count,
+        requestId,
         cb,
       ),
     );
@@ -231,7 +232,8 @@ class FFIRenderableManager extends RenderableManager<Pointer<TRenderableManager>
     // Read on the job thread: on web the engine API guard is a no-op, so a
     // direct call could race worker-side component creation/destruction.
     return withBoolCallback(
-      (cb) => RenderableManager_getCullingJobThread(app.jobThreadHandle, renderableManager, entity, cb),
+      (requestId, cb) =>
+          RenderableManager_getCullingJobThread(app.jobThreadHandle, renderableManager, entity, requestId, cb),
     );
   }
 

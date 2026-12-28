@@ -170,7 +170,8 @@ extension type GeneratedBindings(NativeLibrary _) implements JSObject {
     EntityId entityId,
     Pointer<Float32> morphData,
     int numWeights,
-    Pointer<NativeFunction<void Function(bool)>> callback,
+    int requestId,
+    BoolCallback callback,
   );
   external int _AnimationManager_stopGltfAnimation(
     Pointer<TGltfAnimationManager> tGltfAnimationManager,
@@ -186,7 +187,8 @@ extension type GeneratedBindings(NativeLibrary _) implements JSObject {
     Pointer<TJobThread> jobThread,
     Pointer<TAnimationManager> tAnimationManager,
     Pointer<TSceneAsset> sceneAsset,
-    Pointer<NativeFunction<void Function(bool)>> callback,
+    int requestId,
+    BoolCallback callback,
   );
   external void _AnimationManager_updateJobThread(
     Pointer<TJobThread> jobThread,
@@ -829,7 +831,8 @@ extension type GeneratedBindings(NativeLibrary _) implements JSObject {
     Pointer<TJobThread> jobThread,
     Pointer<TGltfResourceLoader> tGltfResourceLoader,
     Pointer<TFilamentAsset> tFilamentAsset,
-    Pointer<NativeFunction<void Function(bool)>> callback,
+    int requestId,
+    BoolCallback callback,
   );
   external double _GltfResourceLoader_asyncGetLoadProgress(Pointer<TGltfResourceLoader> tGltfResourceLoader);
   external void _GltfResourceLoader_asyncGetLoadProgressJobThread(
@@ -864,7 +867,8 @@ extension type GeneratedBindings(NativeLibrary _) implements JSObject {
     Pointer<TJobThread> jobThread,
     Pointer<TGltfResourceLoader> tGltfResourceLoader,
     Pointer<TFilamentAsset> tFilamentAsset,
-    Pointer<NativeFunction<void Function(bool)>> callback,
+    int requestId,
+    BoolCallback callback,
   );
   external Pointer<TLinearImage> _Image_createEmpty(int width, int height, int channel);
   external void _Image_createEmptyJobThread(
@@ -1863,7 +1867,8 @@ extension type GeneratedBindings(NativeLibrary _) implements JSObject {
     Pointer<TJobThread> jobThread,
     Pointer<TRenderableManager> tRenderableManager,
     EntityId entityId,
-    Pointer<NativeFunction<void Function(bool)>> callback,
+    int requestId,
+    BoolCallback callback,
   );
   external int _RenderableManager_getEnabledAttributesAt(
     Pointer<TRenderableManager> tRenderableManager,
@@ -1996,7 +2001,8 @@ extension type GeneratedBindings(NativeLibrary _) implements JSObject {
     Pointer<TVertexBuffer> tVertices,
     size_t offset,
     size_t count,
-    Pointer<NativeFunction<void Function(bool)>> callback,
+    int requestId,
+    BoolCallback callback,
   );
   external void _RenderableManager_setGlobalBlendOrderEnabledAt(
     Pointer<TRenderableManager> tRenderableManager,
@@ -2090,7 +2096,8 @@ extension type GeneratedBindings(NativeLibrary _) implements JSObject {
     Pointer<TRenderer> tRenderer,
     Pointer<TSwapChain> tSwapChain,
     JSBigInt frameTimeInNanos,
-    Pointer<NativeFunction<void Function(bool)>> onComplete,
+    int requestId,
+    BoolCallback onComplete,
   );
   external void _Renderer_endFrame(Pointer<TRenderer> tRenderer);
   external void _Renderer_endFrameJobThread(
@@ -2567,7 +2574,8 @@ extension type GeneratedBindings(NativeLibrary _) implements JSObject {
     int bufferFormat,
     int pixelDataType,
     int level,
-    Pointer<NativeFunction<void Function(bool)>> onComplete,
+    int requestId,
+    BoolCallback onComplete,
   );
   external void _Texture_setExternalImage(
     Pointer<TEngine> tEngine,
@@ -2615,7 +2623,8 @@ extension type GeneratedBindings(NativeLibrary _) implements JSObject {
     int depth,
     int bufferFormat,
     int pixelDataType,
-    Pointer<NativeFunction<void Function(bool)>> onComplete,
+    int requestId,
+    BoolCallback onComplete,
   );
   external int _Texture_setMipChain(
     Pointer<TEngine> tEngine,
@@ -2632,7 +2641,8 @@ extension type GeneratedBindings(NativeLibrary _) implements JSObject {
     Pointer<TTexture> tTexture,
     Pointer<TMipLevel> levels,
     int levelCount,
-    Pointer<NativeFunction<void Function(bool)>> onComplete,
+    int requestId,
+    BoolCallback onComplete,
   );
   external EMSCRIPTEN_WEBGL_CONTEXT_HANDLE _Thermion_createGLContext(Pointer<Char> canvasSelector);
   external Pointer<TSwapChain> _Thermion_createOffscreenSwapChain(Pointer<TEngine> tEngine, JSBigInt flags);
@@ -2982,7 +2992,8 @@ extension type GeneratedBindings(NativeLibrary _) implements JSObject {
   external void _View_isScreenSpaceRefractionEnabledJobThread(
     Pointer<TJobThread> jobThread,
     Pointer<TView> tView,
-    Pointer<NativeFunction<void Function(bool)>> onComplete,
+    int requestId,
+    BoolCallback onComplete,
   );
   external int _View_isStencilBufferEnabled(Pointer<TView> tView);
   external int _View_isTransparentPickingEnabled(Pointer<TView> tView);
@@ -3626,7 +3637,8 @@ void AnimationManager_setMorphTargetWeightsJobThread(
   DartEntityId entityId,
   Pointer<Float32> morphData,
   int numWeights,
-  Pointer<NativeFunction<void Function(bool)>> callback,
+  int requestId,
+  DartBoolCallback callback,
 ) {
   final result = GeneratedBindings.instance._AnimationManager_setMorphTargetWeightsJobThread(
     jobThread.cast(),
@@ -3634,7 +3646,8 @@ void AnimationManager_setMorphTargetWeightsJobThread(
     entityId,
     morphData,
     numWeights,
-    callback.cast(),
+    requestId,
+    callback as Pointer<NativeFunction<BoolCallbackFunction>>,
   );
   return result;
 }
@@ -3675,13 +3688,15 @@ void AnimationManager_updateBoneMatricesJobThread(
   Pointer<TJobThread> jobThread,
   Pointer<TAnimationManager> tAnimationManager,
   Pointer<TSceneAsset> sceneAsset,
-  Pointer<NativeFunction<void Function(bool)>> callback,
+  int requestId,
+  DartBoolCallback callback,
 ) {
   final result = GeneratedBindings.instance._AnimationManager_updateBoneMatricesJobThread(
     jobThread.cast(),
     tAnimationManager.cast(),
     sceneAsset.cast(),
-    callback.cast(),
+    requestId,
+    callback as Pointer<NativeFunction<BoolCallbackFunction>>,
   );
   return result;
 }
@@ -5414,13 +5429,15 @@ void GltfResourceLoader_asyncBeginLoadJobThread(
   Pointer<TJobThread> jobThread,
   Pointer<TGltfResourceLoader> tGltfResourceLoader,
   Pointer<TFilamentAsset> tFilamentAsset,
-  Pointer<NativeFunction<void Function(bool)>> callback,
+  int requestId,
+  DartBoolCallback callback,
 ) {
   final result = GeneratedBindings.instance._GltfResourceLoader_asyncBeginLoadJobThread(
     jobThread.cast(),
     tGltfResourceLoader.cast(),
     tFilamentAsset.cast(),
-    callback.cast(),
+    requestId,
+    callback as Pointer<NativeFunction<BoolCallbackFunction>>,
   );
   return result;
 }
@@ -5514,13 +5531,15 @@ void GltfResourceLoader_loadResourcesJobThread(
   Pointer<TJobThread> jobThread,
   Pointer<TGltfResourceLoader> tGltfResourceLoader,
   Pointer<TFilamentAsset> tFilamentAsset,
-  Pointer<NativeFunction<void Function(bool)>> callback,
+  int requestId,
+  DartBoolCallback callback,
 ) {
   final result = GeneratedBindings.instance._GltfResourceLoader_loadResourcesJobThread(
     jobThread.cast(),
     tGltfResourceLoader.cast(),
     tFilamentAsset.cast(),
-    callback.cast(),
+    requestId,
+    callback as Pointer<NativeFunction<BoolCallbackFunction>>,
   );
   return result;
 }
@@ -7946,13 +7965,15 @@ void RenderableManager_getCullingJobThread(
   Pointer<TJobThread> jobThread,
   Pointer<TRenderableManager> tRenderableManager,
   DartEntityId entityId,
-  Pointer<NativeFunction<void Function(bool)>> callback,
+  int requestId,
+  DartBoolCallback callback,
 ) {
   final result = GeneratedBindings.instance._RenderableManager_getCullingJobThread(
     jobThread.cast(),
     tRenderableManager.cast(),
     entityId,
-    callback.cast(),
+    requestId,
+    callback as Pointer<NativeFunction<BoolCallbackFunction>>,
   );
   return result;
 }
@@ -8258,7 +8279,8 @@ void RenderableManager_setGeometryAtNonIndexedJobThread(
   Pointer<TVertexBuffer> tVertices,
   Dartsize_t offset,
   Dartsize_t count,
-  Pointer<NativeFunction<void Function(bool)>> callback,
+  int requestId,
+  DartBoolCallback callback,
 ) {
   final result = GeneratedBindings.instance._RenderableManager_setGeometryAtNonIndexedJobThread(
     jobThread.cast(),
@@ -8269,7 +8291,8 @@ void RenderableManager_setGeometryAtNonIndexedJobThread(
     tVertices.cast(),
     offset,
     count,
-    callback.cast(),
+    requestId,
+    callback as Pointer<NativeFunction<BoolCallbackFunction>>,
   );
   return result;
 }
@@ -8491,14 +8514,16 @@ void Renderer_beginFrameJobThread(
   Pointer<TRenderer> tRenderer,
   Pointer<TSwapChain> tSwapChain,
   BigInt frameTimeInNanos,
-  Pointer<NativeFunction<void Function(bool)>> onComplete,
+  int requestId,
+  DartBoolCallback onComplete,
 ) {
   final result = GeneratedBindings.instance._Renderer_beginFrameJobThread(
     jobThread.cast(),
     tRenderer.cast(),
     tSwapChain.cast(),
     frameTimeInNanos.toJSBigInt,
-    onComplete.cast(),
+    requestId,
+    onComplete as Pointer<NativeFunction<BoolCallbackFunction>>,
   );
   return result;
 }
@@ -9780,7 +9805,8 @@ void Texture_loadImageJobThread(
   int bufferFormat,
   int pixelDataType,
   int level,
-  Pointer<NativeFunction<void Function(bool)>> onComplete,
+  int requestId,
+  DartBoolCallback onComplete,
 ) {
   final result = GeneratedBindings.instance._Texture_loadImageJobThread(
     jobThread.cast(),
@@ -9790,7 +9816,8 @@ void Texture_loadImageJobThread(
     bufferFormat,
     pixelDataType,
     level,
-    onComplete.cast(),
+    requestId,
+    onComplete as Pointer<NativeFunction<BoolCallbackFunction>>,
   );
   return result;
 }
@@ -9871,7 +9898,8 @@ void Texture_setImageJobThread(
   int depth,
   int bufferFormat,
   int pixelDataType,
-  Pointer<NativeFunction<void Function(bool)>> onComplete,
+  int requestId,
+  DartBoolCallback onComplete,
 ) {
   final result = GeneratedBindings.instance._Texture_setImageJobThread(
     jobThread.cast(),
@@ -9888,7 +9916,8 @@ void Texture_setImageJobThread(
     depth,
     bufferFormat,
     pixelDataType,
-    onComplete.cast(),
+    requestId,
+    onComplete as Pointer<NativeFunction<BoolCallbackFunction>>,
   );
   return result;
 }
@@ -9918,7 +9947,8 @@ void Texture_setMipChainJobThread(
   Pointer<TTexture> tTexture,
   Pointer<TMipLevel> levels,
   int levelCount,
-  Pointer<NativeFunction<void Function(bool)>> onComplete,
+  int requestId,
+  DartBoolCallback onComplete,
 ) {
   final result = GeneratedBindings.instance._Texture_setMipChainJobThread(
     jobThread.cast(),
@@ -9926,7 +9956,8 @@ void Texture_setMipChainJobThread(
     tTexture.cast(),
     levels.cast(),
     levelCount,
-    onComplete.cast(),
+    requestId,
+    onComplete as Pointer<NativeFunction<BoolCallbackFunction>>,
   );
   return result;
 }
@@ -10932,12 +10963,14 @@ bool View_isScreenSpaceRefractionEnabled(Pointer<TView> tView) {
 void View_isScreenSpaceRefractionEnabledJobThread(
   Pointer<TJobThread> jobThread,
   Pointer<TView> tView,
-  Pointer<NativeFunction<void Function(bool)>> onComplete,
+  int requestId,
+  DartBoolCallback onComplete,
 ) {
   final result = GeneratedBindings.instance._View_isScreenSpaceRefractionEnabledJobThread(
     jobThread.cast(),
     tView.cast(),
-    onComplete.cast(),
+    requestId,
+    onComplete as Pointer<NativeFunction<BoolCallbackFunction>>,
   );
   return result;
 }
@@ -11838,6 +11871,10 @@ final class Aabb3 extends Struct {
   }
 }
 
+typedef BoolCallback = Pointer<NativeFunction<BoolCallbackFunction>>;
+typedef DartBoolCallback = Pointer<NativeFunction<BoolCallbackFunction>>;
+typedef BoolCallbackFunction = void Function(int requestId, bool result);
+typedef DartBoolCallbackFunction = void Function(int requestId, bool result);
 typedef EMSCRIPTEN_WEBGL_CONTEXT_HANDLE = int;
 typedef DartEMSCRIPTEN_WEBGL_CONTEXT_HANDLE = int;
 typedef EntityId = int;
@@ -16553,15 +16590,7 @@ extension NativeFunctionPointer0<T extends NativeType> on void Function(Pointer<
   }
 }
 
-extension NativeFunctionPointer1<T extends NativeType> on void Function(bool) {
-  Pointer<NativeFunction<void Function(bool)>> addFunction() {
-    return Pointer<NativeFunction<void Function(bool)>>(
-      NativeLibrary.instance.addFunction<void Function(bool)>(this.toJS, 'vi'),
-    ).cast();
-  }
-}
-
-extension NativeFunctionPointer18<T extends NativeType> on void Function(DartEntityId) {
+extension NativeFunctionPointer16<T extends NativeType> on void Function(DartEntityId) {
   Pointer<NativeFunction<void Function(DartEntityId)>> addFunction() {
     return Pointer<NativeFunction<void Function(DartEntityId)>>(
       NativeLibrary.instance.addFunction<void Function(DartEntityId)>(this.toJS, 'vi'),
@@ -16569,7 +16598,7 @@ extension NativeFunctionPointer18<T extends NativeType> on void Function(DartEnt
   }
 }
 
-extension NativeFunctionPointer25<T extends NativeType> on void Function(double) {
+extension NativeFunctionPointer22<T extends NativeType> on void Function(double) {
   Pointer<NativeFunction<void Function(double)>> addFunction() {
     return Pointer<NativeFunction<void Function(double)>>(
       NativeLibrary.instance.addFunction<void Function(double)>(this.toJS, 'vf'),
@@ -16577,7 +16606,7 @@ extension NativeFunctionPointer25<T extends NativeType> on void Function(double)
   }
 }
 
-extension NativeFunctionPointer36<T extends NativeType> on void Function() {
+extension NativeFunctionPointer32<T extends NativeType> on void Function() {
   Pointer<NativeFunction<void Function()>> addFunction() {
     return Pointer<NativeFunction<void Function()>>(
       NativeLibrary.instance.addFunction<void Function()>(this.toJS, 'v'),

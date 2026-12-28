@@ -1783,7 +1783,13 @@ class FFIFilamentApp extends FilamentApp<Pointer> {
 
       if (loadResourcesAsync) {
         final result = await withBoolCallback(
-          (cb) => GltfResourceLoader_asyncBeginLoadJobThread(jobThreadHandle, gltfResourceLoader, filamentAsset, cb),
+          (requestId, cb) => GltfResourceLoader_asyncBeginLoadJobThread(
+            jobThreadHandle,
+            gltfResourceLoader,
+            filamentAsset,
+            requestId,
+            cb,
+          ),
         );
         if (!result) {
           throw Exception("Failed to begin async loading");
@@ -1808,7 +1814,13 @@ class FFIFilamentApp extends FilamentApp<Pointer> {
       } else {
         _logger.info("Loading glTF resources synchronously");
         final result = await withBoolCallback(
-          (cb) => GltfResourceLoader_loadResourcesJobThread(jobThreadHandle, gltfResourceLoader, filamentAsset, cb),
+          (requestId, cb) => GltfResourceLoader_loadResourcesJobThread(
+            jobThreadHandle,
+            gltfResourceLoader,
+            filamentAsset,
+            requestId,
+            cb,
+          ),
         );
 
         if (!result) {
