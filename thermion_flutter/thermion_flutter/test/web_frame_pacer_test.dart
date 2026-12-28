@@ -1,7 +1,65 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:thermion_flutter/src/platform/src/web_frame_pacer.dart';
 
 void main() {
+  test(
+    'a slow hook only blocks its own viewer and skipped frames are discarded',
+    () async {
+      final first = WebFramePacer();
+      final second = WebFramePacer();
+      final release = Completer<void>();
+      final calls = <int>[];
+
+      bool tick(WebFramePacer viewer, int timeMs) => viewer.tryDispatchFrame(
+        timeMs.toDouble(),
+        30,
+        () async {
+          calls.add(timeMs);
+          if (timeMs == 0) await release.future;
+        },
+        onError: (error, stack) => fail('Unexpected render failure: $error'),
+      );
+
+      expect(tick(first, 0), isTrue);
+      expect(tick(first, 34), isFalse);
+      expect(tick(second, 34), isTrue);
+      expect(tick(first, 67), isFalse);
+      release.complete();
+      await Future<void>.delayed(Duration.zero);
+      expect(calls, [0, 34]);
+
+      // The skipped 67 ms frame must not postpone the next render to 100 ms.
+      expect(tick(first, 83), isTrue);
+      expect(calls, [0, 34, 83]);
+    },
+  );
+
+  test(
+    'a failed render reports the error and lets the next frame run',
+    () async {
+      final viewer = WebFramePacer();
+      final failure = StateError('render failed');
+      final errors = <Object>[];
+
+      bool tick(double timeMs, Future<void> Function() render) =>
+          viewer.tryDispatchFrame(
+            timeMs,
+            0,
+            render,
+            onError: (error, stack) => errors.add(error),
+          );
+
+      expect(tick(0, () => throw failure), isTrue);
+      await Future<void>.delayed(Duration.zero);
+      expect(tick(17, () async => throw failure), isTrue);
+      await Future<void>.delayed(Duration.zero);
+      expect(errors, [failure, failure]);
+      expect(tick(34, () async {}), isTrue);
+    },
+  );
+
   for (final rates in [
     [30, 60],
     [60, 30],

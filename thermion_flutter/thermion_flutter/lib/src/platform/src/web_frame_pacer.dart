@@ -1,8 +1,43 @@
+import 'dart:async';
+
 /// Paces one viewer's Dart frame callbacks on the browser animation timeline.
 class WebFramePacer {
   int _lastDispatchFps = 0;
   double? _lastDispatchMs;
   double _nextDeadlineMs = 0;
+  bool _renderInProgress = false;
+
+  /// Returns true if this browser frame started a render for this viewer.
+  ///
+  /// A request-frame hook can still be running when the browser asks for
+  /// another frame. Skip that frame so the same hook cannot run twice at
+  /// once. The next browser callback supplies its own timestamp.
+  bool tryDispatchFrame(
+    double timestampMs,
+    int targetFps,
+    Future<void> Function() render, {
+    required void Function(Object, StackTrace) onError,
+  }) {
+    if (_renderInProgress || !shouldDispatchFrame(timestampMs, targetFps)) {
+      return false;
+    }
+    _renderInProgress = true;
+    unawaited(_renderFrame(render, onError));
+    return true;
+  }
+
+  Future<void> _renderFrame(
+    Future<void> Function() render,
+    void Function(Object, StackTrace) onError,
+  ) async {
+    try {
+      await render();
+    } catch (error, stack) {
+      onError(error, stack);
+    } finally {
+      _renderInProgress = false;
+    }
+  }
 
   /// Returns true and advances the schedule when this viewer is due.
   bool shouldDispatchFrame(double timestampMs, int targetFps) {

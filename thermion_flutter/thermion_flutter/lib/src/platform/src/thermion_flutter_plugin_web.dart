@@ -276,11 +276,18 @@ class ThermionFlutterPluginImpl extends ThermionFlutterPlugin
     for (final bundle in _appsBySwapChain.values.toList(growable: false)) {
       // An earlier hook this tick may have disposed or replaced this viewer.
       if (!identical(_appsBySwapChain[bundle.swapChain], bundle)) continue;
-      if (bundle.pacer.shouldDispatchFrame(
+      if (bundle.pacer.tryDispatchFrame(
         timestampMs,
         bundle.app.targetFramerate,
+        () => bundle.app.render(frameTimeInNanos: frameTimeNanos),
+        onError: (error, stack) {
+          _logger.warning(
+            'Failed to render canvas ${bundle.canvasId}',
+            error,
+            stack,
+          );
+        },
       )) {
-        bundle.app.render(frameTimeInNanos: frameTimeNanos);
         dispatched = true;
       }
     }
