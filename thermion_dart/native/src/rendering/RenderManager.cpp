@@ -41,6 +41,7 @@
 #include <backend/PixelBufferDescriptor.h>
 
 #include "Log.hpp"
+#include "rendering/FrameProfile.hpp"
 #include "rendering/RenderManager.hpp"
 #include "PluginAPI.hpp"
 
@@ -344,10 +345,17 @@ namespace thermion
 
   void RenderManager::updateAnimationsAndPlugins(uint64_t frameTimeInNanos)
   {
+#ifdef THERMION_PROFILE_FRAMES
+    const auto start = frame_profile::Clock::now();
+#endif
     for (auto animationManager : mAnimationManagers)
     {
       animationManager->update(frameTimeInNanos);
     }
+#ifdef THERMION_PROFILE_FRAMES
+    static thread_local frame_profile::FrameTimingWindow animation;
+    animation.record("animation", frame_profile::Clock::now() - start);
+#endif
     thermion::plugin::UpdatePlugins(frameTimeInNanos);
   }
 
@@ -381,6 +389,9 @@ namespace thermion
       return false;
     }
 
+#ifdef THERMION_PROFILE_FRAMES
+    const auto admissionStart = frame_profile::Clock::now();
+#endif
     auto beforeBegin = std::chrono::high_resolution_clock::now();
     bool beginFrame = mRenderer->beginFrame(attachment.swapChain, frameTimeInNanos);
 #ifdef __EMSCRIPTEN__
@@ -390,6 +401,10 @@ namespace thermion
     if (!beginFrame) {
       beginFrame = mRenderer->beginFrame(attachment.swapChain, frameTimeInNanos);
     }
+#endif
+#ifdef THERMION_PROFILE_FRAMES
+    static thread_local frame_profile::FrameTimingWindow admission;
+    admission.record("beginFrame", frame_profile::Clock::now() - admissionStart, beginFrame);
 #endif
     auto afterBegin = std::chrono::high_resolution_clock::now();
     float beginMs = std::chrono::duration_cast<std::chrono::nanoseconds>(afterBegin - beforeBegin).count() / 1e6f;
@@ -407,6 +422,9 @@ namespace thermion
                             std::chrono::high_resolution_clock::now() - mLastRender).count() / 1e6f;
     TRACE("Beginning frame for swapchain %zu (%.3f ms since last endFrame())", index, sinceLastMs);
 
+#ifdef THERMION_PROFILE_FRAMES
+    const auto drawStart = frame_profile::Clock::now();
+#endif
     int numRendered = 0;
     for (const auto &slot : attachment.views)
     {
@@ -425,6 +443,10 @@ namespace thermion
     auto beforeEnd = std::chrono::high_resolution_clock::now();
     mRenderer->endFrame();
     mLastRender = std::chrono::high_resolution_clock::now();
+#ifdef THERMION_PROFILE_FRAMES
+    static thread_local frame_profile::FrameTimingWindow draw;
+    draw.record("draw+endFrame", frame_profile::Clock::now() - drawStart);
+#endif
     float endFrameMs = std::chrono::duration_cast<std::chrono::nanoseconds>(mLastRender - beforeEnd).count() / 1e6f;
 
     TRACE("%d views rendered for swapchain %zu", numRendered, index);

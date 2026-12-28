@@ -20,6 +20,7 @@
 #include <filament/BufferObject.h>
 
 #include "ThermionFeatures.h"
+#include "rendering/FrameProfile.hpp"
 #include "c_api/APIBoundaryTypes.h"
 #include "c_api/TAnimationManager.h"
 #include "c_api/TGltfAnimationManager.h"
@@ -192,6 +193,10 @@ extern "C"
     auto queuedAt = std::chrono::steady_clock::now();
     rt->addDetachedTask([=]() mutable {
       auto startedAt = std::chrono::steady_clock::now();
+#ifdef THERMION_PROFILE_FRAMES
+      static thread_local thermion::frame_profile::FrameTimingWindow queue;
+      queue.record("render-queue-wait", startedAt - queuedAt);
+#endif
       float queueMs = std::chrono::duration_cast<std::chrono::nanoseconds>(startedAt - queuedAt).count() / 1e6f;
       const bool submitted = reinterpret_cast<RenderManager*>(tRenderManager)->render(frameTimeInNanos);
       static thread_local int cbCount = 0;

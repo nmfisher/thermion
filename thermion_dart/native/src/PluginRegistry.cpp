@@ -1,4 +1,5 @@
 #include "PluginAPI.hpp"
+#include "rendering/FrameProfile.hpp"
 #include "Plugin.hpp"
 #include <vector>
 #include <memory>
@@ -72,7 +73,13 @@ namespace thermion::plugin
                 delta = frameTimeInNanos >= *last ? frameTimeInNanos - *last : 0;
             }
             last = frameTimeInNanos;
+#ifdef THERMION_PROFILE_FRAMES
+            const auto start = frame_profile::Clock::now();
+#endif
             registeredPlugins[i]->update(delta);
+#ifdef THERMION_PROFILE_FRAMES
+            frame_profile::recordPlugin(registeredPluginNames[i], frame_profile::Clock::now() - start);
+#endif
         }
         TRACE("[PLUGIN] Updated %d plugins", registeredPlugins.size());
     }

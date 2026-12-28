@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:thermion_dart/src/frame_profile.dart';
 import 'package:thermion_dart/src/input/src/implementations/fixed_orbit_camera_delegate_v2.dart';
 import 'package:thermion_dart/src/input/src/implementations/free_flight_camera_delegate_v2.dart';
 import 'package:thermion_dart/thermion_dart.dart';
@@ -74,6 +75,7 @@ class DelegateInputHandler implements InputHandler {
   @override
   Future handle(InputEvent event) async {
     if (delegate == null) return;
+    if (profileFrames) FrameProfiler.of(viewer.app).recordInputEvent();
     await delegate!.handle([event]);
   }
 }
