@@ -118,23 +118,12 @@ abstract class TransformManager<T> extends NativeHandle<T> {
   // Transform transactions
   // ============================================================================
 
-  /// Opens a local transform transaction for bulk updates.
-  ///
-  /// During a transaction, getWorldTransform() may return invalid values
-  /// until commitLocalTransformTransaction() is called. However, setTransform()
-  /// will perform significantly better and in constant time.
-  ///
-  /// This is useful when updating many transforms and the transform hierarchy is deep.
-  /// The system never closes the transaction automatically, so commitLocalTransformTransaction()
-  /// must be called when done.
+  /// Obsolete no-op; Filament deprecated local transform transactions.
+  @Deprecated('No-op in Filament; local transform transactions are obsolete.')
   void openLocalTransformTransaction();
 
-  /// Commits the currently open local transform transaction.
-  ///
-  /// When this returns, calls to getWorldTransform() will return proper values.
-  ///
-  /// Failing to call this method when done updating local transforms will cause
-  /// rendering problems. The system never closes the transaction automatically.
+  /// Obsolete no-op; Filament deprecated local transform transactions.
+  @Deprecated('No-op in Filament; local transform transactions are obsolete.')
   void commitLocalTransformTransaction();
 
   // ============================================================================

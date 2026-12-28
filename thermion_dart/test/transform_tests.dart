@@ -162,7 +162,8 @@ void main() async {
       final before = await testHelper.capture(viewer.view, "before_transaction");
       final beforePixels = Uint8List.fromList(before.values.single);
 
-      // Open transaction for bulk updates
+      // Open transaction for bulk updates (deprecated no-op; verified for compatibility)
+      // ignore: deprecated_member_use
       transformManager.openLocalTransformTransaction();
 
       // Update transforms in bulk - this should be faster with transaction
@@ -181,7 +182,8 @@ void main() async {
         transformManager.setTransform(entity, transform);
       }
 
-      // Commit the transaction to apply all changes
+      // Commit the transaction to apply all changes (deprecated no-op; verified for compatibility)
+      // ignore: deprecated_member_use
       transformManager.commitLocalTransformTransaction();
 
       final after = await testHelper.capture(viewer.view, "after_transaction");
