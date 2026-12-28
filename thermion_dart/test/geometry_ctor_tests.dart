@@ -57,5 +57,15 @@ void main() {
       expect(withoutUvs.uvs1.length, 3 * 2);
       expect(withoutUvs.uvs1.every((v) => v == 0.0), true);
     });
+
+    test('attribute0 length mismatch reports vertex-based expected count', () {
+      // 4 vertices (expected 16 attribute0 floats), 6 indices (would be 24 if computed from indices).
+      final quadVertices = Float32List.fromList([0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0]);
+      final quadIndices = [0, 1, 2, 0, 2, 3];
+      expect(
+        () => Geometry(quadVertices, quadIndices, attribute0: Float32List(8)),
+        throwsA(predicate((e) => e.toString().contains('Expected 16 ATTRIBUTE0, got 8'))),
+      );
+    });
   });
 }
