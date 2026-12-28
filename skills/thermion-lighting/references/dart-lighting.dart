@@ -1,7 +1,7 @@
 // Pure-Dart headless example: IBL + skybox + sun, plus a three-point
 // (key/fill/rim) setup of colored point lights.
 //
-// Run with:  dart run dart_lighting.dart [assets_dir]
+// Run with:  dart run dart-lighting.dart [assets_dir]
 // (default assets_dir=examples/assets)
 //
 // Adapted from examples/dart/examples_lib (lighting_setup) and
@@ -15,12 +15,11 @@ import 'package:thermion_dart/src/filament/src/implementation/ffi_filament_app.d
 Future<void> main(List<String> argv) async {
   final assetsDir = argv.isNotEmpty ? argv.first : 'examples/assets';
   const width = 512, height = 512;
-  final assetUri = (String rel) => 'file://$assetsDir/$rel';
+  String assetPath(String rel) => '$assetsDir/$rel';
 
   await FFIFilamentApp.create(
     config: FFIFilamentConfig(
-      loadResource: (uri) async =>
-          io.File(uri.replaceAll('file://', '')).readAsBytes(),
+      loadResource: (path) => io.File(path).readAsBytes(),
     ),
   );
   final app = FilamentApp.instance!;
@@ -33,38 +32,48 @@ Future<void> main(List<String> argv) async {
   final camera = await viewer.getActiveCamera();
   await camera.setLensProjection(
       near: 0.1, far: 100.0, aspect: 1.0, focalLength: 28.0);
-  await camera.lookAt(Vector3(2, 2, 2), focus: Vector3(0, 0, 0));
+  await camera.lookAt(Vector3(0.0, 0.5, 3.4), focus: Vector3(0, 0, 0));
 
-  // Subject.
-  final asset = await viewer.loadGltf(assetUri('cube.glb'));
-  await asset.transformToUnitCube();
+  // A curved dielectric makes the direction and size of each highlight visible.
+  await camera.setExposure(5.6, 1 / 125, 100);
+  await viewer.setPostProcessing(true);
+  await viewer.setAntiAliasing(false, true, false);
+  final ceramic = await app.createUbershaderMaterial();
+  await ceramic.setMetallicFactor(0);
+  await ceramic.setRoughnessFactor(0.32);
+  await ceramic.setBaseColorFactor(0.56, 0.56, 0.56, 1);
+  await viewer.createGeometry(
+    GeometryUtils.sphere(latitudeBands: 64, longitudeBands: 96),
+    materialInstances: [ceramic.materialInstance],
+  );
 
   // Environment: IBL (ambient/reflection lighting) + visible skybox from the
   // same HDRI.
-  await viewer.loadIbl(assetUri('default_env_ibl.ktx'));
-  await viewer.loadSkybox(assetUri('default_env_skybox.ktx'));
+  await viewer.loadIbl(assetPath('default_env_ibl.ktx'), intensity: 800);
+  await viewer.loadSkybox(assetPath('default_env_skybox.ktx'));
 
   // A directional sun.
-  await viewer.addDirectLight(DirectLight.sun(direction: Vector3(0, -1, 0)));
+  await viewer.addDirectLight(
+      DirectLight.sun(intensity: 500, direction: Vector3(0, -1, 0)));
 
   // Three-point rig: warm key, cool fill, white rim. Intensity for point
   // lights is luminous flux in lumens; falloffRadius is world units.
   await viewer.addDirectLight(DirectLight.point(
-    position: Vector3(3.5, 2.5, 2.0),
-    color: LinearColor(1.0, 0.82, 0.55),
-    intensity: 90000,
+    position: Vector3(2.4, 1.8, 2.1),
+    color: LinearColor(1.0, 0.53, 0.22),
+    intensity: 240000,
     falloffRadius: 8.0,
   ));
   await viewer.addDirectLight(DirectLight.point(
-    position: Vector3(-3.2, 1.6, -1.5),
-    color: LinearColor(0.55, 0.72, 1.0),
-    intensity: 60000,
+    position: Vector3(-2.2, 0.4, 2.0),
+    color: LinearColor(0.18, 0.48, 1.0),
+    intensity: 130000,
     falloffRadius: 8.0,
   ));
   await viewer.addDirectLight(DirectLight.point(
-    position: Vector3(0.0, 3.8, -3.5),
+    position: Vector3(-1.4, 1.6, -1.5),
     color: LinearColor(1.0, 1.0, 1.0),
-    intensity: 70000,
+    intensity: 190000,
     falloffRadius: 8.0,
   ));
 

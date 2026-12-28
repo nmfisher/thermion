@@ -31,7 +31,7 @@ class FFITexture extends Texture<Pointer<TRenderTarget>> {
   }) async {
     final tPixelDataFormat = format.value;
     final tPixelDataType = type.value;
-    final result = await withBoolCallback((cb) {
+    final result = await withBoolCallback((requestId, cb) {
       Texture_loadImageJobThread(
         _jobThreadHandle,
         _engine,
@@ -40,6 +40,7 @@ class FFITexture extends Texture<Pointer<TRenderTarget>> {
         tPixelDataFormat,
         tPixelDataType,
         level,
+        requestId,
         cb,
       );
     });
@@ -123,7 +124,7 @@ class FFITexture extends Texture<Pointer<TRenderTarget>> {
     int yOffset = 0,
     int zOffset = 0,
   }) async {
-    final success = await withBoolCallback((cb) {
+    final success = await withBoolCallback((requestId, cb) {
       Texture_setImageJobThread(
         _jobThreadHandle,
         _engine,
@@ -139,6 +140,7 @@ class FFITexture extends Texture<Pointer<TRenderTarget>> {
         depth,
         format.index,
         type.index,
+        requestId,
         cb,
       );
     });
@@ -184,7 +186,8 @@ class FFITexture extends Texture<Pointer<TRenderTarget>> {
         offset += size;
       }
       final success = await withBoolCallback(
-        (cb) => Texture_setMipChainJobThread(_jobThreadHandle, _engine, pointer, levelPtrs, levels.length, cb),
+        (requestId, cb) =>
+            Texture_setMipChainJobThread(_jobThreadHandle, _engine, pointer, levelPtrs, levels.length, requestId, cb),
       );
       if (!success) {
         throw Exception("Failed to set mip chain");

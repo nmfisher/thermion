@@ -152,9 +152,9 @@ class FFIView extends View<Pointer<TView>> {
   }
 
   @override
-  Future<Camera> getCamera() async {
+  Future<Camera?> getCamera() async {
     final cameraPtr = View_getCamera(view);
-    return FFICamera(cameraPtr, _app);
+    return cameraPtr == nullptr ? null : FFICamera(cameraPtr, _app);
   }
 
   @override
@@ -934,7 +934,8 @@ class FFIView extends View<Pointer<TView>> {
   @override
   Future<bool> isScreenSpaceRefractionEnabled() async {
     return withBoolCallback(
-      (cb) => View_isScreenSpaceRefractionEnabledJobThread(_app.jobThreadHandle, getNativeHandle(), cb),
+      (requestId, cb) =>
+          View_isScreenSpaceRefractionEnabledJobThread(_app.jobThreadHandle, getNativeHandle(), requestId, cb),
     );
   }
 

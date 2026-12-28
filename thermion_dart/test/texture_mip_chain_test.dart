@@ -71,6 +71,14 @@ void main() {
     });
     tearDownAll(() => app.destroy());
 
+    test('an empty native upload completes its own request with false', () async {
+      // Exercise the native early return directly, bypassing Dart validation.
+      Future<bool> upload() => withBoolCallback(
+        (id, cb) => Texture_setMipChainJobThread(app.jobThreadHandle, app.engine, nullptr, nullptr, 0, id, cb),
+      );
+      expect(await Future.wait([upload(), upload()]), [false, false]);
+    });
+
     Future<Texture> createTexture(int levels) => app.createTexture(
       8,
       8,

@@ -5,7 +5,7 @@ import 'dart:async';
 import 'dart:ffi' as ffi;
 import 'dart:io';
 import 'package:thermion_dart/thermion_dart.dart';
-import 'void_callback_registry.dart';
+import 'callback_registry.dart';
 export 'package:ffi/ffi.dart';
 export 'dart:ffi' hide Size;
 
@@ -124,10 +124,17 @@ extension PCBF on DartPickCallbackFunction {
   }
 }
 
-final _voidCallbackRegistry = VoidCallbackRegistry();
+final _voidCallbackRegistry = CallbackRegistry.voidCallbacks();
 
 Future<void> withVoidCallback(Function(int, Pointer<NativeFunction<Void Function(Int32)>>) func) =>
     _voidCallbackRegistry.invoke(func);
+
+final _boolCallbackRegistry = CallbackRegistry.boolCallbacks();
+
+/// Reuses one listener for boolean results. Native code must echo the
+/// request ID exactly once, even when the operation returns false.
+Future<bool> withBoolCallback(void Function(int requestId, BoolCallback callback) dispatch) =>
+    _boolCallbackRegistry.invoke(dispatch);
 
 Future<Pointer<T>> withPointerCallback<T extends NativeType>(
   Function(Pointer<NativeFunction<Void Function(Pointer<T>)>>) func,
@@ -138,10 +145,12 @@ Future<Pointer<T>> withPointerCallback<T extends NativeType>(
     completer.complete(ptr.cast<T>());
   };
   final nativeCallable = NativeCallable<Void Function(Pointer<NativeType>)>.listener(callback);
-  func.call(nativeCallable.nativeFunction);
-  var ptr = await completer.future;
-  nativeCallable.close();
-  return ptr;
+  try {
+    func.call(nativeCallable.nativeFunction);
+    return await completer.future;
+  } finally {
+    nativeCallable.close();
+  }
 }
 
 /// Waits for one native size_t result and closes the callback on completion.
@@ -159,19 +168,9 @@ Future<int> withSizeCallback(void Function(Pointer<NativeFunction<Void Function(
   }
 }
 
-Future<bool> withBoolCallback(Function(Pointer<NativeFunction<Void Function(Bool)>>) func) async {
-  final completer = Completer<bool>();
-  // ignore: prefer_function_declarations_over_variables
-  void Function(bool) callback = (bool result) {
-    completer.complete(result);
-  };
-  final nativeCallable = NativeCallable<Void Function(Bool)>.listener(callback);
-  func.call(nativeCallable.nativeFunction);
-  await completer.future;
-  nativeCallable.close();
-  return completer.future;
-}
-
+/// Waits for one native float result and closes the callback on completion.
+/// [func] must deliver exactly one result or throw before native code
+/// accepts the callback.
 Future<double> withFloatCallback(Function(Pointer<NativeFunction<Void Function(Float)>>) func) async {
   final completer = Completer<double>();
   // ignore: prefer_function_declarations_over_variables
@@ -179,13 +178,18 @@ Future<double> withFloatCallback(Function(Pointer<NativeFunction<Void Function(F
     completer.complete(result);
   };
   final nativeCallable = NativeCallable<Void Function(Float)>.listener(callback);
-  func.call(nativeCallable.nativeFunction);
-  await completer.future;
-  nativeCallable.close();
-  return completer.future;
+  try {
+    func.call(nativeCallable.nativeFunction);
+    return await completer.future;
+  } finally {
+    nativeCallable.close();
+  }
 }
 
 /// Waits for one signed 32-bit result.
+///
+/// [func] must deliver exactly one result or throw before native code
+/// accepts the callback.
 Future<int> withInt32Callback(Function(Pointer<NativeFunction<Void Function(Int32)>>) func) async {
   final completer = Completer<int>();
   // ignore: prefer_function_declarations_over_variables
@@ -193,12 +197,18 @@ Future<int> withInt32Callback(Function(Pointer<NativeFunction<Void Function(Int3
     completer.complete(result);
   };
   final nativeCallable = NativeCallable<Void Function(Int32)>.listener(callback);
-  func.call(nativeCallable.nativeFunction);
-  await completer.future;
-  nativeCallable.close();
-  return completer.future;
+  try {
+    func.call(nativeCallable.nativeFunction);
+    return await completer.future;
+  } finally {
+    nativeCallable.close();
+  }
 }
 
+/// Waits for one unsigned 32-bit result.
+///
+/// [func] must deliver exactly one result or throw before native code
+/// accepts the callback.
 Future<int> withUInt32Callback(Function(Pointer<NativeFunction<Void Function(Uint32)>>) func) async {
   final completer = Completer<int>();
   // ignore: prefer_function_declarations_over_variables
@@ -206,12 +216,18 @@ Future<int> withUInt32Callback(Function(Pointer<NativeFunction<Void Function(Uin
     completer.complete(result);
   };
   final nativeCallable = NativeCallable<Void Function(Uint32)>.listener(callback);
-  func.call(nativeCallable.nativeFunction);
-  await completer.future;
-  nativeCallable.close();
-  return completer.future;
+  try {
+    func.call(nativeCallable.nativeFunction);
+    return await completer.future;
+  } finally {
+    nativeCallable.close();
+  }
 }
 
+/// Waits for one UTF-8 string result.
+///
+/// [func] must deliver exactly one result or throw before native code
+/// accepts the callback.
 Future<String> withCharPtrCallback(Function(Pointer<NativeFunction<Void Function(Pointer<Char>)>>) func) async {
   final completer = Completer<String>();
   // ignore: prefer_function_declarations_over_variables
@@ -219,10 +235,12 @@ Future<String> withCharPtrCallback(Function(Pointer<NativeFunction<Void Function
     completer.complete(result.cast<Utf8>().toDartString());
   };
   final nativeCallable = NativeCallable<Void Function(Pointer<Char>)>.listener(callback);
-  func.call(nativeCallable.nativeFunction);
-  await completer.future;
-  nativeCallable.close();
-  return completer.future;
+  try {
+    func.call(nativeCallable.nativeFunction);
+    return await completer.future;
+  } finally {
+    nativeCallable.close();
+  }
 }
 
 extension FreeTypedData<T> on TypedData {

@@ -140,6 +140,25 @@ abstract class RenderManager<T> extends NativeHandle<T> {
   /// attached and each setting applies across all attachments of that view.
   Future setRenderables(Map<View, bool> renderability);
 
+  /// Enables or disables automatic mipmap generation immediately after [view]
+  /// renders within a frame submission.
+  ///
+  /// When enabled, after [view] renders in [render], the web worker loop, or
+  /// [FilamentApp.capture] (with `render: true`), Filament generates mipmaps
+  /// for [view]'s color render target attachment before any subsequent view in
+  /// the same frame samples it. Non-renderable views and targets without an
+  /// eligible mipmapped color texture (`levels <= 1`, 3D/external sampler, or
+  /// non-mipmappable format) are skipped.
+  ///
+  /// Callers are responsible for creating the mipmapped color attachment with
+  /// [TextureUsage.TEXTURE_USAGE_GEN_MIPMAPPABLE] (matching
+  /// [Texture.generateMipmaps]); omitting it on a `levels > 1` target triggers
+  /// Filament's backend precondition failure.
+  ///
+  /// The setting is retained across attachments until disabled or cleared by
+  /// [detach] without a [SwapChain].
+  Future<void> setAutoGenerateMipmaps(View view, bool enabled);
+
   /// Removes [view] from one or all swapchains.
   ///
   /// When [swapChain] is provided, only that association is removed and the
@@ -197,6 +216,10 @@ abstract class RenderManager<T> extends NativeHandle<T> {
   /// It is not a date, wall-clock time, or Flutter's adjusted animation time.
   /// When omitted, uses the current native steady-clock time. The returned
   /// [Future] completes when the render pipeline step has finished.
+  ///
+  /// Native rendering returns `true` if any swapchain submitted a frame
+  /// and `false` if the pass was empty or every swapchain was skipped.
+  /// Web and older implementations can complete without a result.
   ///
   /// The default web engine renders independently on its worker's animation
   /// frames: this method completes without requesting or waiting for a frame,

@@ -164,20 +164,11 @@ class _ThermionWidgetState extends State<ThermionWidget> {
     ThermionViewer viewer,
     PlatformTextureDescriptor descriptor,
   ) async {
-    final view = viewer.view;
-    var camera = await view.getCamera();
-    var near = await camera.getNear();
-    var far = await camera.getCullingFar();
-    var focalLength = await camera.getFocalLength();
+    final width = descriptor.width;
+    final height = descriptor.height;
+    if (width <= 0 || height <= 0) return;
 
-    await camera.setLensProjection(
-      near: near,
-      far: far,
-      focalLength: focalLength,
-      aspect: descriptor.width.toDouble() / descriptor.height.toDouble(),
-    );
-
-    await view.setViewport(descriptor.width, descriptor.height);
+    await viewer.setViewport(width, height);
   }
 }
 
@@ -216,38 +207,57 @@ Widget buildStagedTextureSurface({
   );
 }
 
+typedef _TextureSize = ({int width, int height});
+
 class _ThermionWidgetInternalState extends State<ThermionWidgetInternal> {
   static const _debounceDuration = Duration(milliseconds: 100);
 
   PlatformTextureDescriptor? _texture;
   PlatformTextureDescriptor? _pendingTexture;
   Timer? _debounceTimer;
+
+  // The first nonzero layout starts asynchronous creation immediately.
+  // Same-size rebuilds share this request. Clear it on completion so a
+  // later layout can retry if the platform returned no texture.
+  _TextureSize? _initialAllocationSize;
+  _TextureSize? _currentSize; // Size of the published texture.
+  _TextureSize? _requestedSize; // Latest layout, including zero size.
+
   Future<void> _textureOperations = Future<void>.value();
-  bool _disposing = false;
 
-  // The current texture size (what's actually allocated)
-  int _currentWidth = 0;
-  int _currentHeight = 0;
+  // Invalidate queued and in-flight work even if the widget switches from
+  // view A to B and back to A before the first creation completes.
+  int _viewGeneration = 0;
 
-  // The pending size (what we want to allocate after debounce)
-  int? _pendingWidth;
-  int? _pendingHeight;
+  @override
+  void didUpdateWidget(ThermionWidgetInternal oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.view, widget.view)) {
+      _releaseView(oldWidget.view);
+    }
+  }
 
   @override
   void dispose() {
-    _disposing = true;
-    _debounceTimer?.cancel();
-    final view = widget.view;
-    _enqueueTextureOperation(() async {
-      // The plugin owns the complete dependency-ordered teardown: detach any
-      // descriptor-managed surface, destroy Filament render targets, then
-      // release the platform texture. Serializing this after allocation/resize
-      // also guarantees the final descriptor is destroyed exactly once.
-      await ThermionFlutterPlugin.instance.destroyTextureForView(view);
-      _texture = null;
-      _pendingTexture = null;
-    }, 'disposing a Thermion widget texture');
+    _releaseView(widget.view);
     super.dispose();
+  }
+
+  void _releaseView(View view) {
+    _viewGeneration++;
+    _debounceTimer?.cancel();
+    _initialAllocationSize = null;
+    _requestedSize = null;
+    _currentSize = null;
+    _texture = null;
+    _pendingTexture = null;
+
+    // The plugin releases the binding and all its descriptors, including a
+    // creation still in flight. Queue teardown before binding a new view.
+    _enqueueTextureOperation(
+      () => ThermionFlutterPlugin.instance.destroyTextureForView(view),
+      'disposing a Thermion widget texture',
+    );
   }
 
   @override
@@ -259,21 +269,16 @@ class _ThermionWidgetInternalState extends State<ThermionWidgetInternal> {
         var width = (constraints.maxWidth * dpr).ceil();
         var height = (constraints.maxHeight * dpr).ceil();
 
+        // Even a layout that needs no allocation supersedes the previous
+        // timer and any resize already queued behind texture creation.
+        final size = (width: width, height: height);
+        _requestedSize = size;
+        _debounceTimer?.cancel();
         if (width == 0 || height == 0) {
           return const SizedBox.shrink();
         }
 
-        // If size hasn't changed, keep using current texture
-        if (width == _currentWidth && height == _currentHeight) {
-          if (_texture == null) {
-            // Initial case - no texture yet
-            _scheduleTextureAllocation(width, height);
-          }
-          return _buildSurface();
-        }
-
-        // Size changed - schedule a debounced allocation
-        _scheduleTextureAllocation(width, height);
+        if (size != _currentSize) _scheduleTextureAllocation(size);
 
         // Keep showing the old texture during debounce
         return _buildSurface();
@@ -293,29 +298,42 @@ class _ThermionWidgetInternalState extends State<ThermionWidgetInternal> {
     );
   }
 
-  void _scheduleTextureAllocation(int width, int height) {
-    if (_disposing) return;
+  void _scheduleTextureAllocation(_TextureSize size) {
+    if (_texture == null && _initialAllocationSize == null) {
+      _initialAllocationSize = size;
+      _enqueueTextureAllocation(size);
+    } else if (size != _initialAllocationSize) {
+      _debounceTimer = Timer(
+        _debounceDuration,
+        () => _enqueueTextureAllocation(size),
+      );
+    }
+  }
 
-    _pendingWidth = width;
-    _pendingHeight = height;
-
-    _debounceTimer?.cancel();
-    _debounceTimer = Timer(_debounceDuration, () {
-      if (!_disposing && _pendingWidth != null && _pendingHeight != null) {
-        _allocateTexture(_pendingWidth!, _pendingHeight!);
+  void _enqueueTextureAllocation(_TextureSize size) {
+    final generation = _viewGeneration;
+    _enqueueTextureOperation(() async {
+      if (generation != _viewGeneration) return;
+      // A resize queued behind the first allocation can become stale.
+      if (_initialAllocationSize == null &&
+          (size != _requestedSize || size == _currentSize)) {
+        return;
       }
-    });
+      try {
+        await _allocateOrResizeTexture(size, generation);
+      } finally {
+        if (generation == _viewGeneration) _initialAllocationSize = null;
+      }
+    }, 'allocating a Thermion widget texture');
   }
 
-  void _allocateTexture(int width, int height) {
-    _enqueueTextureOperation(
-      () => _performTextureAllocation(width, height),
-      'allocating a Thermion widget texture',
-    );
-  }
-
-  Future<void> _performTextureAllocation(int width, int height) async {
-    if (_disposing) return;
+  Future<void> _allocateOrResizeTexture(
+    _TextureSize size,
+    int generation,
+  ) async {
+    final view = widget.view;
+    final (:width, :height) = size;
+    bool isCurrent() => mounted && generation == _viewGeneration;
 
     PlatformTextureDescriptor? texture;
 
@@ -327,68 +345,50 @@ class _ThermionWidgetInternalState extends State<ThermionWidgetInternal> {
     if (previousTexture != null) {
       // Resize existing texture (on Windows this reuses the Flutter
       // texture ID to avoid a black frame flash).
-      texture = await ThermionFlutterPlugin.instance.resizeTexture(
+      texture = await plugin.resizeTexture(
         previousTexture,
-        widget.view,
+        view,
         width,
         height,
       );
     } else {
-      texture = await ThermionFlutterPlugin.instance.createTextureAndBindToView(
-        widget.view,
-        width,
-        height,
-      );
+      texture = await plugin.createTextureAndBindToView(view, width, height);
     }
 
-    if (texture == null) return;
+    // A late result belongs to the old view. Its queued teardown owns it.
+    if (texture == null || !isCurrent()) return;
 
     if (staged && !identical(texture, previousTexture)) {
-      if (_disposing || !mounted) return;
       setState(() => _pendingTexture = texture);
 
       // Linux can only create its GL texture from populate(), so ensure the
       // hidden replacement has entered the tree before awaiting native bind.
       await WidgetsBinding.instance.endOfFrame;
-      if (_disposing || !mounted) return;
+      if (!isCurrent()) return;
 
       try {
         await widget.onTexturePreparing?.call(texture);
+        if (!isCurrent()) return;
         await plugin.prepareTextureForPresentation(texture);
       } catch (error, stackTrace) {
-        await plugin.cancelStagedTextureResize(
-          texture,
-          previousTexture,
-          widget.view,
-        );
-        if (!_disposing && mounted) {
+        await plugin.cancelStagedTextureResize(texture, previousTexture, view);
+        if (isCurrent()) {
           setState(() => _pendingTexture = null);
         }
         Error.throwWithStackTrace(error, stackTrace);
       }
-      if (_disposing || !mounted) return;
     } else {
       await widget.onTexturePreparing?.call(texture);
     }
 
-    if (_disposing || !mounted) {
-      // Publish the result even if dispose() ran while the platform operation
-      // was awaiting. The queued teardown operation owns releasing this final
-      // descriptor and its per-view binding.
-      _texture = texture;
-      _pendingTexture = null;
-      _currentWidth = width;
-      _currentHeight = height;
-      return;
-    }
+    if (!isCurrent()) return;
 
     setState(() {
       // Windows updates the descriptor in place. Staged desktop resize swaps
       // to an already-primed descriptor and retires the old one below.
       _texture = texture;
       _pendingTexture = null;
-      _currentWidth = width;
-      _currentHeight = height;
+      _currentSize = size;
     });
 
     if (staged && !identical(previousTexture, texture)) {

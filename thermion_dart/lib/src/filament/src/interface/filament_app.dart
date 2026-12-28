@@ -182,7 +182,13 @@ abstract class FilamentApp<T> {
   /// `package:thermion_dart/thermion_dart_web.dart`.
   Future<SwapChain> createSwapChain(T handle, {bool hasStencilBuffer = false});
 
-  //
+  /// Creates a new [View].
+  ///
+  /// Views start with [BlendMode.transparent], frustum culling enabled,
+  /// `QualityLevel.MEDIUM`, and bloom, shadows, stencil buffer, anti-aliasing
+  /// (MSAA/FXAA/TAA), and dithering disabled. Configure every offscreen view
+  /// explicitly—in particular, call [View.setBlendMode] with [BlendMode.opaque]
+  /// if you intend to sample a [RenderTarget]'s hardware depth attachment.
   Future<View> createView({bool createScene = false});
 
   //
@@ -223,6 +229,15 @@ abstract class FilamentApp<T> {
   /// `DEPTH32F` depth attachment texture is allocated automatically. Pass
   /// `createDepth: false` (with `depth: null`) to create a color-only render
   /// target without a depth attachment.
+  ///
+  /// **Sampling the depth attachment:** Filament populates the external
+  /// `DEPTH32F` attachment only when the rendering [View] has post-processing
+  /// disabled (`view.setPostProcessing(false)`), [BlendMode.opaque], and MSAA
+  /// disabled (`1x`). Because [createView] defaults to [BlendMode.transparent],
+  /// you must explicitly set [BlendMode.opaque] (and sample with `NEAREST`
+  /// filtering unless using a comparison sampler). When MSAA or
+  /// [BlendMode.transparent] is needed, render depth into a dedicated
+  /// [TextureFormat.R32F] color pass instead.
   Future<RenderTarget> createRenderTarget(
     int width,
     int height, {
@@ -530,6 +545,10 @@ abstract class FilamentApp<T> {
   /// It is not a date, wall-clock time, or Flutter's adjusted animation time.
   /// When omitted, uses the current native steady-clock time. The returned
   /// [Future] completes when the render pipeline step has finished.
+  ///
+  /// Native rendering returns `true` if any swapchain submitted a frame
+  /// and `false` if the pass was empty or every swapchain was skipped.
+  /// Web and older implementations can complete without a result.
   ///
   /// On web, rendering runs independently on the worker's animation frames.
   /// This method returns immediately without requesting or waiting for a frame;

@@ -811,11 +811,7 @@ outputDirectory : ${outputDirectory.path}
         // Keep every non-Linux link command unchanged. GNU ld processes
         // static archives from left to right, and CBuilder emits flags before
         // the source files, so Linux archives use `libraries` below instead.
-        if (targetOS != OS.windows && targetOS != OS.linux) ...[
-          ...libs.map((lib) => "-l$lib"),
-          if (targetOS != OS.android) ...["-lc++", ""],
-          "-L$libDir",
-        ],
+        if (targetOS != OS.windows && targetOS != OS.linux) ...[...libs.map((lib) => "-l$lib"), "-L$libDir"],
         if (targetOS == OS.linux) "-L$libDir",
         if (targetOS == OS.linux) ...[
           '-Wl,--no-as-needed',
@@ -823,8 +819,7 @@ outputDirectory : ${outputDirectory.path}
           // Linux fail at link time instead of deferring the error to
           // dlopen, where missing archive dependencies are harder to trace.
           '-Wl,-z,defs',
-        ] else if (targetOS != OS.windows && targetOS != OS.android)
-          '-lc++',
+        ],
         if (platform == "windows") ...[
           ...includeDirs.map((d) => "/I${path.join(pkgRootFilePath, d)}"),
           "@${srcs.uri.toFilePath(windows: true)}",
@@ -864,17 +859,14 @@ outputDirectory : ${outputDirectory.path}
     output.metadata.addAll({"includeDirs": includeDirs.map((dir) => path.join(pkgRootFilePath, dir)).toList()});
     output.metadata.addAll({"outputDir": outputDirectory.path});
 
-    if (targetOS == OS.windows) {
-      var importLib = File(path.join(outputDirectory.path.substring(1).replaceAll("/", "\\"), "thermion_dart.lib"));
-
-      output.assets.code.add(
-        CodeAsset(
-          package: packageName,
-          name: "thermion_dart.lib",
-          linkMode: DynamicLoadingBundled(),
-          file: importLib.uri,
-        ),
-      );
+    if (targetOS == OS.windows && consumingPackageRoot != null) {
+      // CBuilder registers the DLL. MSVC's import library is only a linker
+      // input for the Flutter plugin, so keep it out of the runtime assets.
+      final importLib = File.fromUri(outputDirectory.resolve('thermion_dart.lib'));
+      final linkDir = Directory(path.join(consumingPackageRoot, '.dart_tool', 'thermion_dart', 'windows'));
+      await linkDir.create(recursive: true);
+      final staged = await importLib.copy(path.join(linkDir.path, 'thermion_dart.lib'));
+      output.dependencies.add(staged.uri);
     }
   });
 }

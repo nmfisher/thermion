@@ -33,11 +33,12 @@ Future<Uint8List> _readRenderTargetRgba8(
   var began = false;
   for (int attempt = 0; attempt < 5; attempt++) {
     began = await withBoolCallback(
-      (cb) => Renderer_beginFrameJobThread(
+      (requestId, cb) => Renderer_beginFrameJobThread(
         app.jobThreadHandle,
         app.renderer,
         swapChain.getNativeHandle(),
         (attempt + 1).toBigInt,
+        requestId,
         cb,
       ),
     );
@@ -91,6 +92,11 @@ void main() {
 
   tearDownAll(() async {
     await FilamentApp.instance?.destroy();
+  });
+
+  test('a native pass without attached views reports no submission', () async {
+    if (FILAMENT_WASM) return;
+    expect(await FilamentApp.instance!.render(), isFalse);
   });
 
   test('renders 10 views attached to a single swapchain via RenderManager.render()', () async {
@@ -174,7 +180,8 @@ void main() {
 
       // Views 0..9 should all render in one RenderManager.render() pass
       // (previously views 8 and 9 were silently dropped by numViewAttachments = 8).
-      await app.renderManager.render();
+      final submitted = await app.render();
+      if (!FILAMENT_WASM) expect(submitted, isTrue);
 
       final viewColors = <(int r, int g, int b, int a)>[];
       for (int i = 0; i < viewCount; i++) {

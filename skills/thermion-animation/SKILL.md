@@ -1,165 +1,133 @@
 ---
 name: thermion-animation
 description: >
-  Play and control 3D animation in Thermion: glTF animation clips (play, stop,
-  loop, crossfade, speed, reverse, scrubbing), manual morph target / blend
-  shape weights, and bone/skeletal animation (bone inspection, BoneAnimationData,
-  bone transforms). Includes the critical rule that animations must be ticked
-  every frame with animationManager.update and that update takes an absolute
-  monotonic clock rather than a delta. Use when playing, pausing, blending,
-  scrubbing, or hand-driving character animation.
-  Triggers: animation, animations, play
-  animation, gltf animation, animation clip, morph target, blend shape, morph
-  weights, bone, skeleton, skeletal animation, skinning, crossfade, animation
-  speed, loop, scrub, animation manager, reset pose.
+  Animate Thermion scenes in Flutter or pure Dart. Use for glTF clip playback,
+  blending, speed, reverse, scrubbing, morph targets, bone posing, turntables,
+  camera choreography, procedural motion, animated shader uniforms and
+  deterministic frame export. Diagnose frozen clips, doubled speed, jerky
+  motion, drifting loops, overwritten poses or overlapping frame work.
 ---
 
-Thermion supports three kinds of animation, all reached through the
-`ThermionAsset` returned by `loadGltf`:
+## Give each timeline one clock
 
-1. **glTF animations** — clips baked into the file,
-2. **morph targets** — manually driving blend-shape weights,
-3. **bone animation** — hand-built per-bone frame data.
+| Path | Advance time |
+|---|---|
+| Continuous viewer, including Flutter | Thermion's RenderManager advances animation on rendered frames. Start the clip once. |
+| Explicit `app.render(frameTimeInNanos: t)` | Rendering advances animation with that timestamp. |
+| Isolated `app.capture(..., render: true)` loop | Call `await app.animationManager.update(t)` once before capture for playing clips. |
+| Exact pose or reverse scrub | Stop the active clip, call `setGltfAnimationTime(index, seconds)`, then draw. |
 
-## glTF animation clips
+Keep offline work isolated from a continuously ticking engine. AnimationManager
+is shared across its views. Mixing process time, synthetic timestamps and a
+Flutter timer can jump a clip or underflow native elapsed time. A paused or
+hidden surface may stop drawing while an external clock keeps running.
 
-```dart
-final asset = await viewer.loadGltf('assets/character.glb');
+## Character playback
 
-// Attach an animation component if the asset might not have one:
-await asset.addAnimationComponent();
-
-final names = await asset.getGltfAnimationNames(); // e.g. ["Walk", "Run"]
-final duration = await asset.getGltfAnimationDuration(0); // seconds
-
-await asset.playGltfAnimation(
-  0,
-  loop: true,
-  crossfade: 0.2,       // seconds to blend in from the current pose
-  replaceActive: true,  // stop other clips (default)
-  speed: 1.0,           // playback rate multiplier
-  startOffset: 0.0,     // begin at this time within the clip
-  reverse: false,
-);
-// or by name:
-await asset.playGltfAnimationByName('Walk', loop: true);
-
-await asset.stopGltfAnimation(0);
-await asset.stopGltfAnimationByName('Walk');
-```
-
-## Ticking: `animationManager.update` — the part everyone misses
-
-Playing a clip does nothing visible until **you advance the clock every
-frame**:
+Use the glTF feature. Address a specific instance. Index-based controls handle
+duplicate and unnamed clips. Check count before duration, name or playback.
 
 ```dart
-// Flutter: a ticker/timer each frame:
-final animationManager = viewer.app.animationManager;
-await animationManager.update(elapsedNanos);
-
-// Pure Dart / headless: inside the render loop:
-await app.animationManager.update(clockNanos);
-```
-
-The argument is an **absolute monotonic clock in nanoseconds**, not a delta —
-`update` computes elapsed time as `clock - firstClock`. Accumulate it:
-
-```dart
-final dtNanos = (1e9 / fps).round();
-var clockNanos = 0;
-for (var i = 0; i < frameCount; i++) {
-  clockNanos += dtNanos;               // advance by one frame's worth
-  await app.animationManager.update(clockNanos); // must increase each call
-  // ...render/capture the frame...
+final root = await viewer.loadGltf('assets/cube_with_morph_targets.glb');
+final actor = await root.getInstance(0);
+final manager = viewer.app.animationManager;
+final count = manager.getGltfAnimationCount(actor);
+if (count > 0) {
+  await manager.addGltfAnimationComponent(actor);
+  final duration = await actor.getGltfAnimationDuration(0);
+  if (duration > 0) await actor.playGltfAnimation(0, loop: true);
 }
 ```
 
-Start the clock at `dtNanos` (not 0) on the first frame so the manager's
-"first call" sentinel triggers exactly once. With `speed: s`, use
-`dtNanos = (1e9 / fps * s).round()`.
+- For unique names use `await actor.getGltfAnimationNames()` and
+  `await actor.playGltfAnimationByName('Walk', loop: true)` after checking the name.
+- On a transition call `await actor.playGltfAnimation(1, loop: true, replaceActive: true, crossfade: 0.2)`
+  only if that clip exists. A positive fade requires replacement. Change on state
+  transitions. Restarting on every build pins the actor near the first pose.
+- Match foot contact phase between walk and run. Keep world displacement on
+  one owner. Driving a parent forward while also playing authored root travel
+  causes sliding. Check toe contact at half speed and across the loop boundary.
+- The current native player evaluates `(startOffset + elapsedSeconds) * speed`.
+  For positive speed `s` resume at clip time `u` with `startOffset: u / s`.
+  Apply speed once. The native update in this revision stores `reverse` without
+  using it to sample the clip. For reverse playback explicitly scrub decreasing
+  seconds while the render clock itself continues forward.
+- To pose, `await actor.stopGltfAnimation(0)` if playing, then
+  `await actor.setGltfAnimationTime(0, seconds)`. Scrubbing dispatches to the
+  render thread. Another active animation may overwrite that pose next frame.
 
-The first `update()` after `playGltfAnimation` applies animation frame 0 —
-no extra priming call is needed.
+[Flutter player](references/flutter-animation-player.dart) uses `ThermionWidget.create`,
+guards asynchronous UI changes and lets the widget dispose the viewer. Install
+`thermion_flutter` and `material_ui` and declare the two assets in the file header.
 
-## Scrubbing
+## Deterministic animation and capture
 
-`setGltfAnimationTime(index, seconds)` jumps to a specific time. It is
-dispatched on the render thread and is safe for morph-target animations.
-For continuous playback, prefer `playGltfAnimation` + `animationManager.update`
-and control time via `speed`/`startOffset` (or `reverse`) — calling
-`setGltfAnimationTime` every frame works but re-scrubs the whole clip each
-call.
-
-## Morph targets (blend shapes)
-
-```dart
-// Discover every renderable entity with morph targets. Each set exposes the
-// exact target order as well as optional glTF names.
-final morphs = (await asset.getMorphTargetSets()).single;
-// e.g. MorphTarget(index: 0, name: "Open")
-
-await morphs.setWeight("Open", 1.0); // leaves other targets unchanged
-await morphs.setWeightAt(1, 0.5);    // works for unnamed targets
-
-// Full-pose updates require exactly one value per target, in target order.
-await morphs.setAllWeights(List.filled(morphs.targets.length, 0.0));
-```
-
-Keyframed morph animation: build a `MorphAnimationData` and
-`await asset.setMorphAnimationData(data, targetMeshNames: [...])`;
-clear with `asset.clearMorphAnimationData(entity)`. Active animations overwrite
-manual weights on their next tick; clear the custom animation before taking
-persistent manual control. When custom animations overlap, the most recently
-added animation has priority. Weight changes only show once animation frames
-tick (`update` as above).
-
-## Bones / skeletal
+Use [the frame exporter](references/dart-animation-render.dart) with `thermion_dart`,
+`cube_with_morph_targets.glb` and `default_env_ibl.ktx`. In a package containing the
+copied file run `dart run dart-animation-render.dart path/to/assets 75` for a
+2.5-second clip at 30 fps. The first timestamp must be positive because zero is
+the native unset sentinel. Derive time from the index to avoid rounding drift.
 
 ```dart
-final bones = await asset.getBones();          // List<ThermionEntity>
-final boneNames = await asset.getBoneNames();  // aligned List<String>
-final count = await asset.getBoneCount();
-
-// Hand-animate: reset to rest pose FIRST, then enqueue animation data.
-await asset.resetBones();
-await asset.addBoneAnimation(boneAnimationData,
-    fadeInInSecs: 0.2, fadeOutInSecs: 0.2, loop: true);
-
-// Or pose a bone directly:
-await asset.setBoneTransform(boneIndex, Matrix4.compose(...));
+for (var i = 0; i < frameCount; i++) {
+  final nanos = 1 + (i * 1e9 / fps).round();
+  await app.animationManager.update(nanos);
+  // Apply any procedural controls for i / fps seconds, then capture once.
+  await app.capture(swapChain, view: viewer.view, render: true);
+}
 ```
 
-`BoneAnimationData(bones, frameData, frameLengthInMs:, space:)` — the `Space`
-enum selects how frame rotations are interpreted: `Space.Bone` (default,
-rotation around each bone's rest-position local axes),
-`Space.ParentWorldRotation` (BVH-style), plus `Space.World` / `Space.Model`.
-`resetToRestPose(asset)` is the manager-level equivalent of `resetBones`.
+Use frames `0…N-1` for a loop. Compare frame N with frame 0 in a test only.
+Temporal AA, auto-changing exposure and noise can preserve history. Use a fixed
+camera, stable seed, identical warm-up and non-temporal AA for frame comparisons.
 
-## Gotchas
+## Procedural motion and shader animation
 
-- **No ticking, no motion** — `playGltfAnimation` alone renders the rest pose.
-  Call `animationManager.update` every frame.
-- `update` takes an **absolute clock** (accumulate!), and the value must
-  increase between calls.
-- `setGltfAnimationTime` is render-thread-dispatched and safe for morph
-  animations; use it to scrub to an exact time, `playGltfAnimation` +
-  `update` for continuous playback (thermion.dev/animations).
-- Don't call animation methods while the app is backgrounded (render thread
-  paused) — see the "Animations when backgrounded" note at
-  https://thermion.dev/filament/.
-- Morph weights are an all-targets array — to activate one target, zero the
-  rest.
-- `resetBones()` before `addBoneAnimation`, or results are unpredictable.
-- Per-frame `speed`-scaled dt: `(1e9 / fps * speed).round()`.
+Use `dart:math` for the following orbit. Keep the subject on a stable pivot,
+leave headroom for the extremes and aim at a fixed point. For live interaction
+use a Flutter Ticker's elapsed duration or a monotonic Stopwatch. Pause or rebase
+on backgrounding if returning should preserve the pose. Skip a busy callback
+and sample the latest time on the next tick. Drain pending writes on teardown.
 
-## References
+```dart
+final phase = 2 * pi * ((seconds / 6.0) % 1.0);
+await camera.lookAt(Vector3(4 * sin(phase), 1.2, 4 * cos(phase)),
+    focus: Vector3.zero());
+```
 
-- `references/flutter-animation-player.dart` — Flutter app listing an asset's
-  clips by name with play/stop/crossfade controls.
-- `references/dart-animation-render.dart` — pure-Dart render loop with the
-  accumulated-clock update pattern, capturing animated frames to PNGs.
+- For a rotating product save `final base = await asset.getLocalTransform()` once,
+  then use `await asset.setTransform(Matrix4.rotationY(phase) * base)` for a
+  turn about the parent origin. Use a centered pivot to prevent orbiting.
+- For a one-shot reveal let `u` be progress clamped to [0,1] and use
+  `u*u*(3-2*u)` for zero endpoint velocity. For repeating pulses use
+  `0.5 - 0.5*cos(phase)`. Match position **and velocity** at the seam.
+- For waves or wind, declare `{ type : float, name : phase }` and send
+  `await instance.setParameterFloat('phase', phase)`. In the shader use
+  `sin(spatialPhase + materialParams.phase)`. Use integer harmonics or wrap
+  each independent phase separately. This bounds precision loss. Pin grass
+  roots with a vertex mask and expand culling bounds for maximum displacement.
+- Share one instance for synchronized motion. Encode a stable per-vertex or
+  per-object offset for variety instead of issuing hundreds of Dart writes.
+  Avoid rebuilding meshes, textures or materials each tick.
 
-## Docs
+## Morph targets and bones
 
-- https://thermion.dev/animations/ — animations, morph targets, bones
+```dart
+for (final set in await actor.getMorphTargetSets()) {
+  if (set.targets.any((t) => t.name == 'Open')) {
+    await set.setWeight('Open', 0.7);
+  }
+}
+```
+
+Use `setWeightAt(index, weight)` for unnamed targets. `setAllWeights` requires
+one value per target in mesh order. For tracks use `setMorphAnimationData` with
+`targetMeshNames` and clear with `clearMorphAnimationData(entity)`. Stop conflicting
+clip channels before manual edits. Test the most extreme pose for clipped bounds.
+
+Inspect `getBoneNames()` and `getBones()` per skin. Reset with `await actor.resetBones()`
+before `await actor.addBoneAnimation(data, fadeInInSecs: 0.2, fadeOutInSecs: 0.2, loop: true)`.
+Use `BoneAnimationData` with positive `frameLengthInMs` and matching bone order.
+The current asset implementation accepts `Space.Bone` and `Space.ParentWorldRotation`.
+For `setBoneTransform` identify the skinned renderable with `entity:` and the
+correct `skinIndex`. A non-renderable root cannot receive a skin matrix.

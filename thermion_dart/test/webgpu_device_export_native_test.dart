@@ -46,5 +46,10 @@ void main() {
       await app.destroySwapChain(swapChain);
       expect(await app.getSwapChains(), isEmpty);
     });
+
+    test('canvas sizing APIs throw UnsupportedError on native', () {
+      expect(() => setCanvasDrawingBufferSize('scene', 64, 64), throwsUnsupportedError);
+      expect(() => WebCanvasViewport('scene', resolveSize: (w, h, _) => (w, h)), throwsUnsupportedError);
+    });
   });
 }

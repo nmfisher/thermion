@@ -440,7 +440,7 @@ void main() async {
           final scene = await result.viewer.view.getScene();
           await scene.addEntity(entity);
 
-          final camera = await result.viewer.view.getCamera();
+          final camera = await result.viewer.getActiveCamera();
           await camera.lookAt(Vector3(0, 0, 2), focus: Vector3.zero(), up: Vector3(0, 1, 0));
 
           // Initial pose: both bones identity.

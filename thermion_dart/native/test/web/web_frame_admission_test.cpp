@@ -1,5 +1,7 @@
 #include "rendering/RenderManager.hpp"
 
+#include <filament/RenderTarget.h>
+#include <filament/Texture.h>
 #include <cstdio>
 #include <cstdlib>
 #include <utility>
@@ -71,6 +73,13 @@ RenderableManager& Engine::getRenderableManager() noexcept {
     return *stub;
 }
 Scene* View::getScene() noexcept { return nullptr; }
+RenderTarget* View::getRenderTarget() const noexcept { return nullptr; }
+Texture* RenderTarget::getTexture(AttachmentPoint) const noexcept { return nullptr; }
+size_t Texture::getLevels() const noexcept { return 1; }
+Texture::Sampler Texture::getTarget() const noexcept { return Sampler::SAMPLER_2D; }
+Texture::InternalFormat Texture::getFormat() const noexcept { return InternalFormat::RGBA8; }
+bool Texture::isTextureFormatMipmappable(Engine const&, InternalFormat) noexcept { return false; }
+void Texture::generateMipmaps(Engine&) {}
 void Scene::forEach(utils::Invocable<void(utils::Entity)>&&) const noexcept {}
 bool RenderableManager::hasComponent(utils::Entity) const noexcept { return false; }
 RenderableManager::Instance RenderableManager::getInstance(utils::Entity) const noexcept { return {}; }

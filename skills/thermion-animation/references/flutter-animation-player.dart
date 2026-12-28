@@ -1,125 +1,105 @@
-// Flutter example: a minimal glTF animation player. Lists the asset's clips,
-// plays the selected one with a crossfade, and ticks animationManager.update
-// every frame (without this, nothing moves).
-//
-// Expects assets/ declared in pubspec.yaml with an animated glTF (e.g.
-// BusterDrone/scene.gltf from the thermion examples assets).
-//
-// Adapted from examples/flutter/animations in the thermion repository.
-
-import 'dart:async';
-
-import 'package:flutter/material.dart';
+// Add thermion_flutter and material_ui. Bundle assets/ (cube_with_morph_targets.glb
+// and default_env_ibl.ktx) in the Flutter pubspec.
+import 'package:material_ui/material_ui.dart';
 import 'package:thermion_flutter/thermion_flutter.dart';
 
-void main() => runApp(const MyApp());
-
-class MyApp extends StatelessWidget {
-  const MyApp({super.key});
-
-  @override
-  Widget build(BuildContext context) => const MaterialApp(home: PlayerPage());
-}
+void main() => runApp(const MaterialApp(home: PlayerPage()));
 
 class PlayerPage extends StatefulWidget {
   const PlayerPage({super.key});
-
   @override
   State<PlayerPage> createState() => _PlayerPageState();
 }
 
 class _PlayerPageState extends State<PlayerPage> {
-  ThermionViewer? _viewer;
   ThermionAsset? _asset;
-  List<String> _clipNames = [];
-  String? _selected;
-  Timer? _tickTimer;
+  List<String> _labels = [];
+  int? _playing;
+  bool _changing = false;
 
-  Future<void> _load() async {
+  Future<ThermionViewer> _create() async {
     final viewer = await ThermionFlutterPlugin.createViewer();
-    await viewer.setPostProcessing(true);
+    try {
+      await viewer.setPostProcessing(true);
+      await viewer.loadIbl('assets/default_env_ibl.ktx');
+      await viewer
+          .addDirectLight(DirectLight.sun(direction: Vector3(0, -1, -1)));
+      final root = await viewer.loadGltf('assets/cube_with_morph_targets.glb');
+      final asset = await root.getInstance(0);
+      final camera = await viewer.getActiveCamera();
+      await camera.lookAt(Vector3(4, 3, 4), focus: Vector3.zero());
 
-    await viewer.loadIbl('assets/default_env_ibl.ktx');
-    await viewer.addDirectLight(
-        DirectLight.sun(direction: Vector3(0, -1, -1)));
-
-    final asset = await viewer.loadGltf('assets/BusterDrone/scene.gltf');
-    await asset.transformToUnitCube();
-    await asset.addAnimationComponent();
-
-    final camera = await viewer.getActiveCamera();
-    await camera.lookAt(Vector3(2, 1.5, 3), focus: Vector3(0, 0, 0));
-
-    // Tick the animation clock every frame. update() takes an ABSOLUTE
-    // monotonic clock in nanos — accumulate ~60fps deltas.
-    final animationManager = viewer.app.animationManager;
-    var clockNanos = 0;
-    final dtNanos = (1e9 / 60).round();
-    _tickTimer?.cancel();
-    _tickTimer = Timer.periodic(const Duration(milliseconds: 16), (_) async {
-      clockNanos += dtNanos;
-      await animationManager.update(clockNanos);
-    });
-
-    final clipNames = await asset.getGltfAnimationNames();
-    setState(() {
-      _viewer = viewer;
-      _asset = asset;
-      _clipNames = clipNames;
-      _selected = clipNames.isNotEmpty ? clipNames.first : null;
-    });
-
-    if (_selected != null) {
-      await asset.playGltfAnimationByName(_selected!,
-          loop: true, crossfade: 0.2);
+      final manager = viewer.app.animationManager;
+      final count = manager.getGltfAnimationCount(asset);
+      final labels = List.generate(count, (i) {
+        final name = manager.getGltfAnimationName(asset, i);
+        return '${i + 1}. ${name == null || name.isEmpty ? "Clip" : name}';
+      });
+      if (count > 0) {
+        await manager.addGltfAnimationComponent(asset);
+        // Continuous rendering already advances this clock.
+        await asset.playGltfAnimation(0, loop: true);
+      }
+      if (mounted) {
+        setState(() {
+          _asset = asset;
+          _labels = labels;
+          _playing = count == 0 ? null : 0;
+        });
+      }
+      return viewer;
+    } catch (_) {
+      await viewer.dispose();
+      rethrow;
     }
   }
 
-  Future<void> _play(String? name) async {
-    if (name == null || _asset == null) return;
-    setState(() => _selected = name);
-    await _asset!.playGltfAnimationByName(name,
-        loop: true, crossfade: 0.2, replaceActive: true);
-  }
-
-  Future<void> _stop() async {
-    if (_selected == null || _asset == null) return;
-    await _asset!.stopGltfAnimationByName(_selected!);
-  }
-
-  @override
-  void dispose() {
-    _tickTimer?.cancel();
-    _viewer?.dispose();
-    super.dispose();
+  Future<void> _select(int? index) async {
+    final asset = _asset;
+    if (asset == null || _changing || index == _playing) return;
+    setState(() => _changing = true);
+    try {
+      if (index == null) {
+        await asset.stopGltfAnimation(_playing!);
+      } else {
+        await asset.playGltfAnimation(index,
+            loop: true,
+            replaceActive: true,
+            crossfade: _playing == null ? 0 : 0.2);
+      }
+      if (mounted) setState(() => _playing = index);
+    } finally {
+      if (mounted) setState(() => _changing = false);
+    }
   }
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        body: _viewer == null
-            ? Center(child: FilledButton(onPressed: _load, child: const Text('Load')))
-            : Stack(children: [
-                Positioned.fill(child: ThermionWidget(viewer: _viewer!)),
-                Align(
-                  alignment: Alignment.bottomCenter,
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        DropdownButton<String>(
-                          value: _selected,
-                          items: _clipNames
-                              .map((n) => DropdownMenuItem(value: n, child: Text(n)))
-                              .toList(),
-                          onChanged: _play,
-                        ),
-                        const SizedBox(width: 16),
-                        FilledButton(onPressed: _stop, child: const Text('Stop')),
-                      ],
-                    ),
-                  ),
-                ),
-              ]),
+        body: Stack(children: [
+          Positioned.fill(child: ThermionWidget.create(viewerFactory: _create)),
+          if (_asset != null)
+            SafeArea(
+                child: Align(
+                    alignment: Alignment.bottomCenter,
+                    child: _labels.isEmpty
+                        ? const Text('No animation clips')
+                        : Row(mainAxisSize: MainAxisSize.min, children: [
+                            DropdownButton<int>(
+                              value: _playing,
+                              hint: const Text('Play'),
+                              items: [
+                                for (var i = 0; i < _labels.length; i++)
+                                  DropdownMenuItem(
+                                      value: i, child: Text(_labels[i])),
+                              ],
+                              onChanged: _changing ? null : _select,
+                            ),
+                            FilledButton(
+                                onPressed: _changing || _playing == null
+                                    ? null
+                                    : () => _select(null),
+                                child: const Text('Stop')),
+                          ]))),
+        ]),
       );
 }

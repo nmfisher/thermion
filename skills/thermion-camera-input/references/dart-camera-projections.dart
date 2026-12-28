@@ -1,7 +1,7 @@
 // Pure-Dart headless example: camera positioning and projections — lookAt,
 // lens projection (focal length), and vertical field-of-view projection.
 //
-// Run with:  dart run dart_camera_projections.dart [assets_dir] [mode]
+// Run with:  dart run dart-camera-projections.dart [assets_dir] [mode]
 //   mode: lens | fov  (default lens)
 // (default assets_dir=examples/assets)
 //
@@ -17,12 +17,11 @@ Future<void> main(List<String> argv) async {
   final assetsDir = argv.isNotEmpty ? argv.first : 'examples/assets';
   final mode = argv.length > 1 ? argv[1] : 'lens';
   const width = 512, height = 512;
-  final assetUri = (String rel) => 'file://$assetsDir/$rel';
+  String assetPath(String rel) => '$assetsDir/$rel';
 
   await FFIFilamentApp.create(
     config: FFIFilamentConfig(
-      loadResource: (uri) async =>
-          io.File(uri.replaceAll('file://', '')).readAsBytes(),
+      loadResource: (path) => io.File(path).readAsBytes(),
     ),
   );
   final app = FilamentApp.instance!;
@@ -33,10 +32,10 @@ Future<void> main(List<String> argv) async {
   await viewer.setViewport(width, height);
 
   await viewer.addDirectLight(DirectLight.sun(direction: Vector3(0, -1, -1)));
-  await viewer.loadSkybox(assetUri('default_env_skybox.ktx'));
-  await viewer.loadIbl(assetUri('default_env_ibl.ktx'));
+  await viewer.loadSkybox(assetPath('default_env_skybox.ktx'));
+  await viewer.loadIbl(assetPath('default_env_ibl.ktx'));
 
-  final asset = await viewer.loadGltf(assetUri('cube.glb'));
+  final asset = await viewer.loadGltf(assetPath('cube.glb'));
   await asset.transformToUnitCube();
 
   final camera = await viewer.getActiveCamera();
@@ -52,8 +51,8 @@ Future<void> main(List<String> argv) async {
   }
 
   // Position the camera and aim it at the origin.
-  await camera.lookAt(Vector3(2, 2, 2), focus: Vector3(0, 0, 0));
-  print('Camera at ${camera.getPosition()} ($mode mode)');
+  await camera.lookAt(Vector3(3.4, 2.7, 3.4), focus: Vector3(0, 0, 0));
+  print('Camera at ${await camera.getPosition()} ($mode mode)');
 
   // Capture a frame.
   final result = await app.capture(

@@ -1,7 +1,7 @@
 // Pure-Dart headless example: post-processing — FXAA, bloom, ACES tone-mapped
 // warm color grading, and fog.
 //
-// Run with:  dart run dart_post_processing.dart [assets_dir]
+// Run with:  dart run dart-post-processing.dart [assets_dir]
 // (default assets_dir=examples/assets)
 //
 // Adapted from examples/dart/examples_lib (post_processing setup) in the
@@ -15,12 +15,11 @@ import 'package:thermion_dart/src/filament/src/implementation/ffi_filament_app.d
 Future<void> main(List<String> argv) async {
   final assetsDir = argv.isNotEmpty ? argv.first : 'examples/assets';
   const width = 512, height = 512;
-  final assetUri = (String rel) => 'file://$assetsDir/$rel';
+  String assetPath(String rel) => '$assetsDir/$rel';
 
   await FFIFilamentApp.create(
     config: FFIFilamentConfig(
-      loadResource: (uri) async =>
-          io.File(uri.replaceAll('file://', '')).readAsBytes(),
+      loadResource: (path) => io.File(path).readAsBytes(),
     ),
   );
   final app = FilamentApp.instance!;
@@ -53,11 +52,12 @@ Future<void> main(List<String> argv) async {
   );
   await camera.lookAt(Vector3(3, 2, 3), focus: Vector3(0, 0, 0));
 
-  await viewer.loadSkybox(assetUri('default_env_skybox.ktx'));
-  await viewer.loadIbl(assetUri('default_env_ibl.ktx'));
-  await viewer.addDirectLight(DirectLight.sun(direction: Vector3(0, -1, -1)));
+  await viewer.loadSkybox(assetPath('default_env_skybox.ktx'));
+  await viewer.loadIbl(assetPath('default_env_ibl.ktx'));
+  await viewer.addDirectLight(
+      DirectLight.sun(intensity: 25000, direction: Vector3(0, -1, -1)));
 
-  final asset = await viewer.loadGltf(assetUri('cube.glb'));
+  final asset = await viewer.loadGltf(assetPath('cube.glb'));
   await asset.transformToUnitCube();
 
   // Warm ACES grading. The grading is caller-owned: dispose the builder and
@@ -67,7 +67,7 @@ Future<void> main(List<String> argv) async {
   final grading = await builder
       .toneMapper(toneMapper)
       .quality(QualityLevel.HIGH)
-      .exposure(1.2)
+      .exposure(-0.3)
       .whiteBalance(0.3, 0.05)
       .contrast(1.1)
       .saturation(1.1)
@@ -81,8 +81,8 @@ Future<void> main(List<String> argv) async {
   await viewer.view.setFogOptions(
     FogOptions(
       enabled: true,
-      density: 0.02,
-      linearColor: Vector3(0.8, 0.85, 0.9),
+      density: 0.008,
+      linearColor: Vector3(0.07, 0.10, 0.16),
     ),
   );
 

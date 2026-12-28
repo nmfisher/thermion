@@ -282,7 +282,8 @@ external bool AnimationManager_setMorphTargetWeights(
     EntityId,
     ffi.Pointer<ffi.Float>,
     ffi.Int,
-    ffi.Pointer<ffi.NativeFunction<ffi.Void Function(ffi.Bool)>>,
+    ffi.Uint32,
+    BoolCallback,
   )
 >(isLeaf: true)
 external void AnimationManager_setMorphTargetWeightsJobThread(
@@ -291,7 +292,8 @@ external void AnimationManager_setMorphTargetWeightsJobThread(
   int entityId,
   ffi.Pointer<ffi.Float> morphData,
   int numWeights,
-  ffi.Pointer<ffi.NativeFunction<ffi.Void Function(ffi.Bool)>> callback,
+  int requestId,
+  BoolCallback callback,
 );
 
 @ffi.Native<ffi.Bool Function(ffi.Pointer<TGltfAnimationManager>, ffi.Pointer<TSceneAsset>, ffi.Int)>(isLeaf: true)
@@ -315,14 +317,16 @@ external bool AnimationManager_updateBoneMatrices(
     ffi.Pointer<TJobThread>,
     ffi.Pointer<TAnimationManager>,
     ffi.Pointer<TSceneAsset>,
-    ffi.Pointer<ffi.NativeFunction<ffi.Void Function(ffi.Bool)>>,
+    ffi.Uint32,
+    BoolCallback,
   )
 >(isLeaf: true)
 external void AnimationManager_updateBoneMatricesJobThread(
   ffi.Pointer<TJobThread> jobThread,
   ffi.Pointer<TAnimationManager> tAnimationManager,
   ffi.Pointer<TSceneAsset> sceneAsset,
-  ffi.Pointer<ffi.NativeFunction<ffi.Void Function(ffi.Bool)>> callback,
+  int requestId,
+  BoolCallback callback,
 );
 
 @ffi.Native<
@@ -1697,14 +1701,16 @@ external bool GltfResourceLoader_asyncBeginLoad(
     ffi.Pointer<TJobThread>,
     ffi.Pointer<TGltfResourceLoader>,
     ffi.Pointer<TFilamentAsset>,
-    ffi.Pointer<ffi.NativeFunction<ffi.Void Function(ffi.Bool)>>,
+    ffi.Uint32,
+    BoolCallback,
   )
 >(isLeaf: true)
 external void GltfResourceLoader_asyncBeginLoadJobThread(
   ffi.Pointer<TJobThread> jobThread,
   ffi.Pointer<TGltfResourceLoader> tGltfResourceLoader,
   ffi.Pointer<TFilamentAsset> tFilamentAsset,
-  ffi.Pointer<ffi.NativeFunction<ffi.Void Function(ffi.Bool)>> callback,
+  int requestId,
+  BoolCallback callback,
 );
 
 @ffi.Native<ffi.Float Function(ffi.Pointer<TGltfResourceLoader>)>(isLeaf: true)
@@ -1782,14 +1788,16 @@ external bool GltfResourceLoader_loadResources(
     ffi.Pointer<TJobThread>,
     ffi.Pointer<TGltfResourceLoader>,
     ffi.Pointer<TFilamentAsset>,
-    ffi.Pointer<ffi.NativeFunction<ffi.Void Function(ffi.Bool)>>,
+    ffi.Uint32,
+    BoolCallback,
   )
 >(isLeaf: true)
 external void GltfResourceLoader_loadResourcesJobThread(
   ffi.Pointer<TJobThread> jobThread,
   ffi.Pointer<TGltfResourceLoader> tGltfResourceLoader,
   ffi.Pointer<TFilamentAsset> tFilamentAsset,
-  ffi.Pointer<ffi.NativeFunction<ffi.Void Function(ffi.Bool)>> callback,
+  int requestId,
+  BoolCallback callback,
 );
 
 @ffi.Native<ffi.Pointer<TLinearImage> Function(ffi.Uint32, ffi.Uint32, ffi.Uint32)>(isLeaf: true)
@@ -3385,6 +3393,43 @@ external void RenderManager_renderViewJobThread(
   VoidCallback onComplete,
 );
 
+@ffi.Native<
+  ffi.Void Function(ffi.Pointer<TJobThread>, ffi.Pointer<TRenderManager>, ffi.Uint64, ffi.Uint32, BoolCallback)
+>(isLeaf: true)
+external void RenderManager_renderWithSubmissionResultJobThread(
+  ffi.Pointer<TJobThread> jobThread,
+  ffi.Pointer<TRenderManager> manager,
+  int frameTimeInNanos,
+  int requestId,
+  BoolCallback onComplete,
+);
+
+@ffi.Native<ffi.Void Function(ffi.Pointer<TRenderManager>, ffi.Pointer<TView>, ffi.Bool)>(isLeaf: true)
+external void RenderManager_setAutoGenerateMipmaps(
+  ffi.Pointer<TRenderManager> tRenderManager,
+  ffi.Pointer<TView> tView,
+  bool enabled,
+);
+
+@ffi.Native<
+  ffi.Void Function(
+    ffi.Pointer<TJobThread>,
+    ffi.Pointer<TRenderManager>,
+    ffi.Pointer<TView>,
+    ffi.Bool,
+    ffi.Uint32,
+    VoidCallback,
+  )
+>(isLeaf: true)
+external void RenderManager_setAutoGenerateMipmapsJobThread(
+  ffi.Pointer<TJobThread> jobThread,
+  ffi.Pointer<TRenderManager> tRenderManager,
+  ffi.Pointer<TView> tView,
+  bool enabled,
+  int requestId,
+  VoidCallback onComplete,
+);
+
 @ffi.Native<ffi.Void Function(ffi.Pointer<TRenderManager>, ffi.Pointer<TView>, ffi.Pointer<TMaterialInstance>)>(
   isLeaf: true,
 )
@@ -3729,18 +3774,14 @@ external int RenderableManager_getComponentCount(ffi.Pointer<TRenderableManager>
 external bool RenderableManager_getCulling(ffi.Pointer<TRenderableManager> tRenderableManager, int entityId);
 
 @ffi.Native<
-  ffi.Void Function(
-    ffi.Pointer<TJobThread>,
-    ffi.Pointer<TRenderableManager>,
-    EntityId,
-    ffi.Pointer<ffi.NativeFunction<ffi.Void Function(ffi.Bool)>>,
-  )
+  ffi.Void Function(ffi.Pointer<TJobThread>, ffi.Pointer<TRenderableManager>, EntityId, ffi.Uint32, BoolCallback)
 >(isLeaf: true)
 external void RenderableManager_getCullingJobThread(
   ffi.Pointer<TJobThread> jobThread,
   ffi.Pointer<TRenderableManager> tRenderableManager,
   int entityId,
-  ffi.Pointer<ffi.NativeFunction<ffi.Void Function(ffi.Bool)>> callback,
+  int requestId,
+  BoolCallback callback,
 );
 
 @ffi.Native<ffi.Uint32 Function(ffi.Pointer<TRenderableManager>, EntityId, ffi.Size)>(isLeaf: true)
@@ -3752,6 +3793,24 @@ external int RenderableManager_getEnabledAttributesAt(
 
 @ffi.Native<ffi.Bool Function(ffi.Pointer<TRenderableManager>, EntityId)>(isLeaf: true)
 external bool RenderableManager_getFogEnabled(ffi.Pointer<TRenderableManager> tRenderableManager, int entityId);
+
+@ffi.Native<ffi.Size Function(ffi.Pointer<TRenderableManager>, EntityId)>(isLeaf: true)
+external int RenderableManager_getInstanceCount(ffi.Pointer<TRenderableManager> tRenderableManager, int entityId);
+
+@ffi.Native<
+  ffi.Void Function(
+    ffi.Pointer<TJobThread>,
+    ffi.Pointer<TRenderableManager>,
+    EntityId,
+    ffi.Pointer<ffi.NativeFunction<ffi.Void Function(ffi.Size)>>,
+  )
+>(isLeaf: true)
+external void RenderableManager_getInstanceCountJobThread(
+  ffi.Pointer<TJobThread> jobThread,
+  ffi.Pointer<TRenderableManager> tRenderableManager,
+  int entityId,
+  ffi.Pointer<ffi.NativeFunction<ffi.Void Function(ffi.Size)>> callback,
+);
 
 @ffi.Native<ffi.Uint8 Function(ffi.Pointer<TRenderableManager>, EntityId)>(isLeaf: true)
 external int RenderableManager_getLayerMask(ffi.Pointer<TRenderableManager> tRenderableManager, int entityId);
@@ -3952,7 +4011,8 @@ external bool RenderableManager_setGeometryAtNonIndexed(
     ffi.Pointer<TVertexBuffer>,
     ffi.Size,
     ffi.Size,
-    ffi.Pointer<ffi.NativeFunction<ffi.Void Function(ffi.Bool)>>,
+    ffi.Uint32,
+    BoolCallback,
   )
 >(isLeaf: true)
 external void RenderableManager_setGeometryAtNonIndexedJobThread(
@@ -3964,7 +4024,8 @@ external void RenderableManager_setGeometryAtNonIndexedJobThread(
   ffi.Pointer<TVertexBuffer> tVertices,
   int offset,
   int count,
-  ffi.Pointer<ffi.NativeFunction<ffi.Void Function(ffi.Bool)>> callback,
+  int requestId,
+  BoolCallback callback,
 );
 
 @ffi.Native<ffi.Void Function(ffi.Pointer<TRenderableManager>, EntityId, ffi.Size, ffi.Bool)>(isLeaf: true)
@@ -3973,6 +4034,32 @@ external void RenderableManager_setGlobalBlendOrderEnabledAt(
   int entityId,
   int primitiveIndex,
   bool enabled,
+);
+
+@ffi.Native<ffi.Void Function(ffi.Pointer<TRenderableManager>, EntityId, ffi.Size)>(isLeaf: true)
+external void RenderableManager_setInstanceCount(
+  ffi.Pointer<TRenderableManager> tRenderableManager,
+  int entityId,
+  int instanceCount,
+);
+
+@ffi.Native<
+  ffi.Void Function(
+    ffi.Pointer<TJobThread>,
+    ffi.Pointer<TRenderableManager>,
+    EntityId,
+    ffi.Size,
+    ffi.Uint32,
+    VoidCallback,
+  )
+>(isLeaf: true)
+external void RenderableManager_setInstanceCountJobThread(
+  ffi.Pointer<TJobThread> jobThread,
+  ffi.Pointer<TRenderableManager> tRenderableManager,
+  int entityId,
+  int instanceCount,
+  int requestId,
+  VoidCallback onComplete,
 );
 
 @ffi.Native<ffi.Void Function(ffi.Pointer<TRenderableManager>, EntityId, ffi.Uint8, ffi.Uint8)>(isLeaf: true)
@@ -4095,7 +4182,8 @@ external bool Renderer_beginFrame(
     ffi.Pointer<TRenderer>,
     ffi.Pointer<TSwapChain>,
     ffi.Uint64,
-    ffi.Pointer<ffi.NativeFunction<ffi.Void Function(ffi.Bool)>>,
+    ffi.Uint32,
+    BoolCallback,
   )
 >(isLeaf: true)
 external void Renderer_beginFrameJobThread(
@@ -4103,7 +4191,8 @@ external void Renderer_beginFrameJobThread(
   ffi.Pointer<TRenderer> tRenderer,
   ffi.Pointer<TSwapChain> tSwapChain,
   int frameTimeInNanos,
-  ffi.Pointer<ffi.NativeFunction<ffi.Void Function(ffi.Bool)>> onComplete,
+  int requestId,
+  BoolCallback onComplete,
 );
 
 @ffi.Native<ffi.Void Function(ffi.Pointer<TRenderer>)>(isLeaf: true)
@@ -5096,7 +5185,8 @@ external bool Texture_loadImage(
     ffi.UnsignedInt,
     ffi.UnsignedInt,
     ffi.Int,
-    ffi.Pointer<ffi.NativeFunction<ffi.Void Function(ffi.Bool)>>,
+    ffi.Uint32,
+    BoolCallback,
   )
 >(isLeaf: true)
 external void Texture_loadImageJobThread(
@@ -5107,7 +5197,8 @@ external void Texture_loadImageJobThread(
   int bufferFormat,
   int pixelDataType,
   int level,
-  ffi.Pointer<ffi.NativeFunction<ffi.Void Function(ffi.Bool)>> onComplete,
+  int requestId,
+  BoolCallback onComplete,
 );
 
 @ffi.Native<ffi.Void Function(ffi.Pointer<TEngine>, ffi.Pointer<TTexture>, ffi.Pointer<ffi.Void>)>(isLeaf: true)
@@ -5194,7 +5285,8 @@ external bool Texture_setImage(
     ffi.Uint32,
     ffi.Uint32,
     ffi.Uint32,
-    ffi.Pointer<ffi.NativeFunction<ffi.Void Function(ffi.Bool)>>,
+    ffi.Uint32,
+    BoolCallback,
   )
 >(isLeaf: true)
 external void Texture_setImageJobThread(
@@ -5212,7 +5304,8 @@ external void Texture_setImageJobThread(
   int depth,
   int bufferFormat,
   int pixelDataType,
-  ffi.Pointer<ffi.NativeFunction<ffi.Void Function(ffi.Bool)>> onComplete,
+  int requestId,
+  BoolCallback onComplete,
 );
 
 @ffi.Native<
@@ -5246,7 +5339,8 @@ external bool Texture_setMipChain(
     ffi.Pointer<TTexture>,
     ffi.Pointer<TMipLevel>,
     ffi.Uint32,
-    ffi.Pointer<ffi.NativeFunction<ffi.Void Function(ffi.Bool)>>,
+    ffi.Uint32,
+    BoolCallback,
   )
 >(isLeaf: true)
 external void Texture_setMipChainJobThread(
@@ -5255,7 +5349,8 @@ external void Texture_setMipChainJobThread(
   ffi.Pointer<TTexture> tTexture,
   ffi.Pointer<TMipLevel> levels,
   int levelCount,
-  ffi.Pointer<ffi.NativeFunction<ffi.Void Function(ffi.Bool)>> onComplete,
+  int requestId,
+  BoolCallback onComplete,
 );
 
 /// Compile-time feature bitmask of the loaded engine: bit 0 gltf, bit 1 ktx,
@@ -5947,17 +6042,12 @@ external bool View_isDitheringEnabled(ffi.Pointer<TView> tView);
 @ffi.Native<ffi.Bool Function(ffi.Pointer<TView>)>(isLeaf: true)
 external bool View_isScreenSpaceRefractionEnabled(ffi.Pointer<TView> tView);
 
-@ffi.Native<
-  ffi.Void Function(
-    ffi.Pointer<TJobThread>,
-    ffi.Pointer<TView>,
-    ffi.Pointer<ffi.NativeFunction<ffi.Void Function(ffi.Bool)>>,
-  )
->(isLeaf: true)
+@ffi.Native<ffi.Void Function(ffi.Pointer<TJobThread>, ffi.Pointer<TView>, ffi.Uint32, BoolCallback)>(isLeaf: true)
 external void View_isScreenSpaceRefractionEnabledJobThread(
   ffi.Pointer<TJobThread> jobThread,
   ffi.Pointer<TView> tView,
-  ffi.Pointer<ffi.NativeFunction<ffi.Void Function(ffi.Bool)>> onComplete,
+  int requestId,
+  BoolCallback onComplete,
 );
 
 @ffi.Native<ffi.Bool Function(ffi.Pointer<TView>)>(isLeaf: true)
@@ -6473,6 +6563,9 @@ final class Aabb3 extends ffi.Struct {
   external double halfExtentZ;
 }
 
+typedef BoolCallback = ffi.Pointer<ffi.NativeFunction<BoolCallbackFunction>>;
+typedef BoolCallbackFunction = ffi.Void Function(ffi.Uint32 requestId, ffi.Bool result);
+typedef DartBoolCallbackFunction = void Function(int requestId, bool result);
 typedef EntityId = ffi.Int32;
 typedef DartEntityId = int;
 typedef FilamentRenderCallback = ffi.Pointer<ffi.NativeFunction<FilamentRenderCallbackFunction>>;

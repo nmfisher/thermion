@@ -180,6 +180,33 @@ extern "C"
 
     }
 
+  EMSCRIPTEN_KEEPALIVE void RenderManager_renderWithSubmissionResultJobThread(TJobThread *jobThread,
+      TRenderManager *tRenderManager, uint64_t frameTimeInNanos, uint32_t requestId,
+      BoolCallback onComplete)
+  {
+#ifdef __EMSCRIPTEN__
+    // Web callers use RenderManager_renderJobThread in both threading modes.
+    onComplete(requestId, false);
+#else
+    auto *rt = reinterpret_cast<JobThread*>(jobThread);
+    auto queuedAt = std::chrono::steady_clock::now();
+    rt->addDetachedTask([=]() mutable {
+      auto startedAt = std::chrono::steady_clock::now();
+      float queueMs = std::chrono::duration_cast<std::chrono::nanoseconds>(startedAt - queuedAt).count() / 1e6f;
+      const bool submitted = reinterpret_cast<RenderManager*>(tRenderManager)->render(frameTimeInNanos);
+      static thread_local int cbCount = 0;
+      cbCount++;
+      if (queueMs > 5.0f) {
+        TRACE("[QUEUE] render waited %.1fms in queue\n", queueMs);
+      }
+      if (cbCount <= 3 || cbCount % 300 == 0) {
+        TRACE("[RenderCB] #%d completing requestId=%u queueWait=%.1fms submitted=%d\n", cbCount, requestId, queueMs, submitted);
+      }
+      PROXY(onComplete(requestId, submitted));
+    });
+#endif
+  }
+
   EMSCRIPTEN_KEEPALIVE void RenderManager_renderJobThread(TJobThread *jobThread,
     TRenderManager *tRenderManager,
     uint64_t frameTimeInNanos,
@@ -747,14 +774,14 @@ extern "C"
     });
   }
 
-  EMSCRIPTEN_KEEPALIVE void Renderer_beginFrameJobThread(TJobThread *jobThread, TRenderer *tRenderer, TSwapChain *tSwapChain, uint64_t frameTimeInNanos, void (*onComplete)(bool))
+  EMSCRIPTEN_KEEPALIVE void Renderer_beginFrameJobThread(TJobThread *jobThread, TRenderer *tRenderer, TSwapChain *tSwapChain, uint64_t frameTimeInNanos, uint32_t requestId, BoolCallback onComplete)
   {
     auto *rt = reinterpret_cast<JobThread*>(jobThread);
     std::packaged_task<void()> lambda(
         [=]() mutable
         {
           auto result = Renderer_beginFrame(tRenderer, tSwapChain, frameTimeInNanos);
-          PROXY(onComplete(result));
+          PROXY(onComplete(requestId, result));
         });
     auto fut = rt->addTask(lambda);
   }
@@ -1804,14 +1831,14 @@ extern "C"
     auto fut = rt->addTask(lambda);
   }
 
-  EMSCRIPTEN_KEEPALIVE void View_isScreenSpaceRefractionEnabledJobThread(TJobThread *jobThread, TView *tView, void (*onComplete)(bool))
+  EMSCRIPTEN_KEEPALIVE void View_isScreenSpaceRefractionEnabledJobThread(TJobThread *jobThread, TView *tView, uint32_t requestId, BoolCallback onComplete)
   {
     auto *rt = reinterpret_cast<JobThread*>(jobThread);
     std::packaged_task<void()> lambda(
         [=]() mutable
         {
           bool result = View_isScreenSpaceRefractionEnabled(tView);
-          PROXY(onComplete(result));
+          PROXY(onComplete(requestId, result));
         });
     auto fut = rt->addTask(lambda);
   }
@@ -1847,6 +1874,18 @@ extern "C"
         [=]
         {
           RenderManager_setMaterialOverride(tRenderManager, tView, tMaterialInstance);
+          PROXY(onComplete(requestId));
+        });
+    auto fut = rt->addTask(lambda);
+  }
+
+  EMSCRIPTEN_KEEPALIVE void RenderManager_setAutoGenerateMipmapsJobThread(TJobThread *jobThread, TRenderManager *tRenderManager, TView *tView, bool enabled, uint32_t requestId, VoidCallback onComplete)
+  {
+    auto *rt = reinterpret_cast<JobThread*>(jobThread);
+    std::packaged_task<void()> lambda(
+        [=]
+        {
+          RenderManager_setAutoGenerateMipmaps(tRenderManager, tView, enabled);
           PROXY(onComplete(requestId));
         });
     auto fut = rt->addTask(lambda);
@@ -1960,14 +1999,15 @@ extern "C"
   EMSCRIPTEN_KEEPALIVE void AnimationManager_updateBoneMatricesJobThread(TJobThread *jobThread,
       TAnimationManager *tAnimationManager,
       TSceneAsset *sceneAsset,
-      void (*callback)(bool))
+      uint32_t requestId,
+      BoolCallback callback)
   {
     auto *rt = reinterpret_cast<JobThread*>(jobThread);
     std::packaged_task<void()> lambda(
         [=]() mutable
         {
           bool result = AnimationManager_updateBoneMatrices(tAnimationManager, sceneAsset);
-          PROXY(callback(result));
+          PROXY(callback(requestId, result));
         });
     auto fut = rt->addTask(lambda);
   }
@@ -1977,7 +2017,8 @@ extern "C"
       EntityId entityId,
       const float *const morphData,
       int numWeights,
-      void (*callback)(bool))
+      uint32_t requestId,
+      BoolCallback callback)
   {
     auto *rt = reinterpret_cast<JobThread*>(jobThread);
     const bool valid = numWeights >= 0 && (numWeights == 0 || morphData != nullptr);
@@ -1991,7 +2032,7 @@ extern "C"
           const bool result = valid && (weights.empty() ||
               AnimationManager_setMorphTargetWeights(
                   tAnimationManager, entityId, weights.data(), static_cast<int>(weights.size())));
-          PROXY(callback(result));
+          PROXY(callback(requestId, result));
         });
     auto fut = rt->addTask(lambda);
   }
@@ -2190,14 +2231,15 @@ extern "C"
   EMSCRIPTEN_KEEPALIVE void Texture_loadImageJobThread(TJobThread *jobThread, TEngine *tEngine, TTexture *tTexture, TLinearImage *tImage,
                                                           TPixelDataFormat bufferFormat, TPixelDataType pixelDataType,
                                                           int level,
-                                                          void (*onComplete)(bool))
+                                                          uint32_t requestId,
+                                                          BoolCallback onComplete)
   {
     auto *rt = reinterpret_cast<JobThread*>(jobThread);
     std::packaged_task<void()> lambda(
         [=]() mutable
         {
           bool result = Texture_loadImage(tEngine, tTexture, tImage, bufferFormat, pixelDataType, level);
-          PROXY(onComplete(result));
+          PROXY(onComplete(requestId, result));
         });
     auto fut = rt->addTask(lambda);
   }
@@ -2216,7 +2258,8 @@ extern "C"
       uint32_t depth,
       uint32_t bufferFormat,
       uint32_t pixelDataType,
-      void (*onComplete)(bool))
+      uint32_t requestId,
+      BoolCallback onComplete)
   {
     auto *rt = reinterpret_cast<JobThread*>(jobThread);
     // Copy borrowed Dart pixels once, before returning from this FFI call.
@@ -2242,7 +2285,7 @@ extern "C"
               [](void *pixels, size_t, void *) {
                 delete[] static_cast<uint8_t*>(pixels);
               }, nullptr);
-          PROXY(onComplete(result));
+          PROXY(onComplete(requestId, result));
         });
     auto fut = rt->addTask(lambda);
   }
@@ -2274,7 +2317,8 @@ extern "C"
       TTexture *tTexture,
       const TMipLevel *levels,
       uint32_t levelCount,
-      void (*onComplete)(bool))
+      uint32_t requestId,
+      BoolCallback onComplete)
   {
     auto *rt = reinterpret_cast<JobThread*>(jobThread);
 
@@ -2283,7 +2327,7 @@ extern "C"
       std::packaged_task<void()> lambda(
           [=]() mutable
           {
-            PROXY(onComplete(false));
+            PROXY(onComplete(requestId, false));
           });
       rt->addTask(lambda);
       return;
@@ -2320,7 +2364,7 @@ extern "C"
             delete snapshot;
           }
           delete[] owned;
-          PROXY(onComplete(result));
+          PROXY(onComplete(requestId, result));
         });
     auto fut = rt->addTask(lambda);
   }
@@ -2597,14 +2641,14 @@ extern "C"
     auto fut = rt->addTask(lambda);
   }
 
-  EMSCRIPTEN_KEEPALIVE void GltfResourceLoader_loadResourcesJobThread(TJobThread *jobThread, TGltfResourceLoader *tGltfResourceLoader, TFilamentAsset *tFilamentAsset, void (*callback)(bool))
+  EMSCRIPTEN_KEEPALIVE void GltfResourceLoader_loadResourcesJobThread(TJobThread *jobThread, TGltfResourceLoader *tGltfResourceLoader, TFilamentAsset *tFilamentAsset, uint32_t requestId, BoolCallback callback)
   {
     auto *rt = reinterpret_cast<JobThread*>(jobThread);
     std::packaged_task<void()> lambda(
         [=]() mutable
         {
           auto result = GltfResourceLoader_loadResources(tGltfResourceLoader, tFilamentAsset);
-          PROXY(callback(result));
+          PROXY(callback(requestId, result));
         });
     auto fut = rt->addTask(lambda);
   }
@@ -2639,14 +2683,15 @@ extern "C"
   EMSCRIPTEN_KEEPALIVE void GltfResourceLoader_asyncBeginLoadJobThread(TJobThread *jobThread,
       TGltfResourceLoader *tGltfResourceLoader,
       TFilamentAsset *tFilamentAsset,
-      void (*callback)(bool))
+      uint32_t requestId,
+      BoolCallback callback)
   {
     auto *rt = reinterpret_cast<JobThread*>(jobThread);
     std::packaged_task<void()> lambda(
         [=]() mutable
         {
           auto result = GltfResourceLoader_asyncBeginLoad(tGltfResourceLoader, tFilamentAsset);
-          PROXY(callback(result));
+          PROXY(callback(requestId, result));
         });
     auto fut = rt->addTask(lambda);
   }
@@ -3309,7 +3354,8 @@ extern "C"
       TVertexBuffer *tVertices,
       size_t offset,
       size_t count,
-      void (*callback)(bool))
+      uint32_t requestId,
+      BoolCallback callback)
   {
     auto *rt = reinterpret_cast<JobThread*>(jobThread);
     std::packaged_task<void()> lambda(
@@ -3317,7 +3363,7 @@ extern "C"
         {
           bool result = RenderableManager_setGeometryAtNonIndexed(
               tRenderableManager, entityId, primitiveIndex, type, tVertices, offset, count);
-          PROXY(callback(result));
+          PROXY(callback(requestId, result));
         });
     auto fut = rt->addTask(lambda);
   }
@@ -3325,14 +3371,47 @@ extern "C"
   EMSCRIPTEN_KEEPALIVE void RenderableManager_getCullingJobThread(TJobThread *jobThread,
       TRenderableManager *tRenderableManager,
       EntityId entityId,
-      void (*callback)(bool))
+      uint32_t requestId,
+      BoolCallback callback)
   {
     auto *rt = reinterpret_cast<JobThread*>(jobThread);
     std::packaged_task<void()> lambda(
         [=]() mutable
         {
           bool result = RenderableManager_getCulling(tRenderableManager, entityId);
+          PROXY(callback(requestId, result));
+        });
+    auto fut = rt->addTask(lambda);
+  }
+
+  EMSCRIPTEN_KEEPALIVE void RenderableManager_getInstanceCountJobThread(TJobThread *jobThread,
+      TRenderableManager *tRenderableManager,
+      EntityId entityId,
+      void (*callback)(size_t))
+  {
+    auto *rt = reinterpret_cast<JobThread*>(jobThread);
+    std::packaged_task<void()> lambda(
+        [=]() mutable
+        {
+          size_t result = RenderableManager_getInstanceCount(tRenderableManager, entityId);
           PROXY(callback(result));
+        });
+    auto fut = rt->addTask(lambda);
+  }
+
+  EMSCRIPTEN_KEEPALIVE void RenderableManager_setInstanceCountJobThread(TJobThread *jobThread,
+      TRenderableManager *tRenderableManager,
+      EntityId entityId,
+      size_t instanceCount,
+      uint32_t requestId,
+      VoidCallback onComplete)
+  {
+    auto *rt = reinterpret_cast<JobThread*>(jobThread);
+    std::packaged_task<void()> lambda(
+        [=]() mutable
+        {
+          RenderableManager_setInstanceCount(tRenderableManager, entityId, instanceCount);
+          PROXY(onComplete(requestId));
         });
     auto fut = rt->addTask(lambda);
   }

@@ -333,6 +333,53 @@ void main() async {
     });
   });
 
+  test('createGeometry reuses typed index lists and offset subviews with normals', () async {
+    await ViewerBuilder(testHelper, viewportDimensions: (width: 128, height: 128))
+        .setRenderTargetEnabled(true)
+        .setBackgroundColor(kBlue)
+        .setCameraLookAt(Vector3(0, 0, 0), focus: Vector3(0, 0, -1))
+        .execute((result) async {
+          final material = await FilamentApp.instance!.createUbershaderMaterialInstance(unlit: true);
+          await material.setParameterFloat4("baseColorFactor", 1.0, 0.0, 0.0, 1.0);
+          await material.setCullingMode(CullingMode.NONE);
+
+          final vertices = Float32List.fromList([-1, -1, -5, 1, -1, -5, 0, 1, -5]);
+          final normals = Float32List.fromList([0, 0, 1, 0, 0, 1, 0, 0, 1]);
+          final u32Backing = Uint32List.fromList([99, 0, 1, 2, 99]);
+          final u16Backing = Uint16List.fromList([99, 0, 1, 2, 99]);
+
+          final cases = <(String, List<int>, IndexType)>[
+            ('plain List<int> UINT', [0, 1, 2], IndexType.UINT),
+            ('Uint32List subview', Uint32List.sublistView(u32Backing, 1, 4), IndexType.UINT),
+            ('Uint16List subview', Uint16List.sublistView(u16Backing, 1, 4), IndexType.USHORT),
+          ];
+
+          final center = ((64 * 128) + 64) * 4;
+          for (final (label, indices, indexType) in cases) {
+            final geo = Geometry(
+              Float32List.fromList(vertices),
+              indices,
+              normals: Float32List.fromList(normals),
+              indexType: indexType,
+            );
+            final asset = await result.viewer.createGeometry(geo, materialInstances: [material]);
+            final bytes = (await testHelper.capture(
+              result.viewer.view,
+              "geometry_reuse_${indexType.name}",
+            )).values.single;
+            final px = bytes.buffer.asFloat32List(bytes.offsetInBytes, bytes.lengthInBytes ~/ 4);
+            expect(px[center], greaterThan(0.5), reason: '$label should render red');
+            expect(px[center + 2], closeTo(0.0, 0.05), reason: '$label should occlude blue background');
+            await result.viewer.destroyAsset(asset);
+          }
+
+          // Caller-owned backing arrays (including sentinel entries) remain untouched.
+          expect(u32Backing, orderedEquals([99, 0, 1, 2, 99]));
+          expect(u16Backing, orderedEquals([99, 0, 1, 2, 99]));
+          await material.destroy();
+        });
+  });
+
   // test('create cube with lit ubershader material (normals/ no uvs)',
   //     () async {
   //   await testHelper.withViewer((viewer) async {

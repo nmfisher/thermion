@@ -9,6 +9,101 @@ extension type _Heap(NativeLibrary _) implements JSObject {
   external JSUint8Array get HEAPU8;
 }
 
+extension type _JSTypedArrayView(JSTypedArray _) implements JSObject {
+  external JSArrayBuffer get buffer;
+  external int get byteOffset;
+  external int get byteLength;
+}
+
+@JS('Uint8Array')
+extension type _JSUint8ArrayOps(JSUint8Array _) implements JSUint8Array {
+  external factory _JSUint8ArrayOps.withLength(int length);
+  external factory _JSUint8ArrayOps.view(JSArrayBuffer buffer, int byteOffset, int length);
+  external void set(JSUint8Array source, [int offset]);
+  external JSUint8Array subarray(int begin, int end);
+}
+
+/// Copies [source] into [heapBytes] at [destAddress] using a bulk JS typed-array
+/// transfer matching [source]'s native element type.
+///
+/// Exposed for tests and transfer benchmarks; callers must ensure
+/// `destAddress + source.lengthInBytes <= heapBytes.lengthInBytes`.
+void copyTypedDataToJsHeap(TypedData source, JSUint8Array heapBytes, int destAddress) {
+  final length = source.lengthInBytes;
+  if (length == 0) return;
+
+  // Stage through each typed list's own `.toJS` conversion so dart2wasm hits
+  // its matching typed-array transfer fast path (and stays zero-copy when the
+  // input is already JS-backed). Opaque byte buffers stay on the byte path so
+  // arbitrary bit patterns are never interpreted as floats.
+  final JSTypedArray jsSource = switch (source) {
+    Uint8List v => v.toJS,
+    Int8List v => v.toJS,
+    Uint8ClampedList v => v.toJS,
+    Uint16List v => v.toJS,
+    Int16List v => v.toJS,
+    Uint32List v => v.toJS,
+    Int32List v => v.toJS,
+    Float32List v => v.toJS,
+    Float64List v => v.toJS,
+    _ => source.buffer.asUint8List(source.offsetInBytes, length).toJS,
+  };
+  final view = _JSTypedArrayView(jsSource);
+  final jsBytes = _JSUint8ArrayOps.view(view.buffer, view.byteOffset, view.byteLength);
+  _JSUint8ArrayOps(heapBytes).set(jsBytes, destAddress);
+}
+
+/// Copies [dest.lengthInBytes] bytes from [heapBytes] at [srcAddress] into
+/// [dest] using a bulk transfer matching [dest]'s element type.
+///
+/// Exposed for tests and transfer benchmarks; callers must ensure
+/// `srcAddress + dest.lengthInBytes <= heapBytes.lengthInBytes`.
+void copyJsHeapToTypedData(JSUint8Array heapBytes, int srcAddress, TypedData dest) {
+  final length = dest.lengthInBytes;
+  if (length == 0) return;
+
+  final align = dest.elementSizeInBytes;
+  final JSArrayBuffer buffer;
+  final int byteOffset;
+  if (align <= 1 || (srcAddress & (align - 1)) == 0) {
+    final view = _JSTypedArrayView(heapBytes);
+    buffer = view.buffer;
+    byteOffset = view.byteOffset + srcAddress;
+  } else {
+    // Stage unaligned heap slices into an aligned JS buffer via TypedArray.set
+    // before forming a multi-byte typed view.
+    final staged = _JSUint8ArrayOps.withLength(length);
+    staged.set(_JSUint8ArrayOps(heapBytes).subarray(srcAddress, srcAddress + length), 0);
+    final view = _JSTypedArrayView(staged);
+    buffer = view.buffer;
+    byteOffset = view.byteOffset;
+  }
+
+  final dartBuffer = buffer.toDart;
+  switch (dest) {
+    case Uint8List v:
+      v.setAll(0, dartBuffer.asUint8List(byteOffset, v.length));
+    case Int8List v:
+      v.setAll(0, dartBuffer.asInt8List(byteOffset, v.length));
+    case Uint8ClampedList v:
+      v.setAll(0, dartBuffer.asUint8ClampedList(byteOffset, v.length));
+    case Uint16List v:
+      v.setAll(0, dartBuffer.asUint16List(byteOffset, v.length));
+    case Int16List v:
+      v.setAll(0, dartBuffer.asInt16List(byteOffset, v.length));
+    case Uint32List v:
+      v.setAll(0, dartBuffer.asUint32List(byteOffset, v.length));
+    case Int32List v:
+      v.setAll(0, dartBuffer.asInt32List(byteOffset, v.length));
+    case Float32List v:
+      v.setAll(0, dartBuffer.asFloat32List(byteOffset, v.length));
+    case Float64List v:
+      v.setAll(0, dartBuffer.asFloat64List(byteOffset, v.length));
+    default:
+      dest.buffer.asUint8List(dest.offsetInBytes, length).setAll(0, dartBuffer.asUint8List(byteOffset, length));
+  }
+}
+
 /// Provides byte views for a callback. Do not retain or return those views.
 extension TypedDataPass on TypedData {
   /// Copies this data into a temporary buffer in Filament's Wasm heap.
@@ -25,7 +120,7 @@ extension TypedDataPass on TypedData {
   Future<T> pass<T>(FutureOr<T> Function(Uint8List data) operation) async {
     final storage = _HeapBuffer(lengthInBytes);
     try {
-      storage.data.setAll(0, buffer.asUint8List(offsetInBytes, lengthInBytes));
+      storage.writeFrom(this);
       return await operation(storage.data);
     } finally {
       storage.dispose();
@@ -37,7 +132,7 @@ extension TypedDataPass on TypedData {
     final storage = _HeapBuffer(lengthInBytes);
     try {
       final result = await operation(storage.data);
-      buffer.asUint8List(offsetInBytes, lengthInBytes).setAll(0, storage.data);
+      storage.readInto(this);
       return result;
     } finally {
       storage.dispose();
@@ -54,7 +149,7 @@ extension TypedDataListPass on List<TypedData> {
       for (final source in this) {
         final input = _HeapBuffer(source.lengthInBytes);
         storage.add(input);
-        input.data.setAll(0, source.buffer.asUint8List(source.offsetInBytes, source.lengthInBytes));
+        input.writeFrom(source);
       }
       // A later allocation may grow Wasm memory and replace the backing buffer.
       final bytes = [for (final input in storage) input.data];
@@ -78,6 +173,8 @@ class _HeapBuffer {
   late final int _address;
   // Refresh the view after allocations that may grow the Wasm memory.
   Uint8List get data => _heap.HEAPU8.toDart.buffer.asUint8List(_address, lengthInBytes);
+  void writeFrom(TypedData source) => copyTypedDataToJsHeap(source, _heap.HEAPU8, _address);
+  void readInto(TypedData dest) => copyJsHeapToTypedData(_heap.HEAPU8, _address, dest);
   void dispose() {
     _heap._free(_address);
   }

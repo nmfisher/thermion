@@ -38,6 +38,8 @@ void main() async {
 
       // Set camera to null - should not throw
       await result.viewer.view.setCamera(null);
+      expect(await result.viewer.view.getCamera(), isNull);
+      await expectLater(result.viewer.getActiveCamera(), throwsStateError);
 
       // Re-set the camera
       await result.viewer.view.setCamera(camera);
@@ -592,7 +594,7 @@ void main() async {
       await testHelper.capture(null, "stencil_highlight_after_rotate", captureRenderTarget: true, render: false);
 
       // Test that highlight works after camera change
-      final camera = await result.viewer.view.getCamera();
+      final camera = await result.viewer.getActiveCamera();
       await camera.lookAt(Vector3(5, 3, 10), focus: Vector3(0, 0, 0));
 
       await FilamentApp.instance!.render();
@@ -693,7 +695,7 @@ void main() async {
       await FilamentApp.instance!.setClearOptions(0, 0, 0, 1, clear: true, discard: false);
 
       // View from above (front face - normals point up)
-      final camera = await result.viewer.view.getCamera();
+      final camera = await result.viewer.getActiveCamera();
       await camera.lookAt(Vector3(0, 5, 0.1), focus: Vector3(0, 0, 0));
       await FilamentApp.instance!.render();
 
@@ -2847,9 +2849,9 @@ List<bool> _matchingMask(Uint8List rgbaFloatBytes, bool Function(double r, doubl
 
 //       final renderer = FilamentApp.instance!.renderer;
 
-//       final beginFrame = await withBoolCallback((cb) {
+//       final beginFrame = await withBoolCallback((requestId, cb) {
 //         Renderer_beginFrameJobThread((FilamentApp.instance! as FFIFilamentApp).jobThreadHandle,
-//             renderer, swapChain.getNativeHandle(), 0.toBigInt, cb);
+//             renderer, swapChain.getNativeHandle(), 0.toBigInt, requestId, cb);
 //       });
 //       await withVoidCallback((requestId, cb) {
 //         Renderer_renderJobThread((FilamentApp.instance! as FFIFilamentApp).jobThreadHandle,

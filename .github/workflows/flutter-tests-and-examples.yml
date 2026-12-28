@@ -95,6 +95,19 @@ jobs:
           flutter pub get
           flutter build windows --release --target integration_test/windows_process_exit/app.dart
 
+      - name: Check the Windows import library stays out of runtime assets
+        working-directory: examples/flutter/quickstart
+        shell: pwsh
+        run: |
+          if (!(Test-Path '.dart_tool/thermion_dart/windows/thermion_dart.lib')) {
+            throw 'Missing MSVC import library for the plugin'
+          }
+          foreach ($dir in 'build/native_assets/windows', 'build/windows/x64/runner/Release') {
+            if (!(Test-Path "$dir/thermion_dart.dll") -or (Test-Path "$dir/thermion_dart.lib")) {
+              throw "Expected only the Thermion DLL in $dir"
+            }
+          }
+
       - name: Test process exit and normal plugin teardown
         shell: pwsh
         run: |

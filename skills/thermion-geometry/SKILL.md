@@ -64,9 +64,9 @@ final vertices = Float32List.fromList([
    0.0,  1.0,  0.0, // 4
 ]);
 final indices = <int>[
-  0, 2, 1,  0, 3, 2, // base (two triangles)
-  0, 1, 4,  1, 2, 4,  // sides
-  2, 3, 4,  3, 0, 4,
+  0, 1, 2,  0, 2, 3, // base (two triangles)
+  0, 4, 1,  1, 4, 2,  // sides
+  2, 4, 3,  3, 4, 0,
 ];
 
 final geo = Geometry(vertices, indices);
@@ -81,7 +81,7 @@ Geometry(
   vertices, indices,
   normals: normalList,   // Float32List of x,y,z per vertex
   uvs: uvList,           // Float32List of u,v per vertex
-  colors: colorList,     // Float32List of r,g,b[,a] per vertex
+  colors: colorList,     // Float32List of r,g,b,a per vertex
   primitiveType: PrimitiveType.TRIANGLES,
   // createDummyColors/createDummyUvs/createDummyUvs1 pad missing attributes
 );
@@ -89,7 +89,7 @@ Geometry(
 
 ## Materials at creation time
 
-Without a material the default ubershader is used. Pass material instances to
+Without an explicit material Filament uses its default material. Pass material instances to
 control appearance (create them first — see the `thermion-materials` skill):
 
 ```dart
@@ -104,6 +104,19 @@ final asset = await viewer.createGeometry(
 
 `materialInstances` is a list — one entry per primitive (primitives from
 `GeometryUtils` are single-primitive).
+
+## Shading and performance
+
+- Supply smooth, normalized vertex normals for curved highlights. Split edges
+  for hard creases and UV seams. A dummy UV stream satisfies a layout but
+  samples one texel. Check tangents on mirrored UVs under a moving light.
+- Size sphere bands to projected silhouette. Double them in a comparison
+  frame and keep the cheaper mesh if the contour is indistinguishable.
+  Avoid allocating new Geometry in an animation loop. Move a rigid object
+  with its transform or animate a bounded displacement in the vertex shader.
+- Include extrema in culling bounds for displaced surfaces. Check grazing
+  views and shadows. If the material requires barycentrics, account for
+  vertex expansion and enable the `wireframe` helper in the build.
 
 ## Gotchas
 
