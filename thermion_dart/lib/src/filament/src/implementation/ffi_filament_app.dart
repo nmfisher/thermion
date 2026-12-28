@@ -1,5 +1,6 @@
 import 'dart:async';
-import 'dart:convert' show json;
+import 'dart:convert' show json, utf8;
+import 'dart:isolate' show Isolate;
 import 'dart:math' as math;
 
 import 'package:thermion_dart/src/frame_profile.dart';
@@ -517,9 +518,11 @@ class FFIFilamentApp extends FilamentApp<Pointer> {
     );
   }
 
-  //
+  bool _destroyStarted = false;
+
   @override
   Future destroy() async {
+    _destroyStarted = true;
     for (final callback in _onBeforeDestroy) {
       await callback.call();
     }
@@ -727,23 +730,57 @@ class FFIFilamentApp extends FilamentApp<Pointer> {
   //
   Future<LinearImage> decodeImage(Uint8List data, {String name = "image", bool requireAlpha = false}) async {
     checkSupported(ThermionFeature.imageDecoding, 'decodeImage');
-    var now = DateTime.now();
-    final namePtr = name.toNativeUtf8().cast<Char>();
-    var ptr = Image_decode(data.address, data.length, namePtr, requireAlpha);
-    free(namePtr);
-
-    var finished = DateTime.now();
-    final elapsed = finished.millisecondsSinceEpoch - now.millisecondsSinceEpoch;
-    print("Image_decode (render thread) finished in $elapsed ms");
-
+    if (_destroyStarted) throw StateError('Cannot decode an image after FilamentApp.destroy() has started');
+    final Pointer<TLinearImage> ptr;
     if (FILAMENT_WASM) {
-      //stackRestore(stackPtr);
-      data.free();
+      // The worker borrows both pointers until its callback. A stack-allocated
+      // UTF-8 name could be overwritten by the next animation frame.
+      ptr = await [data, utf8.encode('$name\u0000')].pass((buffers) {
+        return withPointerCallback<TLinearImage>((cb) {
+          Image_decodeJobThread(
+            jobThreadHandle,
+            buffers[0].address,
+            data.length,
+            buffers[1].address.cast<Char>(),
+            requireAlpha,
+            cb,
+          );
+        });
+      });
+    } else {
+      // Copy once before yielding. The decoder runs independently of the UI
+      // and render threads, and a non-leaf FFI call needs stable native bytes.
+      final bytes = allocate<Uint8>(data.isEmpty ? 1 : data.length);
+      try {
+        bytes.asTypedList(data.length).setAll(0, data);
+        final address = await _decodeNative(bytes.address, data.length, name, requireAlpha);
+        ptr = Pointer<TLinearImage>.fromAddress(address);
+      } finally {
+        free(bytes);
+      }
+    }
+    if (_destroyStarted) {
+      // The job thread may already be gone. The decoded pixels are owned by
+      // the image alone, so we can release them directly without the engine.
+      if (ptr != nullptr) Image_destroy(ptr);
+      throw StateError('FilamentApp.destroy() started while decoding an image');
     }
     if (ptr == nullptr) {
       throw Exception("Failed to decode image");
     }
     return FFILinearImage(ptr, jobThreadHandle);
+  }
+
+  // Only send values across the isolate boundary, never the app or FFI pointers.
+  static Future<int> _decodeNative(int bytesAddress, int length, String name, bool requireAlpha) {
+    return Isolate.run(() {
+      final namePtr = name.toNativeUtf8().cast<Char>();
+      try {
+        return Image_decode(Pointer<Uint8>.fromAddress(bytesAddress), length, namePtr, requireAlpha).address;
+      } finally {
+        free(namePtr);
+      }
+    });
   }
 
   //

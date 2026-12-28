@@ -274,7 +274,13 @@ abstract class FilamentApp<T> {
 
   /// Decodes [data] into a caller-owned [LinearImage].
   ///
-  /// The caller must eventually call [LinearImage.destroy].
+  /// Copies [data] synchronously, so you can reuse the buffer as soon as
+  /// this method returns its future. Decoding runs in a separate isolate on
+  /// native platforms and on the engine's job thread on web. Single-threaded
+  /// web builds decode inline.
+  ///
+  /// Throws [StateError] if [destroy] starts before the decode completes.
+  /// Call [LinearImage.destroy] on the returned image before destroying the app.
   Future<LinearImage> decodeImage(Uint8List data, {String name = "image", bool requireAlpha = false});
 
   /// Creates a caller-owned empty [LinearImage] with the given dimensions.
