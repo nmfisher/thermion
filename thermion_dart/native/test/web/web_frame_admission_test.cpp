@@ -65,6 +65,17 @@ RenderableManager& Engine::getRenderableManager() noexcept {
     return *stub;
 }
 Scene* View::getScene() noexcept { return nullptr; }
+
+// The production render loop links the optional mipmap path. These views
+// draw to the swapchain, so any texture access would be unexpected.
+RenderTarget* View::getRenderTarget() const noexcept { return nullptr; }
+Texture* RenderTarget::getTexture(AttachmentPoint) const noexcept { std::abort(); }
+size_t Texture::getLevels() const noexcept { std::abort(); }
+Texture::Sampler Texture::getTarget() const noexcept { std::abort(); }
+Texture::InternalFormat Texture::getFormat() const noexcept { std::abort(); }
+bool Texture::isTextureFormatMipmappable(Engine const&, InternalFormat) noexcept { std::abort(); }
+void Texture::generateMipmaps(Engine&) { std::abort(); }
+
 void Scene::forEach(utils::Invocable<void(utils::Entity)>&&) const noexcept {}
 bool RenderableManager::hasComponent(utils::Entity) const noexcept { return false; }
 RenderableManager::Instance RenderableManager::getInstance(utils::Entity) const noexcept { return {}; }
