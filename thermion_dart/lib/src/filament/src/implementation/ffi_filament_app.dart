@@ -1290,7 +1290,7 @@ class FFIFilamentApp extends FilamentApp<Pointer> {
   }
 
   @override
-  Future render({int? frameTimeInNanos}) async {
+  Future<bool?> render({int? frameTimeInNanos}) async {
     if (_hooks.isNotEmpty) {
       final pass = Object();
       _activeHookPasses.add(pass);
@@ -1314,7 +1314,7 @@ class FFIFilamentApp extends FilamentApp<Pointer> {
       }
     }
 
-    await renderManager.render(frameTimeInNanos: frameTimeInNanos);
+    return await renderManager.render(frameTimeInNanos: frameTimeInNanos) as bool?;
   }
 
   int _targetFramerate = 0;

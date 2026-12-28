@@ -41,7 +41,7 @@ class NativeRenderingLifecycleController with WidgetsBindingObserver {
 
   /// Starts the appropriate frame scheduling mode for the current platform.
   Future<void> start() async {
-    FrameScheduler.instance.setFrameHandler(_renderFrame);
+    FrameScheduler.instance.setFrameHandler(renderFrame);
 
     // Android must keep render admission on the Dart callback/port path.
     // SurfaceProducer consumes ImageReader frames from Android's main looper;
@@ -118,12 +118,14 @@ class NativeRenderingLifecycleController with WidgetsBindingObserver {
     );
   }
 
-  Future<void> _renderFrame(int frameTimeNanos) async {
+  /// Publish all live textures only after a submitted pass. Implementations
+  /// that return no result retain their existing publication behavior.
+  Future<void> renderFrame(int frameTimeNanos) async {
     final app = FilamentApp.instance;
     if (app == null) return;
 
-    await app.render(frameTimeInNanos: frameTimeNanos);
-    await _onFrameRendered();
+    final submitted = await app.render(frameTimeInNanos: frameTimeNanos);
+    if (submitted != false) await _onFrameRendered();
   }
 
   bool _suspendForLifecycle() {

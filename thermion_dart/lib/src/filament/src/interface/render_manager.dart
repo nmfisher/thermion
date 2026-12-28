@@ -217,6 +217,10 @@ abstract class RenderManager<T> extends NativeHandle<T> {
   /// When omitted, uses the current native steady-clock time. The returned
   /// [Future] completes when the render pipeline step has finished.
   ///
+  /// Native rendering returns `true` if any swapchain submitted a frame
+  /// and `false` if the pass was empty or every swapchain was skipped.
+  /// Web and older implementations can complete without a result.
+  ///
   /// The default web engine renders independently on its worker's animation
   /// frames: this method completes without requesting or waiting for a frame,
   /// and ignores [frameTimeInNanos]. A web engine built with

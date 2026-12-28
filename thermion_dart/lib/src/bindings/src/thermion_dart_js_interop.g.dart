@@ -1679,6 +1679,13 @@ extension type GeneratedBindings(NativeLibrary _) implements JSObject {
     int requestId,
     VoidCallback onComplete,
   );
+  external void _RenderManager_renderWithSubmissionResultJobThread(
+    Pointer<TJobThread> jobThread,
+    Pointer<TRenderManager> manager,
+    JSBigInt frameTimeInNanos,
+    int requestId,
+    BoolCallback onComplete,
+  );
   external void _RenderManager_setAutoGenerateMipmaps(
     Pointer<TRenderManager> tRenderManager,
     Pointer<TView> tView,
@@ -7461,6 +7468,23 @@ void RenderManager_renderViewJobThread(
     standalone,
     requestId,
     onComplete as Pointer<NativeFunction<VoidCallbackFunction>>,
+  );
+  return result;
+}
+
+void RenderManager_renderWithSubmissionResultJobThread(
+  Pointer<TJobThread> jobThread,
+  Pointer<TRenderManager> manager,
+  BigInt frameTimeInNanos,
+  int requestId,
+  DartBoolCallback onComplete,
+) {
+  final result = GeneratedBindings.instance._RenderManager_renderWithSubmissionResultJobThread(
+    jobThread.cast(),
+    manager.cast(),
+    frameTimeInNanos.toJSBigInt,
+    requestId,
+    onComplete as Pointer<NativeFunction<BoolCallbackFunction>>,
   );
   return result;
 }

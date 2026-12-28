@@ -3393,6 +3393,17 @@ external void RenderManager_renderViewJobThread(
   VoidCallback onComplete,
 );
 
+@ffi.Native<
+  ffi.Void Function(ffi.Pointer<TJobThread>, ffi.Pointer<TRenderManager>, ffi.Uint64, ffi.Uint32, BoolCallback)
+>(isLeaf: true)
+external void RenderManager_renderWithSubmissionResultJobThread(
+  ffi.Pointer<TJobThread> jobThread,
+  ffi.Pointer<TRenderManager> manager,
+  int frameTimeInNanos,
+  int requestId,
+  BoolCallback onComplete,
+);
+
 @ffi.Native<ffi.Void Function(ffi.Pointer<TRenderManager>, ffi.Pointer<TView>, ffi.Bool)>(isLeaf: true)
 external void RenderManager_setAutoGenerateMipmaps(
   ffi.Pointer<TRenderManager> tRenderManager,

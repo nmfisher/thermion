@@ -33,7 +33,7 @@ Tasks run FIFO. Native workers wait on a condition variable and drain accepted w
 
 The deque is lock-protected (`_taskMutex`). The worker releases the lock while running each task, so Dart can enqueue work while another task runs.
 
-Every Dart → Filament call (e.g. moving a camera, adding an entity) goes through a `*_JobThread` shim that queues a task onto the same `JobThread::_tasks` deque used by `RenderManager_renderJobThread`.  Most FFI operations complete in microseconds so this is rarely visible, but bulk operations (e.g. loading a large glTF) can cause a single dropped frame because `_rendering` is still `true` when the next vsync fires.
+Every Dart → Filament call (e.g. moving a camera, adding an entity) goes through a `*_JobThread` shim that queues a task onto the same `JobThread::_tasks` deque used by `RenderManager_renderWithSubmissionResultJobThread`.  Most FFI operations complete in microseconds so this is rarely visible, but bulk operations (e.g. loading a large glTF) can cause a single dropped frame because `_rendering` is still `true` when the next vsync fires.
 
 ## Frame synchronization
 
@@ -99,22 +99,16 @@ Values less than or equal to zero remove the cap. The in-flight guards still dro
 
 On each vsync tick, the following runs:
 
-1. **`_onFrame(frameTimeNanos)`** (`thermion_flutter_plugin_native.dart`) — the Dart-side entry point.
-   - Returns early if `_schedulerActive`, `FilamentApp.instance`, `_rendering`, `_resizing`, or `_renderPaused` are set. The `_rendering` re-entrancy guard is what protects against frame pile-up if a render runs long — late frames are **dropped**, not queued.
-2. **`_renderFrame()`** (async) awaits `FilamentApp.instance.render()`.
-3. **`FFIFilamentApp.render()`** (`thermion_dart/lib/src/filament/src/implementation/ffi_filament_app.dart`) runs registered render hooks, then on the native branch:
-   ```dart
-   await withVoidCallback((requestId, cb) =>
-       RenderManager_renderJobThread(renderManager, frameTimeInNanos, requestId, cb));
-   ```
-   This packages a `std::packaged_task` onto `JobThread::_tasks` and returns a Dart future that resolves when the callback proxies back.
+1. The frame scheduler admits a tick when rendering is active and the previous pass has finished.
+2. **`NativeRenderingLifecycleController.renderFrame()`** awaits `FilamentApp.instance.render()`.
+3. **`FFIFilamentApp.render()`** runs request-frame hooks. **`FFIRenderManager.render()`** then queues `RenderManager_renderWithSubmissionResultJobThread` using a persistent callback listener keyed by request ID.
 4. **`NativeJobThread::run()`** waits on a condition variable, pops a task from the deque and runs it. It wakes when work arrives or shutdown is requested.
 5. **`RenderManager::render()`** runs synchronously on the render thread under `mMutex`:
    - `updateAnimationsAndPlugins(frameTimeInNanos)`
    - for each attached swapchain: `Renderer::beginFrame` → `Renderer::render(view)` per view → `Renderer::endFrame`
    - returns `true` if any swapchain committed a frame
-6. The task's completion callback fires `onComplete(requestId)` back on the main thread via the proxying queue; `withVoidCallback`'s future resolves.
-7. Back in `_renderFrame`, for each `PlatformTextureDescriptor` we call **`markTextureFrameAvailable()`**.
+6. The completion callback passes `(requestId, submitted)` to Dart. The registry resolves the matching future.
+7. **`renderFrame`** skips publication and Windows render-target retirement when the result is `false`. A successful pass can notify all live descriptors even when only one swapchain rendered. An implementation that reports no result retains its previous publication behavior.
 8. The Texture widget schedules a repaint; Flutter's compositor samples the updated hardware texture on its next frame.
 
 Steps 3–6 are represented by a single Dart `Future`. The timing callback starts that work without awaiting it; the `_rendering` guard skips later ticks until the future completes. Rendering runs on the dedicated `JobThread`, not the platform thread or Dart isolate.
@@ -125,7 +119,7 @@ Steps 3–6 are represented by a single Dart `Future`. The timing callback start
 
 - **Darwin**: direct Objective-C call — `SwiftThermionFlutterPluginObjCAPI.markTextureFrameAvailableWithFlutterTextureId_` (`darwin_platform_texture_descriptor.dart`).
 - **Android/Windows**: platform channel — `channel.invokeMethod("markTextureFrameAvailable", flutterTextureId)` (`method_channel_platform_texture_descriptor.dart`).
-- **Linux**: after the common Dart render future completes, one direct FFI call to `thermion_flutter_mark_textures` marks every registered external texture. This keeps texture presentation platform-specific without making rendering platform-specific.
+- **Linux**: after a submitted pass, one direct FFI call to `thermion_flutter_mark_textures` marks every registered external texture. This keeps texture presentation platform-specific without making rendering platform-specific.
 
 ### Composite path
 
@@ -277,10 +271,10 @@ The net effect is that Dart code can `await` a Filament call as if it were synch
 
 ### Render loop
 
-Unlike the native path, Dart on web does **not** await individual renders. `FFIFilamentApp.render()` branches on `FILAMENT_SINGLE_THREADED`:
+`FFIRenderManager.render()` selects the entry point using `FILAMENT_WASM`.
 
-- **Native** queues a `RenderManager_renderJobThread` task and awaits its completion. `RenderManager::render()` runs the whole pipeline (animations + plugins + all swapchains' beginFrame/render/endFrame + `mEngine->execute()`) as one synchronous task.
-- **Web** returns immediately. Drawing runs independently on the worker, so there is no native frame-request call. Completing this Future does not mean a frame has been drawn.
+- **Native** awaits the submission result of `RenderManager_renderWithSubmissionResultJobThread`.
+- **Web** keeps `RenderManager_renderJobThread` and returns no submission result. In worker mode the call completes immediately and drawing runs independently. In main-thread mode the call drives the render manager's tick.
 
 Each web render manager applies its own FPS gate before animation updates and
 drawing. A target of zero is unlimited. Pause changes reset that gate on the

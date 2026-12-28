@@ -179,6 +179,33 @@ extern "C"
 
     }
 
+  EMSCRIPTEN_KEEPALIVE void RenderManager_renderWithSubmissionResultJobThread(TJobThread *jobThread,
+      TRenderManager *tRenderManager, uint64_t frameTimeInNanos, uint32_t requestId,
+      BoolCallback onComplete)
+  {
+#ifdef __EMSCRIPTEN__
+    // Web callers use RenderManager_renderJobThread in both threading modes.
+    onComplete(requestId, false);
+#else
+    auto *rt = reinterpret_cast<JobThread*>(jobThread);
+    auto queuedAt = std::chrono::steady_clock::now();
+    rt->addDetachedTask([=]() mutable {
+      auto startedAt = std::chrono::steady_clock::now();
+      float queueMs = std::chrono::duration_cast<std::chrono::nanoseconds>(startedAt - queuedAt).count() / 1e6f;
+      const bool submitted = reinterpret_cast<RenderManager*>(tRenderManager)->render(frameTimeInNanos);
+      static thread_local int cbCount = 0;
+      cbCount++;
+      if (queueMs > 5.0f) {
+        TRACE("[QUEUE] render waited %.1fms in queue\n", queueMs);
+      }
+      if (cbCount <= 3 || cbCount % 300 == 0) {
+        TRACE("[RenderCB] #%d completing requestId=%u queueWait=%.1fms submitted=%d\n", cbCount, requestId, queueMs, submitted);
+      }
+      PROXY(onComplete(requestId, submitted));
+    });
+#endif
+  }
+
   EMSCRIPTEN_KEEPALIVE void RenderManager_renderJobThread(TJobThread *jobThread,
     TRenderManager *tRenderManager,
     uint64_t frameTimeInNanos,

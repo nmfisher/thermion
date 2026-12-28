@@ -530,6 +530,10 @@ abstract class FilamentApp<T> {
   /// When omitted, uses the current native steady-clock time. The returned
   /// [Future] completes when the render pipeline step has finished.
   ///
+  /// Native rendering returns `true` if any swapchain submitted a frame
+  /// and `false` if the pass was empty or every swapchain was skipped.
+  /// Web and older implementations can complete without a result.
+  ///
   /// On web, rendering runs independently on the worker's animation frames.
   /// This method returns immediately without requesting or waiting for a frame;
   /// [frameTimeInNanos] is ignored.
