@@ -14,6 +14,19 @@ void main() async {
   const framesToRender = 30;
   const framePeriod = Duration(milliseconds: 16);
 
+  test('explicit skip hints complete between rendered frames', () async {
+    await testHelper.withViewer((viewer) async {
+      final app = FilamentApp.instance!;
+      await app.render();
+      await app.skipFrame();
+      for (final hint in SkipFrameHint.values) {
+        await app.skipFrame(hint: hint, frameTimeInNanos: 5000000000);
+      }
+      await app.render();
+      await app.flush();
+    });
+  });
+
   test('rejects a count below one', () async {
     expect(() => FilamentApp.instance!.getFrameInfoHistory(count: 0), throwsRangeError);
   });
