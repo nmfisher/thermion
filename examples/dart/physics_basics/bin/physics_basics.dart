@@ -1,6 +1,8 @@
 import 'dart:io';
 
+import 'package:logging/logging.dart';
 import 'package:physics_basics/physics_scene.dart';
+import 'package:thermion_dart/src/frame_profile.dart';
 import 'package:thermion_dart/src/filament/src/implementation/ffi_filament_app.dart';
 import 'package:thermion_dart/thermion_dart.dart';
 
@@ -12,6 +14,12 @@ import 'package:thermion_dart/thermion_dart.dart';
 /// pile). Pass `--time <seconds>` to capture an earlier moment, or `--video` to
 /// render an animated MP4 via ffmpeg.
 Future<void> main(List<String> args) async {
+  if (profileFrames) {
+    Logger.root.onRecord
+        .where((event) => event.loggerName == 'FrameProfiler')
+        .listen((event) => stdout.writeln(event.message));
+  }
+
   final positional = <String>[];
   var video = false;
   var stillTime = 5.0;

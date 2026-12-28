@@ -20,6 +20,18 @@ dart run bin/physics_basics.dart 800 600 --time 1.2
 dart run bin/physics_basics.dart 800 600 --video 5 30
 ```
 
+## Profiling simulation time
+
+Run `dart run -DTHERMION_PROFILE_FRAMES=true bin/physics_basics.dart 128 128 --video 5 30`
+with ffmpeg installed. The web example accepts the same define on
+`dart compile wasm` and reports to the browser console.
+
+Every 120 calls to `PhysicsScene.step`, `physics.steps+pose-reads` reports
+p50, p95 and p99 in microseconds. Each sample covers the accumulated time
+update, all fixed substeps and pose reads for that call. Interpolation,
+applying the poses and rendering happen afterwards. Still captures use
+`advanceFixed` and do not feed this window.
+
 ## Web (WASM)
 
 No Emscripten build is required — both `thermion_dart` and `reactphysics3d_dart` ship prebuilt WASM modules:
