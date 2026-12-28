@@ -13,4 +13,12 @@ This gives developers the opportunity to create full 3D applications with full P
 
 <ThermionShowcase />
 
+{process.env.THERMION_WEBGPU_GALLERY === 'true' && (
+  <p>
+    Or try the <a href="/gallery/webgpu/">WebGPU gallery</a>{' '}
+    <span class="badge-experimental">Experimental</span> (requires a browser
+    with WebGPU enabled).
+  </p>
+)}
+
 [Quick start](/quickstart/) · [Viewer API](/viewer/)
