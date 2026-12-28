@@ -95,8 +95,9 @@ class Geometry {
       throw Exception("Expected ${expectedUvs} UV1s, got ${this.uvs1.length}");
     }
 
-    if (hasAttribute0 && this.attribute0.length != (this.vertices.length ~/ 3 * 4)) {
-      throw Exception("Expected ${indices.length * 4} ATTRIBUTE0, got ${this.attribute0.length}");
+    final expectedAttribute0 = numVertices * 4;
+    if (hasAttribute0 && this.attribute0.length != expectedAttribute0) {
+      throw Exception("Expected $expectedAttribute0 ATTRIBUTE0, got ${this.attribute0.length}");
     }
   }
 
