@@ -356,7 +356,7 @@ namespace thermion
     static thread_local frame_profile::FrameTimingWindow animation;
     animation.record("animation", frame_profile::Clock::now() - start);
 #endif
-    thermion::plugin::UpdatePlugins(frameTimeInNanos);
+    thermion::plugin::UpdatePlugins(mEngine, frameTimeInNanos);
   }
 
   bool RenderManager::renderSwapChainAt(size_t index, uint64_t frameTimeInNanos)

@@ -46,6 +46,7 @@ target_link_options(web_canvas_thread_test PRIVATE
 # This exercises admission, drawing and plugin updates without a GPU/backend.
 add_executable(web_frame_admission_test
   web_frame_admission_test.cpp
+  ../../src/PluginRegistry.cpp
   ../../src/rendering/RenderManager.cpp
   ../../web/src/cpp/RenderManagerWeb.cpp)
 target_compile_features(web_frame_admission_test PRIVATE cxx_std_17)

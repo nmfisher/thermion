@@ -62,5 +62,20 @@ int main() {
     thermion::plugin::UpdatePlugins(1'000'000);
     check(recorder.calls == callsBeforeUpdate + 1, "A new engine must receive an automatic update");
     check(recorder.last == 16'666'666, "A new engine must not inherit an old frame timestamp");
-    TransformPipeline_cleanup();
+
+    int otherToken = 0;
+    auto* first = reinterpret_cast<filament::Engine*>(&engineToken);
+    auto* other = reinterpret_cast<filament::Engine*>(&otherToken);
+    TransformPipeline_setEngine(&otherToken);
+    Recorder next;
+    Pipeline_registerMovementIntentExecutor(reinterpret_cast<TMovementIntentExecutor*>(&next));
+    thermion::plugin::UpdatePlugins(first, 2'000'000);
+    check(next.calls == 0, "The previous engine must not drive the input pipeline");
+    thermion::plugin::CleanupPlugins(first);
+    thermion::plugin::UpdatePlugins(other, 3'000'000);
+    check(next.calls == 1 && next.last == 16'666'666, "The new owner must start with a fresh clock");
+    check(recorder.calls == callsBeforeUpdate + 1, "The old executor must be detached");
+    thermion::plugin::CleanupPlugins(other);
+    TransformPipeline_update(0.125f);
+    check(next.calls == 1, "Engine cleanup must detach input executors");
 }

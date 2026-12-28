@@ -134,7 +134,7 @@ EMSCRIPTEN_KEEPALIVE void TransformPipeline_cleanup() {
     TRACE("[C API] Cleaning up pipeline");
     auto pipeline = getPipeline();
     if (pipeline) {
-        pipeline->cleanup();
+        pipeline->setEngine(nullptr);
         TRACE("[C API] Pipeline cleanup completed");
     } else {
         TRACE("[C API] ERROR - Failed to cleanup pipeline - pipeline is null");
