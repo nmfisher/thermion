@@ -11,7 +11,6 @@
 #include <utils/Panic.h>
 #include <utils/Systrace.h>
 #ifdef __EMSCRIPTEN__
-#include <emscripten/emscripten.h>
 #include <emscripten/html5.h>
 #include <emscripten/threading.h>
 #endif
@@ -37,6 +36,7 @@
 #include <cstring>
 #include <limits>
 #include <map>
+#include <utility>
 
 #include <backend/CallbackHandler.h>
 #include <backend/PixelBufferDescriptor.h>
@@ -220,6 +220,10 @@ namespace thermion
       return;
     }
     std::lock_guard lock(mMutex);
+#ifdef __EMSCRIPTEN__
+    // Filament permits drawing even when beginFrame suggested skipping.
+    if (!standalone) setManualFrameInProgress(mRenderer, true);
+#endif
     if (auto *overrideMaterial = findMaterialOverrideLocked(view)) {
       renderViewWithMaterialOverrideLocked(view, overrideMaterial, standalone);
     } else if (standalone) {
@@ -236,23 +240,41 @@ namespace thermion
     }
   }
 
+  struct CaptureCompletionState
+  {
+    std::unique_ptr<RenderManager::CaptureResult> result;
+    std::atomic<size_t> remaining{0};
+    std::function<void(std::unique_ptr<RenderManager::CaptureResult>)> onComplete;
+    std::shared_ptr<RenderManager::CapturePumpState> pumpState;
+#ifdef __EMSCRIPTEN__
+    std::atomic_flag completed = ATOMIC_FLAG_INIT;
+#endif
+
+    void complete(bool success)
+    {
+#ifdef __EMSCRIPTEN__
+      // Filament may release the buffers after a fatal error was reported.
+      if (completed.test_and_set()) return;
+#endif
+      if (auto callback = std::exchange(onComplete, nullptr)) callback(success ? std::move(result) : nullptr);
+    }
+  };
+
+#ifdef __EMSCRIPTEN__
+  void RenderManager::failPendingCaptures()
+  {
+    // A callback can tear down the manager. Keep the list local and leave
+    // each buffer owned by its readback handler until Filament releases it.
+    auto pending = std::move(mPendingCaptures);
+    for (const auto &request : pending)
+    {
+      if (auto state = request.lock()) state->complete(false);
+    }
+  }
+#endif
+
   namespace
   {
-    struct ScopedFlag
-    {
-      bool &flag;
-      explicit ScopedFlag(bool &f) : flag(f) { flag = true; }
-      ~ScopedFlag() { flag = false; }
-    };
-
-    struct CaptureCompletionState
-    {
-      std::unique_ptr<RenderManager::CaptureResult> result;
-      std::atomic<size_t> remaining{0};
-      std::function<void(std::unique_ptr<RenderManager::CaptureResult>)> onComplete;
-      std::shared_ptr<RenderManager::CapturePumpState> pumpState;
-    };
-
     class CaptureReadbackHandler final : public filament::backend::CallbackHandler
     {
     public:
@@ -289,10 +311,7 @@ namespace thermion
         }
         if (state->remaining.fetch_sub(1, std::memory_order_acq_rel) == 1)
         {
-          if (state->onComplete)
-          {
-            state->onComplete(std::move(state->result));
-          }
+          state->complete(true);
         }
       }
 
@@ -371,18 +390,6 @@ namespace thermion
     thermion::plugin::UpdatePlugins(mEngine, frameTimeInNanos);
   }
 
-  bool RenderManager::hasRenderableViewsLocked() const
-  {
-    for (const auto &va : mViewAttachments)
-    {
-      if (va.swapChain && !va.views.empty())
-      {
-        return true;
-      }
-    }
-    return false;
-  }
-
   bool RenderManager::renderSwapChainAt(size_t index, uint64_t frameTimeInNanos)
   {
     if (index >= mViewAttachments.size()) return false;
@@ -441,12 +448,6 @@ namespace thermion
       (void)beginMs;
       return false;
     }
-
-    ScopedFlag inFrameGuard(mInFrame);
-    ++mDriverTickEpoch;
-#ifdef __EMSCRIPTEN__
-    mLastDriverTickMs = emscripten_get_now();
-#endif
 
     float sinceLastMs = std::chrono::duration_cast<std::chrono::nanoseconds>(
                             std::chrono::high_resolution_clock::now() - mLastRender).count() / 1e6f;
@@ -666,6 +667,9 @@ namespace thermion
       return false;
     }
 
+#ifdef __EMSCRIPTEN__
+    if (mEngine->hasUnrecoverableFailure()) return false;
+#endif
     std::vector<size_t> byteSizes;
     byteSizes.reserve(views.size());
     for (const auto &req : views)
@@ -725,54 +729,21 @@ namespace thermion
       return false;
     }
 
+    mCapturePumpState->pendingReadbacks.fetch_add(
+        static_cast<uint32_t>(views.size()), std::memory_order_acq_rel);
+
+    for (size_t i = 0; i < views.size(); ++i)
     {
-      ScopedFlag inFrameGuard(mInFrame);
-      ++mDriverTickEpoch;
-#ifdef __EMSCRIPTEN__
-      mLastDriverTickMs = emscripten_get_now();
-      mLastPumpDriverTickEpoch = mDriverTickEpoch;
-      mCapturePumpDelayMs = kInitialCapturePumpDelayMs;
-#endif
-
-      mCapturePumpState->pendingReadbacks.fetch_add(
-          static_cast<uint32_t>(views.size()), std::memory_order_acq_rel);
-
-      for (size_t i = 0; i < views.size(); ++i)
+      const auto &req = views[i];
+      if (render)
       {
-        const auto &req = views[i];
-        if (render)
+        if (auto *overrideMaterial = findMaterialOverrideLocked(req.view))
         {
-          if (auto *overrideMaterial = findMaterialOverrideLocked(req.view))
-          {
-            renderViewWithMaterialOverrideLocked(req.view, overrideMaterial, false);
-          }
-          else
-          {
-            mRenderer->render(req.view);
-          }
-        }
-
-        auto *handler = new CaptureReadbackHandler(state);
-        auto pbd = Texture::PixelBufferDescriptor(
-            state->result->buffers[i].data(),
-            state->result->buffers[i].size(),
-            req.format,
-            req.type,
-            1,
-            0,
-            0,
-            0,
-            handler,
-            &CaptureReadbackHandler::onBufferReady,
-            handler);
-
-        if (req.renderTarget)
-        {
-          mRenderer->readPixels(req.renderTarget, 0, 0, req.width, req.height, std::move(pbd));
+          renderViewWithMaterialOverrideLocked(req.view, overrideMaterial, false);
         }
         else
         {
-          mRenderer->readPixels(0, 0, req.width, req.height, std::move(pbd));
+          mRenderer->render(req.view);
         }
         if (hasAutoGenerateMipmapsLocked(req.view))
         {
@@ -780,9 +751,32 @@ namespace thermion
         }
       }
 
-      mRenderer->endFrame();
-      mLastRender = std::chrono::high_resolution_clock::now();
+      auto *handler = new CaptureReadbackHandler(state);
+      auto pbd = Texture::PixelBufferDescriptor(
+          state->result->buffers[i].data(),
+          state->result->buffers[i].size(),
+          req.format,
+          req.type,
+          1,
+          0,
+          0,
+          0,
+          handler,
+          &CaptureReadbackHandler::onBufferReady,
+          handler);
+
+      if (req.renderTarget)
+      {
+        mRenderer->readPixels(req.renderTarget, 0, 0, req.width, req.height, std::move(pbd));
+      }
+      else
+      {
+        mRenderer->readPixels(0, 0, req.width, req.height, std::move(pbd));
+      }
     }
+
+    mRenderer->endFrame();
+    mLastRender = std::chrono::high_resolution_clock::now();
     lock.unlock();
 
 #ifdef __EMSCRIPTEN__
@@ -812,15 +806,17 @@ namespace thermion
 
     if (state->remaining.fetch_sub(1, std::memory_order_acq_rel) == 1)
     {
-      if (state->onComplete)
-      {
-        state->onComplete(std::move(state->result));
-      }
+      state->complete(true);
     }
 #ifdef __EMSCRIPTEN__
-    else if (mCapturePumpState->pendingReadbacks.load(std::memory_order_acquire) > 0)
+    else
     {
-      scheduleCapturePump(kInitialCapturePumpDelayMs);
+      // Only asynchronous requests need failure notification from the pump.
+      mPendingCaptures.erase(std::remove_if(mPendingCaptures.begin(), mPendingCaptures.end(),
+          [](const auto &request) { return request.expired(); }), mPendingCaptures.end());
+      mPendingCaptures.emplace_back(state);
+      mCapturePumpDelayMs = kInitialCapturePumpDelayMs;
+      scheduleCapturePump();
     }
 #endif
 
@@ -832,6 +828,7 @@ namespace thermion
 #ifdef __EMSCRIPTEN__
     stopFrameLoop();
     stopCapturePump();
+    setManualFrameInProgress(mRenderer, false);
 #endif
   }
 

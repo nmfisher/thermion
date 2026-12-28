@@ -55,6 +55,9 @@ filament::backend::WebGPUPlatform* g_webgpuPlatform = nullptr;
 
 #include "Log.hpp"
 #include "MathUtils.hpp"
+#ifdef __EMSCRIPTEN__
+#include "rendering/RenderManager.hpp"
+#endif
 
 // ---------------------------------------------------------------------------
 // TBackend <-> filament::backend::Backend sync contracts.
@@ -191,6 +194,9 @@ namespace thermion
             THERMION_ENGINE_API_GUARD;
             auto *engine = reinterpret_cast<Engine *>(tEngine);
             auto *renderer = reinterpret_cast<Renderer *>(tRenderer);
+#ifdef __EMSCRIPTEN__
+            RenderManager::setManualFrameInProgress(renderer, false);
+#endif
             engine->destroy(renderer);
         }
 

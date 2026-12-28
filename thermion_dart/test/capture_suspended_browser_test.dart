@@ -1,108 +1,93 @@
 @TestOn('browser')
 library;
 
-import 'dart:async';
-
 import 'package:test/test.dart';
 import 'package:thermion_dart/src/filament/src/implementation/ffi_filament_app.dart';
 import 'package:thermion_dart/thermion_dart.dart';
+import 'package:web/web.dart' as web;
 
 import 'src/test_io.dart';
+
+enum _RenderingMode { active, attachmentDisabled, paused }
 
 void main() {
   setUpAll(initTestBindings);
 
-  group('web readback while regular rendering is suspended', () {
+  group('web pixel readback', () {
     const size = 64;
-    const expectedRgba = [51, 128, 204, 255];
 
-    Future<void> runCase({required String mode, required bool followup}) async {
+    Future<void> runCase(_RenderingMode mode, {bool repeat = false}) async {
+      // Worker creation transfers control of the canvas permanently. Each
+      // engine needs its own element, even after the previous one is destroyed.
+      final canvas = web.HTMLCanvasElement()
+        ..id = 'capture-${mode.name}-$repeat'
+        ..width = size
+        ..height = size;
+      web.document.body!.appendChild(canvas);
+      addTearDown(() => canvas.remove());
+
       await FFIFilamentApp.create(
         config: FFIFilamentConfig(loadResource: loadResourceBytes, backend: defaultTestBackend),
-        canvasSelector: '#thermion_canvas',
+        canvasSelector: '#${canvas.id}',
       );
       final app = FilamentApp.instance! as FFIFilamentApp;
+      addTearDown(app.destroy);
       final viewer = ThermionViewerFFI(app: app);
       await viewer.initialized;
       final swapChain = await app.createHeadlessSwapChain(size, size);
+      addTearDown(() => app.destroySwapChain(swapChain));
+      addTearDown(viewer.dispose);
       final view = viewer.view;
       final manager = app.renderManager;
+      await view.setViewport(size, size);
+      await view.setPostProcessing(false);
+      await view.setAntiAliasing(false, false, false);
+      await viewer.setBackgroundColor(0.2, 0.5, 0.8, 1.0);
+      await viewer.setRendering(true);
+      await manager.setAttachments(swapChain, [(view: view, order: 0)]);
+      addTearDown(() => manager.detachAll(swapChain));
 
-      try {
-        await view.setViewport(size, size);
-        await view.setPostProcessing(false);
-        await view.setAntiAliasing(false, false, false);
-        await viewer.setBackgroundColor(0.2, 0.5, 0.8, 1.0);
-        await viewer.setRendering(true);
-        await manager.setAttachments(swapChain, [(view: view, order: 0)]);
-        await Future<void>.delayed(const Duration(milliseconds: 250));
+      switch (mode) {
+        case _RenderingMode.active:
+          await app.render();
+        case _RenderingMode.attachmentDisabled:
+          await viewer.setRendering(false);
+        case _RenderingMode.paused:
+          RenderManager_setPaused(manager.getNativeHandle(), true);
+      }
 
-        Future<void> suspend(bool suspended) async {
-          if (mode == 'paused') {
-            RenderManager_setPaused(manager.getNativeHandle(), suspended);
-          } else if (mode == 'disabled') {
-            await manager.setRenderable(view, !suspended);
-          }
-        }
-
-        await suspend(true);
-        await Future<void>.delayed(const Duration(milliseconds: 150));
-
-        Future<Uint8List> captureOnce() async {
-          final result = await app.capture(swapChain, view: view, pixelDataType: PixelDataType.UBYTE);
-          return result.single.$2;
-        }
-
-        final timer = Stopwatch()..start();
-        int? firstCompletedMs;
-        int? followupSubmittedMs;
-
-        final first = captureOnce().then((pixels) {
-          firstCompletedMs = timer.elapsedMilliseconds;
-          return pixels;
-        });
-
-        Future<Uint8List>? second;
-        if (followup) {
-          await Future<void>.delayed(const Duration(milliseconds: 700));
-          followupSubmittedMs = timer.elapsedMilliseconds;
-          second = captureOnce();
-        }
-
-        final pixels = await first.timeout(const Duration(seconds: 3));
+      Future<void> expectCapture(List<int> expectedRgba) async {
+        final result = await app
+            .capture(swapChain, view: view, pixelDataType: PixelDataType.UBYTE)
+            .timeout(const Duration(seconds: 3));
+        final pixels = result.single.$2;
         expect(pixels.length, size * size * 4);
         for (var i = 0; i < 4; i++) {
           expect(pixels[i], closeTo(expectedRgba[i], 1));
         }
+      }
 
-        if (followup) {
-          expect(
-            firstCompletedMs,
-            lessThan(followupSubmittedMs!),
-            reason: 'first capture should complete without waiting for a follow-up capture',
-          );
-          final secondPixels = await second!.timeout(const Duration(seconds: 3));
-          expect(secondPixels.length, size * size * 4);
-        }
+      // A second submission can advance the first readback. Require the
+      // first to finish independently before issuing any more render work.
+      await expectCapture([51, 128, 204, 255]);
+      if (repeat) {
+        await viewer.setBackgroundColor(0.8, 0.5, 0.2, 1.0);
+        await expectCapture([204, 128, 51, 255]);
+      }
 
-        if (mode == 'disabled') {
-          expect(manager.getViewAttachments(swapChain).single.renderable, isFalse);
-        }
-
-        // Verify suspension state is preserved (unpausing/re-enabling cleanly restores rendering).
-        await suspend(false);
-      } finally {
-        await manager.detachAll(swapChain);
-        await viewer.dispose();
-        await app.destroySwapChain(swapChain);
-        await app.destroy();
+      if (mode == _RenderingMode.attachmentDisabled) {
+        expect(viewer.rendering, isFalse);
+        expect(manager.getViewAttachments(swapChain).single.renderable, isFalse);
       }
     }
 
-    test('completes during active rendering', () => runCase(mode: 'active', followup: false));
-    test('completes while attachment is disabled', () => runCase(mode: 'disabled', followup: false));
-    test('completes while RenderManager is paused', () => runCase(mode: 'paused', followup: false));
-    test('disabled capture finishes before follow-up submission', () => runCase(mode: 'disabled', followup: true));
-    test('paused capture finishes before follow-up submission', () => runCase(mode: 'paused', followup: true));
+    test('completes during active rendering', () => runCase(_RenderingMode.active));
+    test('completes after setRendering(false)', () => runCase(_RenderingMode.attachmentDisabled));
+    test('completes while RenderManager is paused', () => runCase(_RenderingMode.paused));
+    test(
+      'successive captures after setRendering(false)',
+      () => runCase(_RenderingMode.attachmentDisabled, repeat: true),
+    );
+    test('successive captures while paused', () => runCase(_RenderingMode.paused, repeat: true));
   });
 }
