@@ -1099,8 +1099,10 @@ void main() {
 
     test('Windows material tools use short scratch paths even for a deep output directory', () async {
       final tools = FakeTools();
-      final output = p.join(appRoot.path, 'cache'.padRight(195 - appRoot.path.length, 'x'));
-      final scratch = <String>{};
+      // The old nested staging directories pushed this path beyond MAX_PATH.
+      const outputDirPathLength = 196;
+      final output = p.join(appRoot.path, 'cache').padRight(outputDirPathLength, 'x');
+      final scratchDirs = <String>{};
       Future<UserMaterialsResult> compile() => compileUserMaterials(
         appRoot: appRoot,
         config: parseMaterialCompilationConfig({
@@ -1118,15 +1120,15 @@ void main() {
           if (args.last.endsWith('skin.mat') || args.last.endsWith('skin.filamat')) {
             final path = args.contains('-o') ? args[args.indexOf('-o') + 1] : args.last;
             expect(path.length, lessThan(260), reason: path);
-            scratch.add(p.dirname(path));
+            scratchDirs.add(p.dirname(path));
           }
           return tools.run(exe, args);
         },
       );
 
       expect((await compile()).compiled, 1);
-      expect(scratch, hasLength(1));
-      expect(Directory(scratch.single).existsSync(), isFalse);
+      expect(scratchDirs, hasLength(1));
+      expect(Directory(scratchDirs.single).existsSync(), isFalse);
       for (final name in ['skin.filamat', 'skin.c', 'skin.h']) {
         expect(File(p.join(output, name)).existsSync(), isTrue);
       }
