@@ -103,6 +103,18 @@ namespace thermion
             view->setShadowingEnabled(enabled);
         }
 
+        EMSCRIPTEN_KEEPALIVE void View_setTighterShadowCasterCullingEnabled(TView *tView, bool enabled)
+        {
+            THERMION_ENGINE_API_GUARD;
+            reinterpret_cast<View *>(tView)->setTighterShadowCasterCullingEnabled(enabled);
+        }
+
+        EMSCRIPTEN_KEEPALIVE bool View_isTighterShadowCasterCullingEnabled(TView *tView)
+        {
+            THERMION_ENGINE_API_GUARD;
+            return reinterpret_cast<View *>(tView)->isTighterShadowCasterCullingEnabled();
+        }
+
         EMSCRIPTEN_KEEPALIVE void View_setShadowType(TView *tView, int shadowType)
         {
             THERMION_ENGINE_API_GUARD;

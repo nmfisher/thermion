@@ -3011,6 +3011,7 @@ extension type GeneratedBindings(NativeLibrary _) implements JSObject {
     BoolCallback onComplete,
   );
   external int _View_isStencilBufferEnabled(Pointer<TView> tView);
+  external int _View_isTighterShadowCasterCullingEnabled(Pointer<TView> tView);
   external int _View_isTransparentPickingEnabled(Pointer<TView> tView);
   external void _View_pick(Pointer<TView> tView, int requestId, int x, int y, PickCallback callback);
   external void _View_pickJobThread(
@@ -3245,6 +3246,14 @@ extension type GeneratedBindings(NativeLibrary _) implements JSObject {
     Pointer<TJobThread> jobThread,
     Pointer<TView> tView,
     Pointer<TTemporalAntiAliasingOptions> optionsPtr,
+    int requestId,
+    VoidCallback onComplete,
+  );
+  external void _View_setTighterShadowCasterCullingEnabled(Pointer<TView> tView, bool enabled);
+  external void _View_setTighterShadowCasterCullingEnabledJobThread(
+    Pointer<TJobThread> jobThread,
+    Pointer<TView> tView,
+    bool enabled,
     int requestId,
     VoidCallback onComplete,
   );
@@ -11031,6 +11040,11 @@ bool View_isStencilBufferEnabled(Pointer<TView> tView) {
   return result == 1;
 }
 
+bool View_isTighterShadowCasterCullingEnabled(Pointer<TView> tView) {
+  final result = GeneratedBindings.instance._View_isTighterShadowCasterCullingEnabled(tView.cast());
+  return result == 1;
+}
+
 bool View_isTransparentPickingEnabled(Pointer<TView> tView) {
   final result = GeneratedBindings.instance._View_isTransparentPickingEnabled(tView.cast());
   return result == 1;
@@ -11678,6 +11692,28 @@ void View_setTemporalAntiAliasingOptionsJobThread(
     jobThread.cast(),
     tView.cast(),
     optionsPtr.cast(),
+    requestId,
+    onComplete as Pointer<NativeFunction<VoidCallbackFunction>>,
+  );
+  return result;
+}
+
+void View_setTighterShadowCasterCullingEnabled(Pointer<TView> tView, bool enabled) {
+  final result = GeneratedBindings.instance._View_setTighterShadowCasterCullingEnabled(tView.cast(), enabled);
+  return result;
+}
+
+void View_setTighterShadowCasterCullingEnabledJobThread(
+  Pointer<TJobThread> jobThread,
+  Pointer<TView> tView,
+  bool enabled,
+  int requestId,
+  DartVoidCallback onComplete,
+) {
+  final result = GeneratedBindings.instance._View_setTighterShadowCasterCullingEnabledJobThread(
+    jobThread.cast(),
+    tView.cast(),
+    enabled,
     requestId,
     onComplete as Pointer<NativeFunction<VoidCallbackFunction>>,
   );
