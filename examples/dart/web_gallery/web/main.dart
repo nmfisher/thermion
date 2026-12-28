@@ -21,6 +21,18 @@ import 'web_input_handler.dart';
 /// resource loader fetches them over HTTP).
 const assetsDir = "assets";
 
+/// The rendering backend for this build, injected at compile time by
+/// `dart run tool/build.dart --backend webgpu` (deploy.yml stages the
+/// experimental WebGPU copy at /gallery/webgpu/). The default WebGL2 gallery
+/// compiles without the define.
+const _kBackend =
+    String.fromEnvironment('THERMION_BACKEND', defaultValue: 'opengl');
+
+Backend get _configuredBackend => switch (_kBackend) {
+      'webgpu' => Backend.WEBGPU,
+      _ => Backend.OPENGL,
+    };
+
 final _scenes = {...galleryScenes, 'physics_basics': setupPhysicsBasics};
 
 Future<void> main() async {
@@ -93,7 +105,7 @@ Future<void> _boot() async {
   final (w0, h0) = canvasViewport.initialSize;
 
   await FFIFilamentApp.create(
-    config: FFIFilamentConfig(backend: Backend.OPENGL),
+    config: FFIFilamentConfig(backend: _configuredBackend),
   );
   final app = FilamentApp.instance! as FFIFilamentApp;
 
@@ -107,9 +119,13 @@ Future<void> _boot() async {
   final loading = document.getElementById('loading');
   final loadingText = document.getElementById('loading-text');
 
-  // WebGL presents to the canvas framebuffer. The same swapchain can drive
-  // rendering for the lifetime of the canvas, including across resizes.
-  final swapChain = await app.createHeadlessSwapChain(w0, h0);
+  // WebGL presents through a headless swapchain. WebGPU uses a canvas-bound
+  // presenting swapchain instead; passing nullptr selects the engine's default
+  // canvas (#thermion_canvas). Either way the same swapchain drives rendering
+  // for the lifetime of the canvas, including across resizes.
+  final swapChain = _configuredBackend == Backend.WEBGPU
+      ? await app.createSwapChain(nullptr)
+      : await app.createHeadlessSwapChain(w0, h0);
   await app.renderManager.attach(viewer.view, swapChain);
   await viewer.view.setViewport(w0, h0);
 

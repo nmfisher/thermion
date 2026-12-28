@@ -166,3 +166,11 @@ The hook looks for the engine in `build/build/out` for WebGL2 or
 ## Live examples
 
 Try the [browser gallery](/gallery/) to see a running Dart app.
+
+{process.env.THERMION_WEBGPU_GALLERY === 'true' && (
+  <p>
+    The <a href="/gallery/webgpu/">WebGPU gallery</a>{' '}
+    <span class="badge-experimental">Experimental</span> runs the same scenes
+    through Filament's WebGPU backend.
+  </p>
+)}
