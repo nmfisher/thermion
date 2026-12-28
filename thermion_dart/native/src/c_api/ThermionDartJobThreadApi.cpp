@@ -3219,9 +3219,10 @@ extern "C"
   {
     auto *rt = reinterpret_cast<JobThread*>(jobThread);
     using Entry = std::pair<utils::Entity, filament::math::mat4>;
+    const size_t n = (entities && matrices) ? count : 0;
     std::vector<Entry> snapshot;
-    snapshot.reserve(count);
-    for (size_t i = 0; i < count; ++i) {
+    snapshot.reserve(n);
+    for (size_t i = 0; i < n; ++i) {
       snapshot.emplace_back(utils::Entity::import(entities[i]), load_mat4(matrices + i * 16));
     }
     rt->addDetachedTask([=, batch = std::move(snapshot)] {

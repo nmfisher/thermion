@@ -70,31 +70,39 @@ abstract class TransformManager<T> extends NativeHandle<T> {
   /// Submits a batch of local transforms as a single render-thread job.
   ///
   /// This is the batched equivalent of [setTransformAsync]: one queued job
-  /// instead of one per entity. [entities] and [matrices] are copied before
-  /// this method returns its Future, so both may be reused immediately.
+  /// instead of one per entity. [matrices] must contain 16 column-major
+  /// doubles per entity (matching [Matrix4.storage]); throws [ArgumentError]
+  /// if `matrices.length != entities.length * 16`.
   ///
-  /// [matrices] contains exactly 16 column-major doubles per entity.
-  /// Missing transform components are skipped silently (as in
-  /// [setTransform]); duplicate entities are applied in order.
+  /// Both [entities] and [matrices] are copied before this method returns its
+  /// [Future], so they may be reused immediately:
   ///
-  /// **Intended use:** applying many transforms together, such as posing a
-  /// skeleton or moving a large set of instances each frame. The whole batch
-  /// runs in one job, so no other render-thread task interleaves between the
-  /// writes. For a handful of entities [setTransform] is cheaper.
+  /// ```dart
+  /// for (var i = 0; i < entities.length; i++) {
+  ///   matrices.setRange(i * 16, (i + 1) * 16, transforms[i].storage);
+  /// }
+  /// await transformManager.setTransformsAsync(entities, matrices);
+  /// ```
   ///
-  /// **Ordering:** this is asynchronous, whereas [setTransform] is
-  /// synchronous. If you mix them on the same entity, await this Future
-  /// first, otherwise a later [setTransform] can be overwritten when the
-  /// queued job runs. Await completion before reading the transforms back or
-  /// destroying the entities.
+  /// Entities without a transform component are skipped silently (as in
+  /// [setTransform]); duplicate entity IDs are applied in input order.
   ///
-  /// **Cost:** every call snapshots the entire batch into native memory
-  /// (about 136 bytes per entity: 16 doubles plus an id and padding), plus
-  /// an additional copy into WebAssembly memory on web. At 10,000 entities
-  /// that is roughly 1.4 MB per call, or about 80 MB/s if submitted every
-  /// frame at 60 FPS. The engine lock is held while the batch is applied, so
-  /// very large batches can delay other engine operations. Do not queue a new
-  /// batch every frame without awaiting the previous one.
+  /// **When to use:** moving many distinct entities together each frame, such
+  /// as posing bone entities or stepping rigid bodies. Every write runs in the
+  /// same render-thread job (and is safe on web workers), so no frame observes
+  /// a partially applied batch. For a handful of entities on native,
+  /// [setTransform] (which acquires the engine lock per call) has lower
+  /// overhead; for GPU-instanced draws of a single mesh, prefer
+  /// [InstanceBuffer.setLocalTransforms].
+  ///
+  /// **Ordering:** unlike synchronous [setTransform], this queues work on the
+  /// render thread. Await the returned [Future] before calling [setTransform],
+  /// reading transforms back, or destroying any entity in [entities], and do
+  /// not queue a new batch each frame without awaiting the previous one.
+  ///
+  /// **Cost:** snapshots the batch into native memory (~1.4 MB per 10,000
+  /// entities per call, plus a transient WebAssembly input copy on web) and
+  /// holds the engine lock while applying the writes.
   Future<void> setTransformsAsync(Int32List entities, Float64List matrices);
 
   /// Sets the local transform matrix on the render thread.

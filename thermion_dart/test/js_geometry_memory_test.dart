@@ -184,6 +184,16 @@ void main() {
         callbacks[callback]!.callAsFunction(null, 99.toJS);
       }).toJS,
     );
+    export(
+      '_TransformManager_setTransformsJobThread',
+      ((int job, int manager, int ids, int matrices, int count, int request, int callback) {
+        if (failDispatch) throw StateError('transform dispatch failed');
+        expect([job, manager, count], [3, 4, 2]);
+        expect(heap.buffer.asInt32List(ids, count), [12, 34]);
+        expect(heap.buffer.asFloat64List(matrices, 32), List.generate(32, (i) => i + 1.0));
+        pending = () => callbacks[callback]!.callAsFunction(null, request.toJS);
+      }).toJS,
+    );
     js.NativeLibrary.instance = module as js.NativeLibrary;
   });
 
@@ -199,27 +209,16 @@ void main() {
   });
   tearDown(() => expect(allocations, isEmpty));
 
-  test('packed transform slices use the current heap and are freed once submitted', () async {
+  test('packed transform slices use the current heap and are freed synchronously on submit', () async {
     growOnAllocation = 2;
-    export(
-      '_TransformManager_setTransformsJobThread',
-      ((int job, int manager, int ids, int matrices, int count, int request, int callback) {
-        expect([job, manager, count], [3, 4, 2]);
-        expect(heap.buffer.asInt32List(ids, count), [12, 34]);
-        expect(heap.buffer.asFloat64List(matrices, 32), List.generate(32, (i) => i + 1.0));
-        pending = () => callbacks[callback]!.callAsFunction(null, request.toJS);
-      }).toJS,
-    );
     final result = submitTransforms(
       js.Pointer<js.TJobThread>.fromAddress(3),
       js.Pointer<js.TTransformManager>.fromAddress(4),
       Int32List.sublistView(Int32List.fromList([0, 12, 34]), 1),
       Float64List.sublistView(Float64List.fromList(List.generate(33, (i) => i.toDouble())), 1),
     );
-    expect(allocations.length, 2);
-    // The native call snapshots its inputs, so the Wasm copies are released
-    // before the queued job completes.
-    await Future<void>.delayed(Duration.zero);
+    // The native call snapshots its inputs synchronously, so the Wasm copies
+    // are already released when submitTransforms returns.
     expect(allocations, isEmpty);
     var completed = false;
     result.then((_) => completed = true);
@@ -227,6 +226,20 @@ void main() {
     expect(completed, isFalse);
     pending!();
     await result;
+    expect(allocations, isEmpty);
+  });
+
+  test('packed transform dispatch failure frees Wasm storage without uncaught async errors', () async {
+    failDispatch = true;
+    await expectLater(
+      submitTransforms(
+        js.Pointer<js.TJobThread>.fromAddress(3),
+        js.Pointer<js.TTransformManager>.fromAddress(4),
+        Int32List.fromList([12, 34]),
+        Float64List.fromList(List.generate(32, (i) => i + 1.0)),
+      ),
+      throwsStateError,
+    );
     expect(allocations, isEmpty);
   });
 

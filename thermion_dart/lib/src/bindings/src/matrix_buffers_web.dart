@@ -6,25 +6,22 @@ Future<void> submitTransforms(
   Pointer<TTransformManager> manager,
   Int32List entities,
   Float64List matrices,
-) async {
-  late final Future<void> completion;
-  // The native call snapshots both buffers before returning, so the temporary
-  // Wasm copies are released as soon as it has been issued, not on completion.
-  await <TypedData>[entities, matrices].pass((buffers) {
-    completion = withVoidCallback((id, callback) {
-      TransformManager_setTransformsJobThread(
-        jobThread,
-        manager,
-        buffers[0].address.cast(),
-        buffers[1].address.cast(),
-        entities.length,
-        id,
-        callback,
-      );
-    });
-  });
-  await completion;
-}
+) =>
+    // The native call snapshots both buffers before returning, so passSync
+    // releases the temporary Wasm copies immediately instead of on completion.
+    <TypedData>[entities, matrices].passSync(
+      (buffers) => withVoidCallback((id, callback) {
+        TransformManager_setTransformsJobThread(
+          jobThread,
+          manager,
+          buffers[0].address.cast(),
+          buffers[1].address.cast(),
+          entities.length,
+          id,
+          callback,
+        );
+      }),
+    );
 
 Float64List nativeMatrixStorage(Pointer<TMat4> owner) {
   final data = Mat4_getData(owner);

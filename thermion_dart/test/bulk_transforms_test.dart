@@ -29,6 +29,7 @@ void main() {
       expect(tm.getLocalTransform(b).getTranslation(), Vector3(2, 2, 3));
       expect(tm.hasComponent(missing), isFalse);
       await tm.setTransformsAsync(Int32List(0), Float64List(0));
+      expect(() => tm.setTransformsAsync(Int32List(0), Float64List(16)), throwsArgumentError);
       expect(() => tm.setTransformsAsync(ids, Float64List(63)), throwsArgumentError);
     } finally {
       for (final entity in [a, b, missing]) {
