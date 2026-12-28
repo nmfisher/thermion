@@ -13,3 +13,11 @@ dependencies:
     path: ../../../thermion_dart
   vector_math: ^2.1.4
   web: ^1.0.0
+
+# reactphysics3d_dart 0.1.0 pins the previous native build tools. Both
+# packages run with Thermion's versions. Remove these overrides when the
+# published physics package accepts the same toolchain.
+dependency_overrides:
+  code_assets: ^2.2.0
+  hooks: ^2.0.0
+  native_toolchain_c: ^0.19.6
