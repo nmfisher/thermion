@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert' show json;
 import 'dart:math' as math;
 
+import 'package:thermion_dart/src/frame_profile.dart';
 import 'package:thermion_dart/src/filament/src/implementation/ffi_render_manager.dart';
 
 import '../../../bindings/heap_buffer.dart';
@@ -1291,6 +1292,8 @@ class FFIFilamentApp extends FilamentApp<Pointer> {
 
   @override
   Future<bool?> render({int? frameTimeInNanos}) async {
+    final profiler = profileFrames ? FrameProfiler.of(this) : null;
+    final inputUs = profiler?.consumeInputTimestamp();
     if (_hooks.isNotEmpty) {
       final pass = Object();
       _activeHookPasses.add(pass);
@@ -1300,7 +1303,17 @@ class FFIFilamentApp extends FilamentApp<Pointer> {
         // zone has no token for this pass.
         await runZoned(() async {
           for (final hook in _hooks) {
-            if (_hooks.contains(hook)) await hook();
+            if (!_hooks.contains(hook)) continue;
+            if (profiler == null) {
+              await hook();
+            } else {
+              final startUs = FrameProfiler.nowUs;
+              try {
+                await hook();
+              } finally {
+                profiler.recordHook(hook, FrameProfiler.nowUs - startUs);
+              }
+            }
           }
         }, zoneValues: {this: pass});
       } catch (err) {
@@ -1314,6 +1327,7 @@ class FFIFilamentApp extends FilamentApp<Pointer> {
       }
     }
 
+    if (inputUs != null) profiler!.record('input-to-render-request', FrameProfiler.nowUs - inputUs);
     return await renderManager.render(frameTimeInNanos: frameTimeInNanos) as bool?;
   }
 

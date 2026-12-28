@@ -24,6 +24,8 @@
 
 Uses the Filament PBR engine.
 
+See [Profiling frame time](thermion_dart/FRAME_PROFILING.md) to measure scheduler, hook and native rendering delays.
+
 ### Filament version and custom materials
 
 Use `filamentVersion` to select the matching Filament release when compiling

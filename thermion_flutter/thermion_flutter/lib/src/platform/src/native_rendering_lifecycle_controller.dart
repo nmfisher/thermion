@@ -5,6 +5,8 @@ import 'package:flutter/widgets.dart';
 import 'package:logging/logging.dart';
 import 'package:thermion_dart/thermion_dart.dart';
 // ignore: implementation_imports
+import 'package:thermion_dart/src/frame_profile.dart';
+// ignore: implementation_imports
 import 'package:thermion_dart/src/filament/src/implementation/ffi_filament_app.dart';
 
 import 'frame_scheduler.dart';
@@ -125,6 +127,11 @@ class NativeRenderingLifecycleController with WidgetsBindingObserver {
     if (app == null) return;
 
     final submitted = await app.render(frameTimeInNanos: frameTimeNanos);
+    if (profileFrames && submitted == true) {
+      // The CPU render future has resolved. Texture publication comes next.
+      final elapsedUs = FrameScheduler_steadyClockUs() - frameTimeNanos ~/ 1000;
+      FrameProfiler.of(app).record('vsync-to-render-completion', elapsedUs);
+    }
     if (submitted != false) await _onFrameRendered();
   }
 

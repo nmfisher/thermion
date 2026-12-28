@@ -9,6 +9,8 @@ import 'package:flutter/foundation.dart' show kDebugMode, visibleForTesting;
 import 'package:flutter/scheduler.dart';
 import 'package:logging/logging.dart';
 // ignore: implementation_imports
+import 'package:thermion_dart/src/frame_profile.dart';
+// ignore: implementation_imports
 import 'package:thermion_dart/src/bindings/src/thermion_dart_ffi.g.dart'
     show
         FrameScheduler_finalize,
@@ -217,6 +219,7 @@ class FrameScheduler {
   void stop() {
     ++_sourceGeneration;
     _active = false;
+    if (profileFrames) FrameProfiler.of(this).resetInterval();
     _flutterSynced = false;
     _flutterTargetFps = null;
     _flutterAppliedFpsLimit = 0;
@@ -242,7 +245,10 @@ class FrameScheduler {
     _frameHandler = null;
   }
 
-  void pause() => _paused = true;
+  void pause() {
+    _paused = true;
+    if (profileFrames) FrameProfiler.of(this).resetInterval();
+  }
 
   /// Clear the pause flag. In Flutter-synced mode this must also re-arm the
   /// frame callback: [pause] stops [_handleFlutterFrameTick] from scheduling
@@ -336,13 +342,21 @@ class FrameScheduler {
     final generation = _handlerGeneration;
     _rendering = true;
     _dispatchedFrameCount++;
-    _diagStopwatch
-      ..reset()
-      ..start();
     try {
+      if (profileFrames) {
+        final profiler = FrameProfiler.of(this);
+        profiler.recordFrameDispatch(frameTimeNanos ~/ 1000, _steadyClockUs());
+      }
+      _diagStopwatch
+        ..reset()
+        ..start();
       await handler(frameTimeNanos);
       if (generation != _handlerGeneration) return;
-      final frameMs = _diagStopwatch.elapsedMicroseconds / 1000.0;
+      final elapsedUs = _diagStopwatch.elapsedMicroseconds;
+      if (profileFrames) {
+        FrameProfiler.of(this).record('frame-handler', elapsedUs);
+      }
+      final frameMs = elapsedUs / 1000.0;
       _diagFrameCount++;
       _diagSumFrameMs += frameMs;
       if (frameMs > _diagMaxFrameMs) _diagMaxFrameMs = frameMs;
