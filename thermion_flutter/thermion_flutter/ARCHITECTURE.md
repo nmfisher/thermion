@@ -174,7 +174,7 @@ On web this means:
 
 ### Diagnostics
 
-`_onFrame` wraps each frame in a `Stopwatch` and logs `[DART] 120-frame avg/max/jank/drop` at 120-frame intervals. A frame > 20ms counts as jank; a vsync that arrives while `_rendering` is still `true` counts as a drop. In port mode (debug), port transit latency is measured separately and logged when it exceeds 2ms.
+`FrameScheduler` measures each handler with a stopwatch and logs a summary every 120 completed handlers. A handler counts as slow when its duration exceeds one period at the lower of the display refresh rate and the requested FPS cap. An unknown display rate defaults to 60 Hz. For example, a 120 Hz display allows 8.33 ms uncapped or 33.33 ms at a 30 FPS cap. The warning measures handler duration only. A tick that arrives while a handler is still running counts as a drop. In port mode (debug), port transit latency is measured separately and logged when it exceeds 2ms.
 
 ## Linux
 

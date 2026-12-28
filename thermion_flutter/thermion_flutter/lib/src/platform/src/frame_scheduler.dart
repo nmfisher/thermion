@@ -3,6 +3,7 @@ import 'dart:developer' show Timeline;
 import 'dart:ffi' as ffi;
 import 'dart:io';
 import 'dart:isolate';
+import 'dart:ui' show PlatformDispatcher;
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show kDebugMode, visibleForTesting;
@@ -20,6 +21,14 @@ import 'package:thermion_dart/src/bindings/src/thermion_dart_ffi.g.dart'
         FrameScheduler_initDartApi,
         FrameScheduler_startWithPort,
         FrameScheduler_steadyClockUs;
+
+/// Handler time available at the slower of the display rate and the FPS cap.
+/// An unknown display rate falls back to 60 Hz. A nonpositive cap means uncapped.
+int frameBudgetUs(double displayHz, int targetFps) {
+  final hz = displayHz.isFinite && displayHz > 0 ? displayHz : 60.0;
+  final effectiveFps = targetFps > 0 ? math.min(hz, targetFps) : hz;
+  return (1000000 / effectiveFps).round();
+}
 
 /// Dispatches a frame handler from platform timing ticks via one of three
 /// modes:
@@ -105,7 +114,7 @@ class FrameScheduler {
   );
   static bool _shutdownStopAttached = false;
 
-  int Function()? _flutterTargetFps;
+  int Function()? _targetFps;
   int _flutterAppliedFpsLimit = 0;
   int _nextFlutterFrameUs = 0;
   int _lastFlutterFrameUs = 0;
@@ -153,9 +162,13 @@ class FrameScheduler {
   /// Idempotent: a no-op if already active. Guards against a rapid
   /// pause→resume (or an in-flight [start]) double-registering the
   /// callback/port and double-starting the native scheduler.
-  Future<void> start() async {
+  ///
+  /// [targetFps] supplies the current cap for slow-handler warnings. Native
+  /// frame admission remains the responsibility of the frame source.
+  Future<void> start({int Function()? targetFps}) async {
     if (_active) return;
     _active = true;
+    _targetFps = targetFps;
     final generation = ++_sourceGeneration;
     if (!_shutdownStopAttached) {
       // Attach once to a static root so the finalizer only runs at isolate-
@@ -193,7 +206,7 @@ class FrameScheduler {
     if (_active) return;
     _active = true;
     _flutterSynced = true;
-    _flutterTargetFps = targetFps;
+    _targetFps = targetFps;
     _lastFlutterFrameUs = 0;
     _flutterAppliedFpsLimit = 0;
     _nextFlutterFrameUs = 0;
@@ -221,7 +234,7 @@ class FrameScheduler {
     _active = false;
     if (profileFrames) FrameProfiler.of(this).resetInterval();
     _flutterSynced = false;
-    _flutterTargetFps = null;
+    _targetFps = null;
     _flutterAppliedFpsLimit = 0;
     _nextFlutterFrameUs = 0;
 
@@ -360,10 +373,14 @@ class FrameScheduler {
       _diagFrameCount++;
       _diagSumFrameMs += frameMs;
       if (frameMs > _diagMaxFrameMs) _diagMaxFrameMs = frameMs;
-      if (frameMs > 20.0) {
+      final displayHz =
+          PlatformDispatcher.instance.implicitView?.display.refreshRate ?? 60.0;
+      final budgetUs = frameBudgetUs(displayHz, _targetFps?.call() ?? 0);
+      if (frameMs > budgetUs / 1000) {
         _diagJankCount++;
         _logger.warning(
-          '#$_diagFrameCount JANK renderFrame=${frameMs.toStringAsFixed(1)}ms',
+          '#$_diagFrameCount JANK renderFrame=${frameMs.toStringAsFixed(1)}ms '
+          'budget=${(budgetUs / 1000).toStringAsFixed(1)}ms',
         );
       }
       if (_diagFrameCount % 120 == 0) {
@@ -424,7 +441,7 @@ class FrameScheduler {
   /// sources. The deadline advances only when a frame can actually run, so a
   /// slow render does not consume future frame slots while it is in flight.
   bool _admitFlutterTickAtTargetFps(Duration timeStamp) {
-    final fps = _flutterTargetFps?.call() ?? 0;
+    final fps = _targetFps?.call() ?? 0;
     if (fps <= 0) {
       _flutterAppliedFpsLimit = 0;
       _nextFlutterFrameUs = 0;

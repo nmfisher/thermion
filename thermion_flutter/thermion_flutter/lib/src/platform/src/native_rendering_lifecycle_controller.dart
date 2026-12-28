@@ -52,7 +52,7 @@ class NativeRenderingLifecycleController with WidgetsBindingObserver {
     if (Platform.isLinux) {
       await _startFlutterSynced();
     } else {
-      await FrameScheduler.instance.start();
+      await FrameScheduler.instance.start(targetFps: _targetFps);
     }
 
     WidgetsBinding.instance.addObserver(this);
@@ -113,12 +113,13 @@ class NativeRenderingLifecycleController with WidgetsBindingObserver {
     }
   }
 
-  Future<void> _startFlutterSynced() async {
-    final app = FilamentApp.instance as FFIFilamentApp;
-    await FrameScheduler.instance.startFlutterSynced(
-      targetFps: () => app.targetFramerate,
-    );
+  static int _targetFps() {
+    final app = FilamentApp.instance;
+    return app is FFIFilamentApp ? app.targetFramerate : 0;
   }
+
+  Future<void> _startFlutterSynced() =>
+      FrameScheduler.instance.startFlutterSynced(targetFps: _targetFps);
 
   /// Publish all live textures only after a submitted pass. Implementations
   /// that return no result retain their existing publication behavior.
@@ -155,7 +156,7 @@ class NativeRenderingLifecycleController with WidgetsBindingObserver {
     if (Platform.isLinux) {
       resumeRenderingIfReady();
     } else {
-      await FrameScheduler.instance.start();
+      await FrameScheduler.instance.start(targetFps: _targetFps);
       if (_shouldPauseRendering) {
         FrameScheduler.instance.pause();
       } else {
