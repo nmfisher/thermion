@@ -2207,8 +2207,9 @@ class FFIFilamentApp extends FilamentApp<Pointer> {
   }
 
   @override
-  Future<bool> isTextureFormatSupported(TextureFormat format) =>
-      withBoolCallback((cb) => Texture_isFormatSupportedJobThread(jobThreadHandle, engine, format.index, cb));
+  Future<bool> isTextureFormatSupported(TextureFormat format) => withBoolCallback(
+    (requestId, cb) => Texture_isFormatSupportedJobThread(jobThreadHandle, engine, format.index, requestId, cb),
+  );
 
   //
   Future<Texture> loadKtx2(Uint8List data) async {
