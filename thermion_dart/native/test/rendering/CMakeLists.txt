@@ -70,11 +70,13 @@ endif()
 
 # The plugin registry test is built from source: Plugin.hpp includes Filament
 # headers, but nothing is linked against Filament or the Thermion library.
+# Filament v1.82.0+ headers use C++20 designated initializers, which MSVC
+# rejects under C++17, so Filament-header test targets require C++20.
 if(FILAMENT_TEST_INCLUDE_DIR)
     add_executable(plugin_registry_test
         plugin_registry_test.cpp
         ../../src/PluginRegistry.cpp)
-    target_compile_features(plugin_registry_test PRIVATE cxx_std_17)
+    target_compile_features(plugin_registry_test PRIVATE cxx_std_20)
     target_include_directories(plugin_registry_test PRIVATE
         ../../include "${FILAMENT_TEST_INCLUDE_DIR}")
     add_test(NAME plugin_registry COMMAND plugin_registry_test)
@@ -102,7 +104,7 @@ if(FILAMENT_TEST_INCLUDE_DIR)
         ../../src/c_api/transform_pipeline/TMovementIntentExecutor.cpp
         ../../src/PluginRegistry.cpp
         ../../src/rendering/NativeJobThread.cpp)
-    target_compile_features(input_pipeline_time_test PRIVATE cxx_std_17)
+    target_compile_features(input_pipeline_time_test PRIVATE cxx_std_20)
     target_include_directories(input_pipeline_time_test PRIVATE
         ../../include "${FILAMENT_TEST_INCLUDE_DIR}")
     target_link_libraries(input_pipeline_time_test PRIVATE Threads::Threads)
@@ -134,7 +136,7 @@ if(THERMION_TEST_LIBRARY AND FILAMENT_TEST_INCLUDE_DIR)
     endif()
 
     add_executable(job_thread_handle_test job_thread_handle_test.cpp)
-    target_compile_features(job_thread_handle_test PRIVATE cxx_std_17)
+    target_compile_features(job_thread_handle_test PRIVATE cxx_std_20)
     target_include_directories(job_thread_handle_test PRIVATE
         ../../include "${FILAMENT_TEST_INCLUDE_DIR}")
     if(WIN32)
@@ -159,7 +161,7 @@ if(THERMION_TEST_LIBRARY AND FILAMENT_TEST_INCLUDE_DIR)
             render_control_test.cpp
             ../../src/rendering/RenderManager.cpp
             ../../src/PluginRegistry.cpp)
-        target_compile_features(render_control_test PRIVATE cxx_std_17)
+        target_compile_features(render_control_test PRIVATE cxx_std_20)
         target_include_directories(render_control_test PRIVATE
             ../../include "${FILAMENT_TEST_INCLUDE_DIR}")
         target_link_libraries(render_control_test PRIVATE

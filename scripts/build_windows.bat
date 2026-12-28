@@ -111,8 +111,8 @@ call git apply "%SCRIPT_DIR%filament-smolv-combined.patch" || exit /b 1
 REM Build matp (the material parser behind matc) into the runtime archives and
 REM install its include-resolution headers, for runtime material compilation.
 call git apply "%SCRIPT_DIR%filament-matp-runtime.patch" || exit /b 1
-REM Give MSVC unambiguous instance comparisons in Filament v1.81.0.
-if "%FILAMENT_VERSION%"=="v1.81.0" (
+REM Give MSVC unambiguous instance comparisons in the affected Filament releases.
+for %%V in (v1.81.0 v1.82.0) do if "%FILAMENT_VERSION%"=="%%V" (
   call git apply "%SCRIPT_DIR%filament-msvc-transform-instance.patch" || exit /b 1
 )
 REM The shipped compiler needs WebGPU for app materials. Build only the
