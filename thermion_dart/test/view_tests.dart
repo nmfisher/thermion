@@ -2849,9 +2849,9 @@ List<bool> _matchingMask(Uint8List rgbaFloatBytes, bool Function(double r, doubl
 
 //       final renderer = FilamentApp.instance!.renderer;
 
-//       final beginFrame = await withBoolCallback((cb) {
+//       final beginFrame = await withBoolCallback((requestId, cb) {
 //         Renderer_beginFrameJobThread((FilamentApp.instance! as FFIFilamentApp).jobThreadHandle,
-//             renderer, swapChain.getNativeHandle(), 0.toBigInt, cb);
+//             renderer, swapChain.getNativeHandle(), 0.toBigInt, requestId, cb);
 //       });
 //       await withVoidCallback((requestId, cb) {
 //         Renderer_renderJobThread((FilamentApp.instance! as FFIFilamentApp).jobThreadHandle,

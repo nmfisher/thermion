@@ -33,11 +33,12 @@ Future<Uint8List> _readRenderTargetRgba8(
   var began = false;
   for (int attempt = 0; attempt < 5; attempt++) {
     began = await withBoolCallback(
-      (cb) => Renderer_beginFrameJobThread(
+      (requestId, cb) => Renderer_beginFrameJobThread(
         app.jobThreadHandle,
         app.renderer,
         swapChain.getNativeHandle(),
         (attempt + 1).toBigInt,
+        requestId,
         cb,
       ),
     );

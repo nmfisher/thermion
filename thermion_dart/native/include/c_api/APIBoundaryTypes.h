@@ -9,8 +9,11 @@ extern "C"
 
 #include <stddef.h>
 #include <stdint.h>
+#include <stdbool.h>
 
 	typedef void (*VoidCallback)(int32_t requestId);
+	// Echo the caller's request ID exactly once, including failure results.
+	typedef void (*BoolCallback)(uint32_t requestId, bool result);
 	
 	typedef int32_t EntityId;
 	typedef struct TMat4 TMat4;

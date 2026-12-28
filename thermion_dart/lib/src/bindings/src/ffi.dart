@@ -131,14 +131,10 @@ Future<void> withVoidCallback(Function(int, Pointer<NativeFunction<Void Function
 
 final _boolCallbackRegistry = CallbackRegistry.boolCallbacks();
 
-/// Waits for one native bool result that native code routes back by
-/// request ID through a single long-lived listener, so a per-frame caller
-/// does not allocate a [NativeCallable] on every call. [dispatch] must
-/// deliver exactly one result or throw before native code accepts the
-/// callback.
-Future<bool> withRegisteredBoolCallback(
-  Function(int requestId, Pointer<NativeFunction<Void Function(Uint32, Bool)>>) dispatch,
-) => _boolCallbackRegistry.invoke(dispatch);
+/// Reuses one listener for boolean results. Native code must echo the
+/// request ID exactly once, even when the operation returns false.
+Future<bool> withBoolCallback(void Function(int requestId, BoolCallback callback) dispatch) =>
+    _boolCallbackRegistry.invoke(dispatch);
 
 Future<Pointer<T>> withPointerCallback<T extends NativeType>(
   Function(Pointer<NativeFunction<Void Function(Pointer<T>)>>) func,
@@ -166,25 +162,6 @@ Future<int> withSizeCallback(void Function(Pointer<NativeFunction<Void Function(
   final nativeCallable = NativeCallable<Void Function(ffi.Size)>.listener(callback);
   try {
     operation(nativeCallable.nativeFunction);
-    return await completer.future;
-  } finally {
-    nativeCallable.close();
-  }
-}
-
-/// Waits for one native bool result and closes the callback on completion.
-/// [func] must deliver exactly one result or throw before native code
-/// accepts the callback. Callers that run once per frame should route through
-/// [withRegisteredBoolCallback] instead of allocating a listener per call.
-Future<bool> withBoolCallback(Function(Pointer<NativeFunction<Void Function(Bool)>>) func) async {
-  final completer = Completer<bool>();
-  // ignore: prefer_function_declarations_over_variables
-  void Function(bool) callback = (bool result) {
-    completer.complete(result);
-  };
-  final nativeCallable = NativeCallable<Void Function(Bool)>.listener(callback);
-  try {
-    func.call(nativeCallable.nativeFunction);
     return await completer.future;
   } finally {
     nativeCallable.close();

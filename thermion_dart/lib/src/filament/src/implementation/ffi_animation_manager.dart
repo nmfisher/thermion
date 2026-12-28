@@ -417,10 +417,11 @@ class FFIAnimationManager extends AnimationManager<Pointer<TAnimationManager>> {
     }
 
     return await withBoolCallback(
-      (cb) => AnimationManager_updateBoneMatricesJobThread(
+      (requestId, cb) => AnimationManager_updateBoneMatricesJobThread(
         app.jobThreadHandle,
         animationManager,
         asset.getNativeHandle(),
+        requestId,
         cb,
       ),
     );

@@ -135,11 +135,12 @@ class ThermionViewerFFI extends ThermionViewer {
     }
     for (final swapChain in swapChains) {
       await withBoolCallback(
-        (cb) => Renderer_beginFrameJobThread(
+        (requestId, cb) => Renderer_beginFrameJobThread(
           _app.jobThreadHandle,
           _app.renderer,
           swapChain.getNativeHandle(),
           0.toBigInt,
+          requestId,
           cb,
         ),
       );

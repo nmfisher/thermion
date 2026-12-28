@@ -934,7 +934,8 @@ class FFIView extends View<Pointer<TView>> {
   @override
   Future<bool> isScreenSpaceRefractionEnabled() async {
     return withBoolCallback(
-      (cb) => View_isScreenSpaceRefractionEnabledJobThread(_app.jobThreadHandle, getNativeHandle(), cb),
+      (requestId, cb) =>
+          View_isScreenSpaceRefractionEnabledJobThread(_app.jobThreadHandle, getNativeHandle(), requestId, cb),
     );
   }
 

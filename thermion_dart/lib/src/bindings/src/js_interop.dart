@@ -87,10 +87,6 @@ Future<void> withVoidCallback(Function(int, Pointer<NativeFunction<Void Function
   await completer.future;
 }
 
-/// Native render jobs report submission. Web uses the void entry point.
-Future<bool> withRegisteredBoolCallback(Function(int, Pointer<NativeFunction<void Function(int, bool)>>) dispatch) =>
-    throw UnsupportedError('Web rendering does not report frame submission.');
-
 Future<Pointer<T>> withPointerCallback<T extends NativeType>(
   Function(Pointer<NativeFunction<Void Function(Pointer<T>)>>) func,
 ) async {
@@ -126,22 +122,34 @@ Future<int> withSizeCallback(void Function(Pointer<NativeFunction<Void Function(
   }
 }
 
-Future<bool> withBoolCallback(Function(Pointer<NativeFunction<Void Function(Bool)>>) func) async {
-  final completer = Completer<bool>();
-  // ignore: prefer_function_declarations_over_variables
-  void Function(int) callback = (int result) {
-    completer.complete(result == 1);
-  };
+int _nextBoolRequestId = 0;
+final _boolRequests = <int, Completer<bool>>{};
 
-  final onComplete_interopFnPtr = callback.addFunction();
+// Emscripten passes both arguments as i32 values. Convert the result at
+// the JS boundary and keep the function table entry for all requests.
+void _completeBool(int requestId, int result) {
+  _boolRequests.remove(requestId)?.complete(result != 0);
+}
 
-  try {
-    func.call(onComplete_interopFnPtr.cast());
+final BoolCallback _boolCallbackPtr = addFunction<BoolCallbackFunction>(_completeBool.toJS, 'vii');
 
-    return await completer.future;
-  } finally {
-    onComplete_interopFnPtr.dispose();
+/// Dispatches boolean jobs through a shared callback, as on native.
+Future<bool> withBoolCallback(void Function(int requestId, BoolCallback callback) dispatch) async {
+  // Use the nonnegative signed i32 range, skipping IDs still in flight.
+  while (_boolRequests.containsKey(_nextBoolRequestId)) {
+    _nextBoolRequestId = (_nextBoolRequestId + 1) & 0x7fffffff;
   }
+  final requestId = _nextBoolRequestId;
+  _nextBoolRequestId = (requestId + 1) & 0x7fffffff;
+  final completer = Completer<bool>();
+  _boolRequests[requestId] = completer;
+  try {
+    dispatch(requestId, _boolCallbackPtr);
+  } catch (_) {
+    _boolRequests.remove(requestId);
+    rethrow;
+  }
+  return completer.future;
 }
 
 Future<double> withFloatCallback(void Function(Pointer<NativeFunction<void Function(double)>>) func) async {

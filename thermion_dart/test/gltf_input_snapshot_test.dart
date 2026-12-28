@@ -66,7 +66,8 @@ void main() {
       );
       expect(
         await withBoolCallback(
-          (cb) => GltfResourceLoader_loadResourcesJobThread(app.jobThreadHandle, resourceLoader, asset, cb),
+          (requestId, cb) =>
+              GltfResourceLoader_loadResourcesJobThread(app.jobThreadHandle, resourceLoader, asset, requestId, cb),
         ),
         isTrue,
       );

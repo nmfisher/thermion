@@ -414,9 +414,7 @@ class FFIRenderManager extends RenderManager<Pointer<TRenderManager>> {
   Future<bool?> render({int? frameTimeInNanos}) async {
     final timestamp = frameTimeInNanos ?? FrameScheduler_steadyClockUs().toInt() * 1000;
     if (!FILAMENT_WASM) {
-      // Runs once per frame: route the result through one long-lived
-      // listener instead of allocating a NativeCallable per pass.
-      return withRegisteredBoolCallback((requestId, callback) {
+      return withBoolCallback((requestId, callback) {
         RenderManager_renderWithSubmissionResultJobThread(
           app.jobThreadHandle,
           pointer,
