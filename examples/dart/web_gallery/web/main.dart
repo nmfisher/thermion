@@ -133,6 +133,9 @@ Future<void> _boot() async {
   } else if (effectSliders.isNotEmpty) {
     installGameEffectControls(switch (exampleName) {
       'rain_glass' => 'Rain-streaked glass',
+      'water' => 'Ocean waves',
+      'wetness' => 'Rain and puddles',
+      'crystal_ice' => 'Crystal ice',
       'fog_light_shafts' => 'Fog and light shafts',
       'tornado' => 'Tornado',
       'sandstorm' => 'Sandstorm',

@@ -98,6 +98,31 @@ abstract class RenderableManager<T> extends NativeHandle<T> {
   int getPrimitiveCount(ThermionEntity entity);
 
   // ============================================================================
+  // Instancing
+  // ============================================================================
+
+  /// Returns the current number of draw instances for [entity], or `0` if
+  /// [entity] has no renderable component.
+  Future<int> getInstanceCount(ThermionEntity entity);
+
+  /// Changes the number of draw instances of [entity] at runtime without
+  /// rebuilding the renderable.
+  ///
+  /// Setting [instanceCount] to `0` skips drawing in all passes (including
+  /// shadow passes) while leaving the renderable component, materials, layer
+  /// mask, bounding box, and buffers untouched.
+  ///
+  /// Throws an [ArgumentError] if [instanceCount] is negative or exceeds
+  /// `32767` (Filament's maximum for manual instancing).
+  ///
+  /// For renderables built with an [InstanceBuffer], callers are responsible
+  /// for ensuring [instanceCount] does not exceed either the buffer's
+  /// [InstanceBuffer.instanceCount] or [FilamentApp.getMaxAutomaticInstances];
+  /// exceeding the buffer's capacity triggers a fatal Filament precondition
+  /// panic (`utils::PreConditionPanic`).
+  Future<void> setInstanceCount(ThermionEntity entity, int instanceCount);
+
+  // ============================================================================
   // Bounding box management
   // ============================================================================
 

@@ -5,7 +5,7 @@ description: >
   loadGltf and loadGltfFromBuffer parameters (addToScene, initialInstances,
   releaseSourceData, requiredGeometryCapabilities, resourceUri), the ThermionAsset API
   (entity, child-entity queries, bounding boxes, transformToUnitCube,
-  createInstance/getInstance for GPU instancing), scene add/remove, visibility
+  createInstance/getInstance for glTF instancing), scene add/remove, visibility
   layers, and destroyAsset/destroyAssets. Use when loading 3d models, spawning
   copies or instances, traversing an asset's entities, or freeing assets.
   Triggers: load gltf, load glb, load model, ThermionAsset, instances,
@@ -30,21 +30,20 @@ Key parameters:
 final asset = await viewer.loadGltf(
   'assets/scene.gltf',
   addToScene: true,          // add renderables to the scene immediately
-  initialInstances: 4,       // pre-allocate N GPU instances (>= 1)
+  initialInstances: 4,       // pre-allocate N glTF instances (>= 1)
   releaseSourceData: false,  // true: no further createInstance calls possible
-  requiredGeometryCapabilities: const {},  // e.g. {SceneAssetGeometryCapability.barycentrics}:
-                                           //   unwelded vertices with barycentrics, enabling
-                                           //   free material swapping (wireframe, flat shading,
-                                           //   stencil highlights). ~3x vertex memory.
+  requiredGeometryCapabilities: const {},  // request extra attributes only as needed
   resourceUri: null,         // for .gltf: where relative resources live
-                             //      (defaults to the .gltf file's own URI)
+                             //      (defaults to the .gltf file's directory)
 );
 ```
 
-URI schemes: **`file://` always works**; **`asset://`** (and plain paths, which
-are treated as asset paths) only inside a Flutter application. `.glb` is
-self-contained; `.gltf` resolves its `.bin`/textures relative to its own URI
-unless you pass `resourceUri`.
+`loadGltf` delegates paths to the app’s resource loader. Flutter uses bundled
+asset paths. Pure Dart can use plain paths or URIs handled by `loadResource`.
+Keep the directory tree for external buffers and images. When loading bytes
+with external files pass `resourceUri: 'assets/model/'` including the trailing
+slash. For a resource failure, log resolved paths and byte counts and compare
+with a self-contained GLB. Test both decoding and rendering on the target.
 
 From an in-memory buffer:
 
@@ -67,7 +66,7 @@ final children = await asset.getChildEntities();   // all child entities
 final hasIt = await asset.containsChild(someEntity);
 
 final Aabb3 bounds = await asset.getBoundingBox();
-await asset.transformToUnitCube();                 // normalize to a 1x1x1 cube at the origin
+await asset.transformToUnitCube();                 // center and scale largest dimension to 2
 ```
 
 Gotcha: `asset.transformToUnitCube()` reads the root entity's bounds, which can
@@ -80,9 +79,10 @@ viewer.app.transformManager.transformToUnitCube(
 );
 ```
 
-## GPU instancing
+## glTF instancing
 
-Efficient copies of the same asset, driven by the GPU:
+Instances share asset data and have independent transforms. Verify draw calls
+in a profiler. Each primitive and render pass can still cost a draw.
 
 ```dart
 final asset = await viewer.loadGltf('assets/rock.glb', initialInstances: 100);
@@ -98,7 +98,7 @@ for (var i = 0; i < 100; i++) {
   `await asset.createInstance()`, then `asset.getInstanceCount()` /
   `asset.getInstances()`.
 - With exactly one instance, the parent asset and its instance are
-  interchangeable.
+  often interchangeable. Prefer explicit instance handles for animation.
 
 ## Scene membership & visibility
 
@@ -117,11 +117,12 @@ await viewer.setLayerVisibility(VisibilityLayers.LAYER_1, false);
 await viewer.destroyAsset(asset);  // destroys asset + instances
                                   // (NOT manually created material instances —
                                   // destroy those yourself)
-await viewer.destroyAssets();      // destroys all renderable entities incl. cameras
+await viewer.destroyAssets();      // all assets tracked by this viewer
 ```
 
-After `destroyAssets()`, **every** `ThermionEntity` handle is invalid — discard
-all references immediately.
+Discard handles, pick maps and animation callbacks for destroyed owners and
+their instances. Separately owned resources such as cameras have independent
+lifetimes. Detach them before destruction.
 
 ## Gotchas
 
@@ -129,15 +130,18 @@ all references immediately.
   `camera.lookAt(Vector3(3, 3, 3))` after loading.
 - `releaseSourceData: true` (at load or via `asset.releaseSourceData()`) frees
   the CPU-side glTF copy but permanently disables `createInstance`.
-- `requiredGeometryCapabilities: {SceneAssetGeometryCapability.barycentrics}`
-  is required for later wireframe/flat-shading swaps and stencil highlights
-  (`setFlatShading`/`setStencilHighlight` throw without it); it costs ~3x
-  vertex memory but preserves animations, skeletons, and instancing.
+- For wireframes request `SceneAssetGeometryCapability.barycentrics` at load.
+  For flat shading request `SceneAssetGeometryCapability.uniqueTriangleCorners`
+  and verify `asset.supportsFlatShading`. Splitting shared vertices increases
+  memory according to mesh topology. Silhouette outlines need the `silhouette`
+  and `edge_outline` helpers, with no geometry rebuild.
+- `setTransform` replaces normalization. Save the normalized local matrix and
+  compose placement with it. Inspect the resulting bounds before framing.
 
 ## References
 
 - `references/dart-instancing.dart` — complete pure-Dart program loading one
-  cube as four GPU instances.
+  cube as four glTF instances.
 - `references/flutter-load-destroy.dart` — Flutter load/unload lifecycle with
   correct teardown order.
 

@@ -18,6 +18,9 @@ class FFICamera extends Camera<Pointer<TCamera>> {
   final FFIFilamentApp _app;
 
   FFICamera(this.camera, this._app) {
+    if (camera == nullptr) {
+      throw ArgumentError.value(camera, 'camera', 'must be a non-null native pointer');
+    }
     _entity = Camera_getEntity(camera);
   }
 
@@ -51,6 +54,9 @@ class FFICamera extends Camera<Pointer<TCamera>> {
     if (far.isNegative || far == 0) {
       throw FormatException('far must be positive, but was $far.');
     }
+    if (far <= near) {
+      throw FormatException('far ($far) must be greater than near ($near).');
+    }
     if (aspect.isNaN) {
       throw FormatException('aspect must not be NaN, but was $aspect.');
     }
@@ -83,6 +89,9 @@ class FFICamera extends Camera<Pointer<TCamera>> {
     }
     if (far.isNegative || far == 0) {
       throw FormatException('far must be positive, but was $far.');
+    }
+    if (far <= near) {
+      throw FormatException('far ($far) must be greater than near ($near).');
     }
     if (aspect.isNaN) {
       throw FormatException('aspect must not be NaN, but was $aspect.');

@@ -19,8 +19,35 @@ Earlier entries are consolidated. [Original detailed history](https://github.com
 
 - `RenderableBuilder.instances(count)` now throws an `ArgumentError` for a count
   below 1, where Filament clamped 0 to 1 and a negative to the maximum.
+- `Camera.setProjectionFromHorizontalFieldOfView` and
+  `setProjectionFromVerticalFieldOfView` now throw a `FormatException` when
+  `far` is not greater than `near`, instead of passing the planes to Filament's
+  native precondition check.
+- `View.getCamera()` now returns `Future<Camera?>`, which is null when the view
+  has no camera attached. Previously it wrapped a dangling native reference.
+  `ThermionViewer.getActiveCamera()` still returns `Future<Camera>` and throws a
+  `StateError` when no camera is attached.
 
 ### Added
+
+#### Coalesced camera input and inversion options
+
+`OrbitInputHandlerDelegate` and `FreeFlightInputHandlerDelegateV2` now coalesce
+pointer, touch, and scroll deltas and apply them once at the start of the next
+frame on the view's active camera (direct `OrbitInputHandlerDelegate(view)`
+construction without an `app` retains immediate updates). `InputSensitivityOptions`
+adds opt-in `invertY`, `invertPinch`, and `invertZoom` flags (all `false` by
+default).
+
+#### Per-camera resize policies
+
+`ThermionViewer.setCameraResizePolicy(camera, policy)` configures how
+`setViewport` (and `ThermionWidget` layout changes) updates each camera's
+projection: `preserveVertical` (default), `preserveHorizontal`, `fixed`, or
+`custom((camera, width, height) => ...)`. The default policy now preserves
+orthographic projections (scaling horizontal bounds to match the aspect ratio)
+and leaves asymmetric or custom projection matrices untouched instead of
+overwriting them with a perspective lens.
 
 #### Instance buffers for renderables
 
@@ -49,6 +76,13 @@ picture-in-picture tiles and side-by-side layouts; `setViewport(width, height)`
 returns the view to the full canvas. This goes through a new native job-thread
 function (`View_setViewportRectJobThread`), so web apps need a web engine built
 from this change or later: the published engine does not contain it.
+
+### Fixed
+
+- Fixed a camera jump in `OrbitInputHandlerDelegate` when lifting a second finger
+  during pinch-to-zoom, clamped `_radius` to `[minZoomDistance, maxZoomDistance]`
+  to prevent zoom dead-zone debt, and ignored degenerate (`<= 0.01` / non-finite)
+  pinch scales.
 
 ### Known issues
 

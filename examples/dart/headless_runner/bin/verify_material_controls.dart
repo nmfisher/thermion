@@ -18,8 +18,15 @@ Future<void> main(List<String> args) async {
   const supported = {
     ...speedChecks,
     'game_effects_volumetric_clouds',
+    'game_effects_water',
+    'game_effects_wetness',
+    'game_effects_crystal_ice',
     'game_effects_windblown_grass',
     'game_effects_stained_glass',
+    'game_effects_car_paint',
+    'game_effects_ferrofluid',
+    'game_effects_invisibility_cloak',
+    'game_effects_subsurface',
     'game_effects_procedural_galaxy',
     'game_effects_bioluminescent_ocean',
     'game_effects_cel_shading',
@@ -164,6 +171,13 @@ Future<void> main(List<String> args) async {
     await set('Film refractive index', 2.4);
     unchanged(bare, await frame(time, 'zero_thickness_high_ior'),
         'Zero-thickness film invariance');
+  } else if (name.endsWith('invisibility_cloak')) {
+    final solid = await frame(1.0, 'solid');
+    final cloaked = await frame(3.55, 'cloaked');
+    final transition = await frame(0.0, 'transition');
+    changed(solid, cloaked, 'Cloak sweep');
+    changed(solid, transition, 'Cloak activation');
+    changed(cloaked, transition, 'Cloak deactivation');
   } else {
     if (effectSliders.isEmpty) throw StateError('No controls for $name');
     for (final (i, slider) in effectSliders.indexed) {
@@ -172,6 +186,44 @@ Future<void> main(List<String> args) async {
       await slider.setValue(slider.max);
       changed(low, await frame(time, 'max_$i'), slider.label);
       await slider.setValue(slider.initialValue);
+    }
+    if (name.endsWith('volumetric_clouds')) {
+      await set('Cloud cover', 0);
+      unchanged(await frame(time, 'clear'), await frame(later, 'clear_later'),
+          'Cloudless sky');
+      await reset();
+    }
+    if (name.endsWith('_water')) {
+      await set('Wave height', 0);
+      final calm = await frame(time, 'calm');
+      await set('Whitecaps', 0);
+      unchanged(calm, await frame(time, 'calm_no_foam'), 'Calm sea');
+      await reset();
+    }
+    if (name.endsWith('wetness')) {
+      await set('Rainfall', 0);
+      final still = await frame(time, 'still');
+      unchanged(still, await frame(later, 'still_later'), 'Still puddles');
+      await set('Ground wetness', 0);
+      final dry = await frame(time, 'dry');
+      changed(still, dry, 'Standing water');
+      await set('Rainfall', 1);
+      unchanged(dry, await frame(time, 'dry_rain'), 'Dry ground');
+      await reset();
+    }
+    if (name.endsWith('ferrofluid')) {
+      await set('Magnetic field', 0);
+      final sphere = await frame(time, 'no_field');
+      await set('Spike frequency', 8.4);
+      unchanged(sphere, await frame(time, 'no_field_dense'), 'Zero field');
+      await reset();
+    }
+    if (name.endsWith('car_paint')) {
+      await set('Flake sparkle', 0);
+      final plain = await frame(time, 'plain');
+      await set('Flake density', 32);
+      unchanged(plain, await frame(time, 'plain_coarse'), 'Disabled flakes');
+      await reset();
     }
     if (name.endsWith('interactive_snow')) {
       final trail = activeSnowTrail!;
@@ -198,7 +250,15 @@ Future<void> main(List<String> args) async {
   await frame(time, 'minimum');
   await reset();
   final camera = await viewer.getActiveCamera();
-  if (name.endsWith('aurora') || name.endsWith('nebula')) {
+  if (name.endsWith('car_paint')) {
+    effectCameraUserControlled = true;
+    await camera.lookAt(Vector3(.32, 2.36, 1.6), focus: Vector3(0, .46, 0));
+  } else if (name.endsWith('invisibility_cloak')) {
+    await camera.lookAt(Vector3(-1.2, 0.4, 2.55), focus: Vector3(0, -.2, 0));
+  } else if (name.endsWith('crystal_ice')) {
+    effectCameraUserControlled = true;
+    await camera.lookAt(Vector3(-2.4, 1.4, 2.8), focus: Vector3.zero());
+  } else if (name.endsWith('aurora') || name.endsWith('nebula')) {
     await camera.lookAt(Vector3(0, 1.7, 8), focus: Vector3(3, 20, 12));
   } else {
     await camera.lookAt(Vector3(-4, 2.8, -9), focus: Vector3(0, 1.3, 0));

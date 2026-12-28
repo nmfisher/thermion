@@ -3385,6 +3385,32 @@ external void RenderManager_renderViewJobThread(
   VoidCallback onComplete,
 );
 
+@ffi.Native<ffi.Void Function(ffi.Pointer<TRenderManager>, ffi.Pointer<TView>, ffi.Bool)>(isLeaf: true)
+external void RenderManager_setAutoGenerateMipmaps(
+  ffi.Pointer<TRenderManager> tRenderManager,
+  ffi.Pointer<TView> tView,
+  bool enabled,
+);
+
+@ffi.Native<
+  ffi.Void Function(
+    ffi.Pointer<TJobThread>,
+    ffi.Pointer<TRenderManager>,
+    ffi.Pointer<TView>,
+    ffi.Bool,
+    ffi.Uint32,
+    VoidCallback,
+  )
+>(isLeaf: true)
+external void RenderManager_setAutoGenerateMipmapsJobThread(
+  ffi.Pointer<TJobThread> jobThread,
+  ffi.Pointer<TRenderManager> tRenderManager,
+  ffi.Pointer<TView> tView,
+  bool enabled,
+  int requestId,
+  VoidCallback onComplete,
+);
+
 @ffi.Native<ffi.Void Function(ffi.Pointer<TRenderManager>, ffi.Pointer<TView>, ffi.Pointer<TMaterialInstance>)>(
   isLeaf: true,
 )
@@ -3753,6 +3779,24 @@ external int RenderableManager_getEnabledAttributesAt(
 @ffi.Native<ffi.Bool Function(ffi.Pointer<TRenderableManager>, EntityId)>(isLeaf: true)
 external bool RenderableManager_getFogEnabled(ffi.Pointer<TRenderableManager> tRenderableManager, int entityId);
 
+@ffi.Native<ffi.Size Function(ffi.Pointer<TRenderableManager>, EntityId)>(isLeaf: true)
+external int RenderableManager_getInstanceCount(ffi.Pointer<TRenderableManager> tRenderableManager, int entityId);
+
+@ffi.Native<
+  ffi.Void Function(
+    ffi.Pointer<TJobThread>,
+    ffi.Pointer<TRenderableManager>,
+    EntityId,
+    ffi.Pointer<ffi.NativeFunction<ffi.Void Function(ffi.Size)>>,
+  )
+>(isLeaf: true)
+external void RenderableManager_getInstanceCountJobThread(
+  ffi.Pointer<TJobThread> jobThread,
+  ffi.Pointer<TRenderableManager> tRenderableManager,
+  int entityId,
+  ffi.Pointer<ffi.NativeFunction<ffi.Void Function(ffi.Size)>> callback,
+);
+
 @ffi.Native<ffi.Uint8 Function(ffi.Pointer<TRenderableManager>, EntityId)>(isLeaf: true)
 external int RenderableManager_getLayerMask(ffi.Pointer<TRenderableManager> tRenderableManager, int entityId);
 
@@ -3973,6 +4017,32 @@ external void RenderableManager_setGlobalBlendOrderEnabledAt(
   int entityId,
   int primitiveIndex,
   bool enabled,
+);
+
+@ffi.Native<ffi.Void Function(ffi.Pointer<TRenderableManager>, EntityId, ffi.Size)>(isLeaf: true)
+external void RenderableManager_setInstanceCount(
+  ffi.Pointer<TRenderableManager> tRenderableManager,
+  int entityId,
+  int instanceCount,
+);
+
+@ffi.Native<
+  ffi.Void Function(
+    ffi.Pointer<TJobThread>,
+    ffi.Pointer<TRenderableManager>,
+    EntityId,
+    ffi.Size,
+    ffi.Uint32,
+    VoidCallback,
+  )
+>(isLeaf: true)
+external void RenderableManager_setInstanceCountJobThread(
+  ffi.Pointer<TJobThread> jobThread,
+  ffi.Pointer<TRenderableManager> tRenderableManager,
+  int entityId,
+  int instanceCount,
+  int requestId,
+  VoidCallback onComplete,
 );
 
 @ffi.Native<ffi.Void Function(ffi.Pointer<TRenderableManager>, EntityId, ffi.Uint8, ffi.Uint8)>(isLeaf: true)

@@ -25,6 +25,29 @@ namespace thermion
             return renderableManager->getPrimitiveCount(renderableInstance);
         }
 
+        EMSCRIPTEN_KEEPALIVE size_t RenderableManager_getInstanceCount(TRenderableManager *tRenderableManager, EntityId entityId) {
+            THERMION_ENGINE_API_GUARD;
+            auto *renderableManager = reinterpret_cast<filament::RenderableManager *>(tRenderableManager);
+            const auto &entity = utils::Entity::import(entityId);
+            auto renderableInstance = renderableManager->getInstance(entity);
+            if(!renderableInstance.isValid()) {
+                return 0;
+            }
+            return renderableManager->getInstanceCount(renderableInstance);
+        }
+
+        EMSCRIPTEN_KEEPALIVE void RenderableManager_setInstanceCount(TRenderableManager *tRenderableManager, EntityId entityId, size_t instanceCount) {
+            THERMION_ENGINE_API_GUARD;
+            auto *renderableManager = reinterpret_cast<filament::RenderableManager *>(tRenderableManager);
+            const auto &entity = utils::Entity::import(entityId);
+            auto renderableInstance = renderableManager->getInstance(entity);
+            if(!renderableInstance.isValid()) {
+                Log("Error: invalid renderable");
+                return;
+            }
+            renderableManager->setInstanceCount(renderableInstance, instanceCount);
+        }
+
         EMSCRIPTEN_KEEPALIVE bool RenderableManager_setMaterialInstanceAt(TRenderableManager *tRenderableManager, EntityId entityId, int primitiveIndex, TMaterialInstance *tMaterialInstance)
         {
             THERMION_ENGINE_API_GUARD;

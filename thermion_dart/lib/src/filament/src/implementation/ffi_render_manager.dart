@@ -322,8 +322,28 @@ class FFIRenderManager extends RenderManager<Pointer<TRenderManager>> {
   Future setRenderables(Map<View, bool> renderability) => _mutate(() => _attachmentState.setRenderables(renderability));
 
   @override
-  Future detach(View view, {SwapChain? swapChain}) =>
-      _mutate(() => _attachmentState.detach(view, swapChain: swapChain?.getNativeHandle()));
+  Future<void> setAutoGenerateMipmaps(View view, bool enabled) async {
+    await _serialize(() async {
+      await withVoidCallback(
+        (requestId, cb) => RenderManager_setAutoGenerateMipmapsJobThread(
+          app.jobThreadHandle,
+          pointer,
+          view.getNativeHandle(),
+          enabled,
+          requestId,
+          cb,
+        ),
+      );
+    });
+  }
+
+  @override
+  Future detach(View view, {SwapChain? swapChain}) async {
+    await _mutate(() => _attachmentState.detach(view, swapChain: swapChain?.getNativeHandle()));
+    if (swapChain == null) {
+      await setAutoGenerateMipmaps(view, false);
+    }
+  }
 
   Future<void> _syncSwapChain(Pointer<TSwapChain> swapChainHandle, List<View> views) async {
     final Pointer<PointerClass<TView>> viewPointers;

@@ -1397,28 +1397,31 @@ Future<UserMaterialsResult> compileUserMaterials({
         onLog: onLog,
       );
     }
-    final staging = outputDir.createTempSync(materialStagingPrefix);
+
+    // outputDir holds the published materials. batchDir collects the files
+    // rebuilt in this run and the new manifest. If any material fails to
+    // compile, we discard the batch and leave the published files untouched.
+    // Keep batchDir under outputDir so publication can rename files on the same drive.
+    final batchDir = outputDir.createTempSync(materialStagingPrefix);
     try {
       final written = <String, List<String>>{};
       for (final input in plan.toCompile) {
         final stem = stems[input]!;
         final prefix =
             config.resgenPrefixes[stem] ?? config.resgenPrefixes[p.basenameWithoutExtension(input.path)] ?? stem;
-        final one = Directory(p.join(staging.path, 'compile-$stem'))..createSync();
         final names = await _compileOne(
           input: input,
           stem: stem,
           prefix: prefix,
           backends: config.backends,
           runResgen: config.emitsResgen,
-          outputDir: one,
+          batchDir: batchDir,
+          isWindowsHost: spec.hostPlatform == 'windows',
           matc: tools!.matc,
           resgen: tools.resgen,
           runProcess: runProcess ?? _defaultRunProcess,
           log: log,
         );
-        for (final name in names) File(p.join(one.path, name)).renameSync(p.join(staging.path, name));
-        one.deleteSync(recursive: true);
         written[_manifestKey(input, appRoot)] = names;
       }
       final currentKeys = inputs.map((file) => _manifestKey(file, appRoot)).toSet();
@@ -1426,12 +1429,12 @@ Future<UserMaterialsResult> compileUserMaterials({
       final owned = outputs.values.expand((names) => names).toSet();
       final outputHashes = <String, String>{};
       for (final name in owned) {
-        final staged = File(p.join(staging.path, name));
+        final staged = File(p.join(batchDir.path, name));
         outputHashes[name] = sha256
             .convert((staged.existsSync() ? staged : File(p.join(outputDir.path, name))).readAsBytesSync())
             .toString();
       }
-      File(p.join(staging.path, materialManifestName)).writeAsStringSync(
+      File(p.join(batchDir.path, materialManifestName)).writeAsStringSync(
         encodeMaterialsManifest(
           matcId: matcId,
           matcSha256: tools == null
@@ -1449,7 +1452,7 @@ Future<UserMaterialsResult> compileUserMaterials({
       final stale = {...?previous?.outputs.values.expand((names) => names)}.difference(owned).toList();
       publishMaterialBatch(
         output: outputDir,
-        staging: staging,
+        staging: batchDir,
         outputs: written.values.expand((names) => names).toList(),
         staleOutputs: stale,
         manifestName: materialManifestName,
@@ -1458,8 +1461,8 @@ Future<UserMaterialsResult> compileUserMaterials({
       log('thermion materials: compiled ${plan.toCompile.length} of ${inputs.length}; ${plan.skipped.length} skipped');
       return result(plan.toCompile.length, tools?.downloaded ?? false);
     } finally {
-      if (!File(p.join(outputDir.path, materialJournalName)).existsSync() && staging.existsSync())
-        staging.deleteSync(recursive: true);
+      if (!File(p.join(outputDir.path, materialJournalName)).existsSync() && batchDir.existsSync())
+        batchDir.deleteSync(recursive: true);
     }
   });
 }
@@ -1516,15 +1519,20 @@ Future<List<String>> _compileOne({
   required String prefix,
   required List<String> backends,
   required bool runResgen,
-  required Directory outputDir,
+  required Directory batchDir,
+  required bool isWindowsHost,
   required File matc,
   required File resgen,
   required ToolProcess runProcess,
   required void Function(String message) log,
 }) async {
-  final staging = Directory(p.join(outputDir.path, '.staging-$pid-${stem}'))..createSync(recursive: true);
+  // matc and resgen write one material's files into a fresh scratchDir.
+  // We check that all expected files exist before adding them to batchDir.
+  // On Windows, use the system temp directory because paths under a deeply
+  // nested pub cache can exceed the tools' MAX_PATH limit.
+  final scratchDir = (isWindowsHost ? Directory.systemTemp : batchDir).createTempSync('thermion_mat_');
   try {
-    final filamat = File(p.join(staging.path, '$stem.filamat'));
+    final filamat = File(p.join(scratchDir.path, '$stem.filamat'));
     final matcArgs = [
       for (final backend in backends) ...['-a', backend],
       '-o',
@@ -1545,7 +1553,7 @@ Future<List<String>> _compileOne({
         '-p',
         prefix,
         '-x',
-        '${staging.path}${p.separator}',
+        '${scratchDir.path}${p.separator}',
         filamat.path,
       ]);
       if (resgenResult.exitCode != 0) {
@@ -1556,28 +1564,33 @@ Future<List<String>> _compileOne({
       }
     }
 
-    if (runResgen) patchResgenOutput(staging, log: log);
+    if (runResgen) patchResgenOutput(scratchDir, log: log);
     for (final name in expectedOutputNames(stem, resgen: runResgen, prefix: prefix)) {
-      if (!File(p.join(staging.path, name)).existsSync()) {
+      if (!File(p.join(scratchDir.path, name)).existsSync()) {
         throw MaterialGenerationError('Material tools did not produce required output $name for ${input.path}');
       }
     }
-    // This destination belongs to the batch staging area, never live outputs.
-    final produced = staging.listSync().whereType<File>().map((f) => f.path).toList()..sort();
+    final produced = scratchDir.listSync().whereType<File>().map((f) => f.path).toList()..sort();
     if (produced.isEmpty) {
       throw MaterialGenerationError('matc produced no output for ${input.path}.');
     }
     final written = <String>[];
     for (final producedPath in produced) {
       final name = p.basename(producedPath);
-      File(producedPath).renameSync(p.join(outputDir.path, name));
+      final destination = p.join(batchDir.path, name);
+      if (isWindowsHost) {
+        // The system temp directory may be on a different drive.
+        File(producedPath).copySync(destination);
+      } else {
+        File(producedPath).renameSync(destination);
+      }
       written.add(name);
     }
     log('thermion materials: $input -> ${written.join(', ')}');
     return written;
   } finally {
-    if (staging.existsSync()) {
-      staging.deleteSync(recursive: true);
+    if (scratchDir.existsSync()) {
+      scratchDir.deleteSync(recursive: true);
     }
   }
 }

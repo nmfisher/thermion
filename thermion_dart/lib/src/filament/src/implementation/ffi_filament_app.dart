@@ -1896,6 +1896,17 @@ class FFIFilamentApp extends FilamentApp<Pointer> {
     final vertexBufferBuilder = FFIVertexBufferBuilder(engine, jobThreadHandle);
     vertexBufferBuilder.vertexCount(vertexCount);
 
+    final TypedData indexTypedData = switch (geometry.indexType) {
+      IndexType.UINT =>
+        geometry.indices is Uint32List
+            ? geometry.indices as Uint32List
+            : (Uint32List(geometry.indices.length)..setRange(0, geometry.indices.length, geometry.indices)),
+      IndexType.USHORT =>
+        geometry.indices is Uint16List
+            ? geometry.indices as Uint16List
+            : (Uint16List(geometry.indices.length)..setRange(0, geometry.indices.length, geometry.indices)),
+    };
+
     Int16List? tangentQuaternions;
     if (geometry.hasNormals) {
       // Generate tangent space quaternions using SurfaceOrientationBuilder
@@ -1912,13 +1923,9 @@ class FFIFilamentApp extends FilamentApp<Pointer> {
       // Set triangle indices
       orientationBuilder.triangleCount(geometry.indices.length ~/ 3);
       if (geometry.indexType == IndexType.UINT) {
-        orientationBuilder.trianglesUint32(
-          Uint32List(geometry.indices.length)..setRange(0, geometry.indices.length, geometry.indices),
-        );
+        orientationBuilder.trianglesUint32(indexTypedData as Uint32List);
       } else {
-        orientationBuilder.trianglesUint16(
-          Uint16List(geometry.indices.length)..setRange(0, geometry.indices.length, geometry.indices),
-        );
+        orientationBuilder.trianglesUint16(indexTypedData as Uint16List);
       }
 
       // Build the surface orientation
@@ -1962,10 +1969,6 @@ class FFIFilamentApp extends FilamentApp<Pointer> {
     indexBufferBuilder.bufferType(geometry.indexType);
 
     final indexBuffer = await indexBufferBuilder.build() as FFIIndexBuffer;
-    final indexTypedData = switch (geometry.indexType) {
-      IndexType.UINT => Uint32List(geometry.indices.length)..setRange(0, geometry.indices.length, geometry.indices),
-      IndexType.USHORT => Uint16List(geometry.indices.length)..setRange(0, geometry.indices.length, geometry.indices),
-    };
     await indexBuffer.setBuffer(indexTypedData);
 
     // Calculate bounding box from vertices

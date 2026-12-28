@@ -221,7 +221,7 @@ namespace thermion
             THERMION_ENGINE_API_GUARD;
             auto view = reinterpret_cast<View *>(tView);
             auto opts = view->getBloomOptions();
-            TBloomOptions tOptions;
+            TBloomOptions tOptions = {};
             tOptions.dirt = reinterpret_cast<TTexture *>(opts.dirt);
             tOptions.dirtStrength = opts.dirtStrength;
             tOptions.strength = opts.strength;
@@ -640,6 +640,9 @@ namespace thermion
         {
             THERMION_ENGINE_API_GUARD;
             auto view = reinterpret_cast<View *>(tView);
+            if (!view->hasCamera()) {
+                return nullptr;
+            }
             return reinterpret_cast<TCamera *>(&(view->getCamera()));
         }
 
@@ -760,7 +763,7 @@ namespace thermion
             auto view = reinterpret_cast<View *>(tView);
             auto options = view->getFogOptions();
 
-            TFogOptions tOptions;
+            TFogOptions tOptions = {};
             tOptions.distance = options.distance;
             tOptions.cutOffDistance = options.cutOffDistance;
             tOptions.maximumOpacity = options.maximumOpacity;
@@ -840,7 +843,7 @@ namespace thermion
             auto view = reinterpret_cast<View *>(tView);
             auto options = view->getAmbientOcclusionOptions();
 
-            TAmbientOcclusionOptions tOptions;
+            TAmbientOcclusionOptions tOptions = {};
             tOptions.aoType = static_cast<TAmbientOcclusionType>(options.aoType);
             tOptions.radius = options.radius;
             tOptions.power = options.power;
