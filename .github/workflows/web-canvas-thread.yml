@@ -8,6 +8,8 @@ on:
       - 'thermion_dart/native/include/rendering/**'
       - 'thermion_dart/native/src/rendering/**'
       - 'thermion_dart/native/src/c_api/ThermionDartJobThreadApi.cpp'
+      - 'thermion_dart/native/src/c_api/TRenderer.cpp'
+      - 'thermion_dart/test/capture_suspended_browser_test.dart'
       - 'thermion_dart/native/web/**'
       - 'thermion_dart/native/test/web/**'
   workflow_dispatch:
@@ -67,3 +69,30 @@ jobs:
           node "$build_dir/web_frame_admission_test.js"
           node thermion_dart/native/test/web/worker_render_noop_test.cjs \
             "$RUNNER_TEMP/thermion-web-OFF/build/out/thermion_dart.js"
+
+      - uses: dart-lang/setup-dart@v1
+
+      - name: Verify suspended capture in Chrome against both freshly built engines
+        working-directory: thermion_dart
+        run: |
+          # This test needs no custom materials or native host library.
+          sed -i '/^hooks:/,$d' pubspec.yaml
+          cat >> pubspec.yaml <<'EOF'
+          hooks:
+            user_defines:
+              thermion_dart:
+                skip_native_build: true
+          EOF
+          dart pub get
+
+          chrome="$(command -v google-chrome)"
+          printf '#!/bin/sh\nexec "%s" --no-sandbox --use-angle=swiftshader --enable-unsafe-swiftshader "$@"\n' \
+            "$chrome" > "$RUNNER_TEMP/thermion-test-chrome"
+          chmod +x "$RUNNER_TEMP/thermion-test-chrome"
+          export CHROME_EXECUTABLE="$RUNNER_TEMP/thermion-test-chrome"
+
+          for mode in OFF ON; do
+            echo "Running capture tests with THERMION_WEB_MAIN_THREAD=$mode"
+            cp "$RUNNER_TEMP/thermion-web-$mode/build/out/"thermion_dart.{js,wasm} test/
+            xvfb-run -a dart run tool/web_test_runner.dart --clean test/capture_suspended_browser_test.dart
+          done

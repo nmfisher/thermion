@@ -1,6 +1,7 @@
 #include "rendering/RenderManager.hpp"
 #include "Plugin.hpp"
 
+#include <emscripten/eventloop.h>
 #include <filament/Material.h>
 #include <filament/MaterialInstance.h>
 #include <filament/RenderTarget.h>
@@ -8,6 +9,7 @@
 #include <filament/Texture.h>
 #include <algorithm>
 #include <chrono>
+#include <memory>
 #include <cstdio>
 #include <cstdlib>
 #include <utility>
@@ -35,6 +37,7 @@ struct RenderableManager : filament::RenderableManager {
     const unsigned& collections;
 };
 struct Engine : filament::Engine {
+    bool failed = false;
     unsigned executions = 0;
     unsigned pumps = 0;
     unsigned collections = 0;
@@ -54,6 +57,7 @@ struct Renderer : filament::Renderer {
     std::vector<filament::SwapChain*> draws;
     std::vector<filament::SwapChain*> submissions;
     filament::SwapChain* active = nullptr;
+    std::vector<filament::backend::PixelBufferDescriptor> pending;
     unsigned standaloneDraws = 0;
     std::vector<std::pair<uint64_t, SkipFrameHint>> skips;
 };
@@ -82,6 +86,7 @@ void Renderer::skipFrame(uint64_t timestamp, SkipFrameHint hint) {
     auto& renderer = static_cast<test::Renderer&>(*this);
     check(!renderer.active, "skip inside a frame");
     renderer.skips.emplace_back(timestamp, hint);
+    renderer.pending.clear();
 }
 void Renderer::render(View const*) {
     auto& renderer = static_cast<test::Renderer&>(*this);
@@ -98,7 +103,12 @@ void Renderer::renderStandaloneView(View const*) {
     ++static_cast<test::Renderer&>(*this).standaloneDraws;
 }
 void Engine::gc() { ++static_cast<test::Engine&>(*this).collections; }
-void Renderer::readPixels(uint32_t, uint32_t, uint32_t, uint32_t, backend::PixelBufferDescriptor&&) {}
+void Renderer::readPixels(uint32_t, uint32_t, uint32_t, uint32_t, backend::PixelBufferDescriptor&& buffer) {
+    static_cast<test::Renderer&>(*this).pending.emplace_back(std::move(buffer));
+}
+bool Engine::hasUnrecoverableFailure() const noexcept {
+    return static_cast<const test::Engine&>(*this).failed;
+}
 void Renderer::readPixels(RenderTarget*, uint32_t, uint32_t, uint32_t, uint32_t, backend::PixelBufferDescriptor&&) {}
 void Engine::execute() { ++static_cast<test::Engine&>(*this).executions; }
 void Engine::flush() {}
@@ -174,6 +184,73 @@ static void checkStandaloneCollection() {
           "normal draw did not restore the material");
     check(engine.collections == 2, "normal draw must leave collection to endFrame");
     renderer.endFrame();
+}
+
+struct CapturePumpFixture {
+    using RenderManager = thermion::RenderManager;
+
+    test::Engine engine;
+    test::Renderer renderer;
+    test::View view;
+    test::SwapChain chain{{true, true, true, true}};
+    RenderManager manager{&engine, &renderer};
+    RenderManager::CaptureViewRequest request{&view, nullptr, 1, 1};
+    unsigned successes = 0;
+    unsigned failures = 0;
+    std::weak_ptr<int> failureCallbackLifetime;
+
+    bool capture(std::shared_ptr<int> completionLifetime = {}) {
+        return manager.capture(&chain, 0, true, {request},
+            [this, completionLifetime = std::move(completionLifetime)](
+                std::unique_ptr<RenderManager::CaptureResult> result) {
+                if (result) ++successes;
+                else ++failures;
+            });
+    }
+};
+
+// Keep the fixture alive across timer turns and destroy it before runtime exit.
+static void testCapturePump() {
+    using RenderManager = thermion::RenderManager;
+    using Hint = filament::Renderer::SkipFrameHint;
+    auto* fixture = new CapturePumpFixture;
+    filament::View* views[] = {&fixture->view};
+    fixture->manager.setRenderable(&fixture->chain, views, 1);
+    fixture->manager.setPaused(true);
+    check(fixture->capture(), "capture admission");
+    check(fixture->renderer.beginFrame(&fixture->chain, 0), "manual frame admission");
+    RenderManager::setManualFrameInProgress(&fixture->renderer, true);
+    emscripten_set_timeout([](void* data) {
+        auto& fixture = *static_cast<CapturePumpFixture*>(data);
+        check(fixture.renderer.skips.empty() && !fixture.successes, "pump must wait for the manual frame");
+        fixture.renderer.endFrame();
+        RenderManager::setManualFrameInProgress(&fixture.renderer, false);
+        emscripten_set_timeout([](void* data) {
+            auto& fixture = *static_cast<CapturePumpFixture*>(data);
+            const auto& skips = fixture.renderer.skips;
+            check(skips.size() == 1 && skips.back().second == Hint::SPURIOUS && fixture.successes == 1,
+                  "readback must progress without aging caches after endFrame");
+            check(!fixture.manager.tick(0), "capture resumed drawing");
+            check(skips.size() == 2 && skips.back().second == Hint::RECLAIM_MEMORY,
+                  "only the paused tick should request cache eviction");
+            auto completionLifetime = std::make_shared<int>();
+            fixture.failureCallbackLifetime = completionLifetime;
+            check(fixture.capture(completionLifetime), "first pending capture");
+            check(fixture.capture(completionLifetime), "second pending capture");
+            fixture.engine.failed = true;
+            emscripten_set_timeout([](void* data) {
+                std::unique_ptr<CapturePumpFixture> fixture(static_cast<CapturePumpFixture*>(data));
+                check(fixture->failures == 2 && fixture->renderer.skips.size() == 2,
+                      "fatal failure must settle both captures without a skip");
+                check(fixture->renderer.pending.size() == 2, "readback buffers must outlive failure callbacks");
+                check(fixture->failureCallbackLifetime.expired(), "capture retained failed callbacks");
+                fixture->renderer.pending.clear();
+                check(fixture->successes == 1 && fixture->failures == 2, "late buffer release repeated a completion");
+                check(!fixture->capture(), "failed engine admitted capture");
+                std::puts("PASS: suspended capture waits for manual frames and handles engine failure");
+            }, 40, data);
+        }, 40, data);
+    }, 40, fixture);
 }
 
 int main() {
@@ -272,4 +349,5 @@ int main() {
     thermion::plugin::CleanupPlugins(&engine);
     thermion::plugin::CleanupPlugins(&other);
     std::puts("PASS: production render loop bounds admission retries and updates once");
+    testCapturePump();
 }

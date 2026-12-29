@@ -36,6 +36,8 @@ namespace thermion
 
     using namespace filament;
 
+    struct CaptureCompletionState;
+
     // Despite the name, RenderManager is responsible for coordinating 
     // the entire pipeline, not just rendering.
     // The process is as follows:
@@ -87,6 +89,8 @@ namespace thermion
         /// onComplete if validation or beginFrame fails. When true is returned,
         /// native owns the readback buffers until Filament completes all callbacks
         /// and then invokes onComplete with the resulting CaptureResult.
+        /// On web the pump advances readbacks even without regular frames.
+        /// A fatal engine failure completes outstanding requests with nullptr.
         bool capture(
             SwapChain *swapChain,
             uint64_t frameTimeInNanos,
@@ -129,6 +133,10 @@ namespace thermion
         // Main-thread web mode renders explicitly and does not start a loop.
         void startFrameLoop();
         void stopFrameLoop();
+
+        // Manual frames span separate begin/render/end jobs. The capture timer
+        // must leave their renderer alone until the end job has run.
+        static void setManualFrameInProgress(Renderer *renderer, bool inProgress);
 #endif
 
         /// Web worker mode: called by this manager's browser animation callback.
@@ -160,12 +168,24 @@ namespace thermion
 
     private:
 #ifdef __EMSCRIPTEN__
+        // Poll promptly for a one-off capture, then back off to roughly one
+        // poll per 60 Hz frame while the GPU is busy.
+        static constexpr double kInitialCapturePumpDelayMs = 4.0;
+        static constexpr double kMaxCapturePumpDelayMs = 16.0;
+        // Give a running worker about two 60 Hz frames to advance the driver
+        // before intervening (e.g. throttled rAF or a low target frame rate).
+        static constexpr std::chrono::milliseconds kRegularFrameTimeout{32};
+
+        bool expectsRegularFrameLocked() const;
+        void failPendingCaptures();
         static void onCapturePump(void *manager);
         void runCapturePump();
-        void scheduleCapturePump(double delayMs);
+        void scheduleCapturePump();
         void stopCapturePump();
         // Accessed only on the engine's thread.
         long mCapturePumpTimer = -1;
+        double mCapturePumpDelayMs = kInitialCapturePumpDelayMs;
+        std::vector<std::weak_ptr<CaptureCompletionState>> mPendingCaptures;
 #endif
 #if defined(__EMSCRIPTEN__) && !defined(THERMION_WEB_MAIN_THREAD)
         static bool onAnimationFrame(double timestamp, void* manager);

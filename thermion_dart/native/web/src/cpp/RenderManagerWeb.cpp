@@ -1,5 +1,6 @@
 #include "rendering/RenderManager.hpp"
 #include <algorithm>
+#include <unordered_set>
 #include <emscripten/emscripten.h>
 #include <emscripten/html5.h>
 #include <emscripten/eventloop.h>
@@ -29,11 +30,32 @@ void RenderManager::stopFrameLoop() {
 #endif
 }
 
-void RenderManager::scheduleCapturePump(double delayMs) {
+// Worker engines have their own thread. Multiple main-thread engines can
+// have independent manual frames open on the same browser thread.
+static thread_local std::unordered_set<Renderer*>* renderersWithManualFrames = nullptr;
+
+struct ManualFrameRegistry {
+    std::unordered_set<Renderer*> renderers;
+    // A static RenderManager can be destroyed after this thread-local set.
+    ~ManualFrameRegistry() { renderersWithManualFrames = nullptr; }
+};
+
+void RenderManager::setManualFrameInProgress(Renderer* renderer, bool inProgress) {
+    if (inProgress) {
+        static thread_local ManualFrameRegistry registry;
+        renderersWithManualFrames = &registry.renderers;
+        registry.renderers.insert(renderer);
+    } else if (renderersWithManualFrames) {
+        renderersWithManualFrames->erase(renderer);
+    }
+}
+
+void RenderManager::scheduleCapturePump() {
     if (mCapturePumpTimer != -1 || !mCapturePumpState->alive.load(std::memory_order_acquire)) {
         return;
     }
-    mCapturePumpTimer = emscripten_set_timeout(onCapturePump, delayMs, this);
+    mCapturePumpTimer = emscripten_set_timeout(onCapturePump, mCapturePumpDelayMs, this);
+    mCapturePumpDelayMs = std::min(mCapturePumpDelayMs * 2.0, kMaxCapturePumpDelayMs);
 }
 
 void RenderManager::stopCapturePump() {
@@ -49,17 +71,62 @@ void RenderManager::onCapturePump(void *manager) {
     self->runCapturePump();
 }
 
+bool RenderManager::expectsRegularFrameLocked() const {
+#ifdef THERMION_WEB_MAIN_THREAD
+    // Drawing is explicit. There is no worker animation loop to rely on.
+    return false;
+#else
+    if (!mFrameLoopRunning || mResumeTimeInNanos.load(std::memory_order_acquire) == kPaused ||
+        std::chrono::high_resolution_clock::now() - mLastRender >= kRegularFrameTimeout) {
+        return false;
+    }
+    return std::any_of(mViewAttachments.begin(), mViewAttachments.end(),
+        [](const auto& attachment) { return attachment.swapChain && !attachment.views.empty(); });
+#endif
+}
+
+// WebGL readPixels completes asynchronously. OpenGLDriver::tick() checks
+// the GPU fences during normal frames. Engine::flush() alone never polls them.
+// When regular frames stop, skipFrame() ticks and flushes the driver without
+// drawing, updating animations or changing the application's pause state.
 void RenderManager::runCapturePump() {
-    if (!mCapturePumpState->alive.load(std::memory_order_acquire) ||
-        mCapturePumpState->pendingReadbacks.load(std::memory_order_acquire) == 0) {
+    auto pumpState = mCapturePumpState;
+    if (!pumpState->alive.load(std::memory_order_acquire) ||
+        pumpState->pendingReadbacks.load(std::memory_order_acquire) == 0) {
         return;
     }
-    mEngine->flush();
+
+    if (mEngine->hasUnrecoverableFailure()) {
+        failPendingCaptures();
+        return;
+    }
+
+    // Managed frames hold mMutex for the entire begin/end pair. A manual
+    // frame can span several event-loop turns with the mutex released.
+    std::unique_lock<std::mutex> lock(mMutex, std::try_to_lock);
+    if (!lock.owns_lock() || (renderersWithManualFrames && renderersWithManualFrames->count(mRenderer))) {
+        scheduleCapturePump();
+        return;
+    }
+
+    // Frames and this timer run on the same engine thread. Release the
+    // attachment lock before Filament can dispatch user callbacks.
+    const bool waitForFrame = expectsRegularFrameLocked();
+    lock.unlock();
+    if (waitForFrame) {
+        mEngine->flush();
+    } else {
+        mRenderer->skipFrame(0u, Renderer::SkipFrameHint::SPURIOUS);
+    }
+    // A completion may destroy the manager during any of these calls.
+    if (!pumpState->alive.load(std::memory_order_acquire)) return;
     mEngine->execute();
+    if (!pumpState->alive.load(std::memory_order_acquire)) return;
     mEngine->pumpMessageQueues();
-    if (mCapturePumpState->alive.load(std::memory_order_acquire) &&
-        mCapturePumpState->pendingReadbacks.load(std::memory_order_acquire) > 0) {
-        scheduleCapturePump(1.0);
+
+    if (pumpState->alive.load(std::memory_order_acquire) &&
+        pumpState->pendingReadbacks.load(std::memory_order_acquire) > 0) {
+        scheduleCapturePump();
     }
 }
 

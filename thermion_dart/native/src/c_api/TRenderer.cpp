@@ -1,4 +1,7 @@
 #include "rendering/EngineApiLock.hpp"
+#ifdef __EMSCRIPTEN__
+#include "rendering/RenderManager.hpp"
+#endif
 #ifdef _WIN32
 #include "ThermionWin32.h"
 #endif
@@ -45,19 +48,30 @@ EMSCRIPTEN_KEEPALIVE bool Renderer_beginFrame(TRenderer *tRenderer, TSwapChain *
     THERMION_ENGINE_API_GUARD;
     auto *renderer = reinterpret_cast<filament::Renderer *>(tRenderer);
     auto *swapChain = reinterpret_cast<filament::SwapChain *>(tSwapChain);
-    return renderer->beginFrame(swapChain, frameTimeInNanos);
+    const bool accepted = renderer->beginFrame(swapChain, frameTimeInNanos);
+#ifdef __EMSCRIPTEN__
+    RenderManager::setManualFrameInProgress(renderer, accepted);
+#endif
+    return accepted;
 }
 
 EMSCRIPTEN_KEEPALIVE void Renderer_endFrame(TRenderer *tRenderer) {
     THERMION_ENGINE_API_GUARD;
     auto *renderer = reinterpret_cast<filament::Renderer *>(tRenderer);
     renderer->endFrame();
+#ifdef __EMSCRIPTEN__
+    RenderManager::setManualFrameInProgress(renderer, false);
+#endif
 }
 
 EMSCRIPTEN_KEEPALIVE void Renderer_render(TRenderer *tRenderer, TView *tView) {
     THERMION_ENGINE_API_GUARD;
     auto *renderer = reinterpret_cast<filament::Renderer *>(tRenderer);
     auto *view = reinterpret_cast<filament::View *>(tView);
+#ifdef __EMSCRIPTEN__
+    // Rendering after a rejected beginFrame opens the frame after all.
+    RenderManager::setManualFrameInProgress(renderer, true);
+#endif
     renderer->render(view);
 }
 

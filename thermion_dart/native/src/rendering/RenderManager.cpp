@@ -36,6 +36,7 @@
 #include <cstring>
 #include <limits>
 #include <map>
+#include <utility>
 
 #include <backend/CallbackHandler.h>
 #include <backend/PixelBufferDescriptor.h>
@@ -219,6 +220,10 @@ namespace thermion
       return;
     }
     std::lock_guard lock(mMutex);
+#ifdef __EMSCRIPTEN__
+    // Filament permits drawing even when beginFrame suggested skipping.
+    if (!standalone) setManualFrameInProgress(mRenderer, true);
+#endif
     if (auto *overrideMaterial = findMaterialOverrideLocked(view)) {
       renderViewWithMaterialOverrideLocked(view, overrideMaterial, standalone);
     } else if (standalone) {
@@ -235,16 +240,41 @@ namespace thermion
     }
   }
 
+  struct CaptureCompletionState
+  {
+    std::unique_ptr<RenderManager::CaptureResult> result;
+    std::atomic<size_t> remaining{0};
+    std::function<void(std::unique_ptr<RenderManager::CaptureResult>)> onComplete;
+    std::shared_ptr<RenderManager::CapturePumpState> pumpState;
+#ifdef __EMSCRIPTEN__
+    std::atomic_flag completed = ATOMIC_FLAG_INIT;
+#endif
+
+    void complete(bool success)
+    {
+#ifdef __EMSCRIPTEN__
+      // Filament may release the buffers after a fatal error was reported.
+      if (completed.test_and_set()) return;
+#endif
+      if (auto callback = std::exchange(onComplete, nullptr)) callback(success ? std::move(result) : nullptr);
+    }
+  };
+
+#ifdef __EMSCRIPTEN__
+  void RenderManager::failPendingCaptures()
+  {
+    // A callback can tear down the manager. Keep the list local and leave
+    // each buffer owned by its readback handler until Filament releases it.
+    auto pending = std::move(mPendingCaptures);
+    for (const auto &request : pending)
+    {
+      if (auto state = request.lock()) state->complete(false);
+    }
+  }
+#endif
+
   namespace
   {
-    struct CaptureCompletionState
-    {
-      std::unique_ptr<RenderManager::CaptureResult> result;
-      std::atomic<size_t> remaining{0};
-      std::function<void(std::unique_ptr<RenderManager::CaptureResult>)> onComplete;
-      std::shared_ptr<RenderManager::CapturePumpState> pumpState;
-    };
-
     class CaptureReadbackHandler final : public filament::backend::CallbackHandler
     {
     public:
@@ -281,10 +311,7 @@ namespace thermion
         }
         if (state->remaining.fetch_sub(1, std::memory_order_acq_rel) == 1)
         {
-          if (state->onComplete)
-          {
-            state->onComplete(std::move(state->result));
-          }
+          state->complete(true);
         }
       }
 
@@ -640,6 +667,9 @@ namespace thermion
       return false;
     }
 
+#ifdef __EMSCRIPTEN__
+    if (mEngine->hasUnrecoverableFailure()) return false;
+#endif
     std::vector<size_t> byteSizes;
     byteSizes.reserve(views.size());
     for (const auto &req : views)
@@ -776,15 +806,17 @@ namespace thermion
 
     if (state->remaining.fetch_sub(1, std::memory_order_acq_rel) == 1)
     {
-      if (state->onComplete)
-      {
-        state->onComplete(std::move(state->result));
-      }
+      state->complete(true);
     }
 #ifdef __EMSCRIPTEN__
-    else if (mCapturePumpState->pendingReadbacks.load(std::memory_order_acquire) > 0)
+    else
     {
-      scheduleCapturePump(0.0);
+      // Only asynchronous requests need failure notification from the pump.
+      mPendingCaptures.erase(std::remove_if(mPendingCaptures.begin(), mPendingCaptures.end(),
+          [](const auto &request) { return request.expired(); }), mPendingCaptures.end());
+      mPendingCaptures.emplace_back(state);
+      mCapturePumpDelayMs = kInitialCapturePumpDelayMs;
+      scheduleCapturePump();
     }
 #endif
 
@@ -796,6 +828,7 @@ namespace thermion
 #ifdef __EMSCRIPTEN__
     stopFrameLoop();
     stopCapturePump();
+    setManualFrameInProgress(mRenderer, false);
 #endif
   }
 
