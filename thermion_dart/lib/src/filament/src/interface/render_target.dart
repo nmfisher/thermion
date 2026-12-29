@@ -18,12 +18,14 @@ abstract class RenderTarget<T> extends NativeHandle {
   /// when created without a depth attachment (e.g. `createDepth: false`).
   Future<Texture?> getDepthTexture();
 
-  /// Destroys the render target.
+  /// Destroys the render target. Get any attachments you plan to keep before
+  /// calling this method.
   ///
   /// By default (`destroyOwnedTextures: false`), attached textures are not
   /// destroyed and must be managed separately. When `destroyOwnedTextures` is
   /// `true`, any color or depth textures automatically created by
   /// [FilamentApp.createRenderTarget] are destroyed after the render target;
-  /// caller-supplied textures are never destroyed by this method.
+  /// the caller remains responsible for any supplied textures. A later call
+  /// can still request cleanup of the automatically created textures.
   Future<void> destroy({bool destroyOwnedTextures = false});
 }

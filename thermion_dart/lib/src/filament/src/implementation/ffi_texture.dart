@@ -9,17 +9,16 @@ class FFITexture extends Texture<Pointer<TRenderTarget>> {
 
   /// Whether this wrapper owns [pointer], so that [destroy] destroys it.
   final bool _owned;
-  bool _destroyed = false;
+  Future<void>? _destroyFuture;
 
   /// A wrapper that owns [pointer]: [destroy] destroys the native texture.
   FFITexture(this._engine, this.pointer, FFIFilamentApp app) : _jobThreadHandle = app.jobThreadHandle, _owned = true;
 
-  /// A wrapper for a texture that is owned elsewhere, such as the dirt texture
-  /// that `FFIView.getBloomOptions` reads back from a view.
+  /// A wrapper for a texture owned elsewhere, such as an attachment read
+  /// back from a render target or the dirt texture in a view's bloom options.
   ///
-  /// The view owns this texture; it is returned for inspection only and for a
-  /// get -> copyWith -> set round trip. [destroy] and [dispose] are no-ops, so
-  /// the caller must keep the texture it set alive while the view refers to it.
+  /// [destroy] and [dispose] are no-ops. The owner must keep the texture alive
+  /// while the borrowed wrapper or any view or render target refers to it.
   FFITexture.borrowed(this._engine, this.pointer, FFIFilamentApp app)
     : _jobThreadHandle = app.jobThreadHandle,
       _owned = false;
@@ -54,20 +53,15 @@ class FFITexture extends Texture<Pointer<TRenderTarget>> {
   /// Destroys the native texture, unless this is a borrowed wrapper
   /// (see [FFITexture.borrowed]), in which case the owner keeps it.
   @override
-  Future<void> destroy() async {
-    if (!_owned || _destroyed) {
-      return;
-    }
-    _destroyed = true;
-    await withVoidCallback((requestId, cb) {
+  Future<void> destroy() {
+    if (!_owned) return Future<void>.value();
+    return _destroyFuture ??= withVoidCallback((requestId, cb) {
       Engine_destroyTextureJobThread(_jobThreadHandle, _engine, pointer, requestId, cb);
     });
   }
 
   @override
-  Future<void> dispose() async {
-    return destroy();
-  }
+  Future<void> dispose() => destroy();
 
   @override
   Future<void> generateMipmaps() async {

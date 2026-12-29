@@ -12,7 +12,8 @@ class FFIRenderTarget extends RenderTarget<Pointer<TRenderTarget>> {
   final bool _ownsColor;
   final bool _ownsDepth;
   bool _hasResolvedDepth;
-  bool _destroyed = false;
+  Future<void>? _destroyTargetFuture;
+  Future<void>? _destroyOwnedTexturesFuture;
 
   FFIRenderTarget(
     this.renderTarget,
@@ -26,10 +27,11 @@ class FFIRenderTarget extends RenderTarget<Pointer<TRenderTarget>> {
        _depthTexture = depthTexture,
        _ownsColor = ownsColor,
        _ownsDepth = ownsDepth,
-       _hasResolvedDepth = hasDepth != null || depthTexture != null;
+       _hasResolvedDepth = hasDepth == false || depthTexture != null;
 
   @override
   Future<Texture> getColorTexture() async {
+    _checkAlive();
     final cached = _colorTexture;
     if (cached != null) {
       return cached;
@@ -38,13 +40,14 @@ class FFIRenderTarget extends RenderTarget<Pointer<TRenderTarget>> {
     if (ptr == nullptr) {
       throw StateError('RenderTarget has no color attachment');
     }
-    final texture = FFITexture(_app.engine, ptr, _app);
+    final texture = FFITexture.borrowed(_app.engine, ptr, _app);
     _colorTexture = texture;
     return texture;
   }
 
   @override
   Future<Texture?> getDepthTexture() async {
+    _checkAlive();
     if (_hasResolvedDepth) {
       return _depthTexture;
     }
@@ -54,27 +57,34 @@ class FFIRenderTarget extends RenderTarget<Pointer<TRenderTarget>> {
       _depthTexture = null;
       return null;
     }
-    final texture = FFITexture(_app.engine, ptr, _app);
+    final texture = FFITexture.borrowed(_app.engine, ptr, _app);
     _depthTexture = texture;
     return texture;
   }
 
-  @override
-  Future<void> destroy({bool destroyOwnedTextures = false}) async {
-    if (_destroyed) {
-      return;
+  void _checkAlive() {
+    if (_destroyTargetFuture != null) {
+      throw StateError('RenderTarget destruction has started');
     }
-    _destroyed = true;
-    await withVoidCallback(
+  }
+
+  @override
+  Future<void> destroy({bool destroyOwnedTextures = false}) {
+    final targetDestroyed = _destroyTargetFuture ??= withVoidCallback(
       (requestId, cb) => RenderTarget_destroyJobThread(_app.jobThreadHandle, _app.engine, renderTarget, requestId, cb),
     );
     if (destroyOwnedTextures) {
-      if (_ownsColor) {
-        await _colorTexture?.destroy();
-      }
-      if (_ownsDepth) {
-        await _depthTexture?.destroy();
-      }
+      return _destroyOwnedTexturesFuture ??= _destroyOwnedTexturesAfter(targetDestroyed);
+    }
+    return _destroyOwnedTexturesFuture ?? targetDestroyed;
+  }
+
+  Future<void> _destroyOwnedTexturesAfter(Future<void> targetDestroyed) async {
+    await targetDestroyed;
+    try {
+      if (_ownsColor) await _colorTexture?.destroy();
+    } finally {
+      if (_ownsDepth) await _depthTexture?.destroy();
     }
   }
 
