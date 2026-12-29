@@ -1,5 +1,6 @@
 import 'package:thermion_dart/src/filament/src/implementation/ffi_filament_app.dart';
 import '../../../bindings/bindings.dart' as bindings;
+import '../../../bindings/stack_scope.dart';
 import 'package:thermion_dart/src/filament/src/implementation/ffi_material.dart';
 import 'package:thermion_dart/src/filament/src/implementation/ffi_vertex_buffer.dart';
 import 'package:thermion_dart/src/filament/src/implementation/ffi_buffer_object.dart';
@@ -155,34 +156,40 @@ class FFIRenderableManager extends RenderableManager<Pointer<TRenderableManager>
 
   @override
   Aabb3 getAxisAlignedBoundingBox(ThermionEntity entity) {
-    final bb = RenderableManager_getAxisAlignedBoundingBox(renderableManager, entity);
-    return Aabb3.centerAndHalfExtents(
-      Vector3(bb.centerX, bb.centerY, bb.centerZ),
-      Vector3(bb.halfExtentX, bb.halfExtentY, bb.halfExtentZ),
-    );
+    return withStackScope(() {
+      final bb = RenderableManager_getAxisAlignedBoundingBox(renderableManager, entity);
+      return Aabb3.centerAndHalfExtents(
+        Vector3(bb.centerX, bb.centerY, bb.centerZ),
+        Vector3(bb.halfExtentX, bb.halfExtentY, bb.halfExtentZ),
+      );
+    });
   }
 
   @override
   Future setAxisAlignedBoundingBox(ThermionEntity entity, Aabb3 aabb) async {
-    // Convert Aabb3 to the C struct format
-    final cAabb = StructAllocator.create<bindings.Aabb3>();
-    cAabb.centerX = aabb.center.x;
-    cAabb.centerY = aabb.center.y;
-    cAabb.centerZ = aabb.center.z;
-    cAabb.halfExtentX = (aabb.max.x - aabb.min.x) / 2;
-    cAabb.halfExtentY = (aabb.max.y - aabb.min.y) / 2;
-    cAabb.halfExtentZ = (aabb.max.z - aabb.min.z) / 2;
+    withStackScope(() {
+      // Convert Aabb3 to the C struct format
+      final cAabb = StructAllocator.create<bindings.Aabb3>();
+      cAabb.centerX = aabb.center.x;
+      cAabb.centerY = aabb.center.y;
+      cAabb.centerZ = aabb.center.z;
+      cAabb.halfExtentX = (aabb.max.x - aabb.min.x) / 2;
+      cAabb.halfExtentY = (aabb.max.y - aabb.min.y) / 2;
+      cAabb.halfExtentZ = (aabb.max.z - aabb.min.z) / 2;
 
-    RenderableManager_setAxisAlignedBoundingBox(renderableManager, entity, cAabb);
+      RenderableManager_setAxisAlignedBoundingBox(renderableManager, entity, cAabb);
+    });
   }
 
   @override
   Aabb3 getBoundingBox(ThermionEntity entity) {
-    final bb = RenderableManager_getBoundingBox(renderableManager, entity);
-    return Aabb3.centerAndHalfExtents(
-      Vector3(bb.centerX, bb.centerY, bb.centerZ),
-      Vector3(bb.halfExtentX, bb.halfExtentY, bb.halfExtentZ),
-    );
+    return withStackScope(() {
+      final bb = RenderableManager_getBoundingBox(renderableManager, entity);
+      return Aabb3.centerAndHalfExtents(
+        Vector3(bb.centerX, bb.centerY, bb.centerZ),
+        Vector3(bb.halfExtentX, bb.halfExtentY, bb.halfExtentZ),
+      );
+    });
   }
 
   // ============================================================================
@@ -372,17 +379,11 @@ class FFIRenderableManager extends RenderableManager<Pointer<TRenderableManager>
       return;
     }
 
-    late Pointer stackPtr;
-    if (FILAMENT_WASM) {
-      stackPtr = stackSave();
-    }
-
-    final weightsPtr = makeFloat32List(weights.length);
-    weightsPtr.setRange(0, weights.length, weights);
-
-    try {
-      await withVoidCallback(
-        (requestId, cb) => RenderableManager_setMorphWeightsJobThread(
+    await withVoidCallback(
+      (requestId, cb) => withStackScope(() {
+        final weightsPtr = makeFloat32List(weights.length);
+        weightsPtr.setRange(0, weights.length, weights);
+        RenderableManager_setMorphWeightsJobThread(
           app.jobThreadHandle,
           renderableManager,
           entity,
@@ -391,14 +392,9 @@ class FFIRenderableManager extends RenderableManager<Pointer<TRenderableManager>
           offset,
           requestId,
           cb,
-        ),
-      );
-    } finally {
-      weightsPtr.free();
-      if (FILAMENT_WASM) {
-        stackRestore(stackPtr);
-      }
-    }
+        );
+      }),
+    );
   }
 
   void _validateMorphWeights(List<double> weights) {
@@ -425,30 +421,27 @@ class FFIRenderableManager extends RenderableManager<Pointer<TRenderableManager>
       return;
     }
 
-    final transformsPtr = makeFloat32List(boneCount * 16);
-    for (int i = 0; i < boneCount; i++) {
-      final storage = transforms[i].storage;
-      for (int j = 0; j < 16; j++) {
-        transformsPtr[i * 16 + j] = storage[j];
-      }
-    }
-
     await withVoidCallback(
-      (requestId, cb) => RenderableManager_setBonesFromMat4JobThread(
-        app.jobThreadHandle,
-        renderableManager,
-        entity,
-        transformsPtr.address,
-        boneCount,
-        offset,
-        requestId,
-        cb,
-      ),
+      (requestId, cb) => withStackScope(() {
+        final transformsPtr = makeFloat32List(boneCount * 16);
+        for (int i = 0; i < boneCount; i++) {
+          final storage = transforms[i].storage;
+          for (int j = 0; j < 16; j++) {
+            transformsPtr[i * 16 + j] = storage[j];
+          }
+        }
+        RenderableManager_setBonesFromMat4JobThread(
+          app.jobThreadHandle,
+          renderableManager,
+          entity,
+          transformsPtr.address,
+          boneCount,
+          offset,
+          requestId,
+          cb,
+        );
+      }),
     );
-
-    if (FILAMENT_WASM) {
-      transformsPtr.free();
-    }
   }
 
   @override
@@ -458,27 +451,21 @@ class FFIRenderableManager extends RenderableManager<Pointer<TRenderableManager>
     }
 
     final bonesData = BoneData.toFloat32List(bones);
-    final bonesPtr = makeFloat32List(bonesData.length);
-    for (int i = 0; i < bonesData.length; i++) {
-      bonesPtr[i] = bonesData[i];
-    }
-
     await withVoidCallback(
-      (requestId, cb) => RenderableManager_setBonesFromBoneJobThread(
-        app.jobThreadHandle,
-        renderableManager,
-        entity,
-        bonesPtr.address,
-        bones.length,
-        offset,
-        requestId,
-        cb,
-      ),
+      (requestId, cb) => withStackScope(() {
+        final input = FILAMENT_WASM ? (makeFloat32List(bonesData.length)..setAll(0, bonesData)) : bonesData;
+        RenderableManager_setBonesFromBoneJobThread(
+          app.jobThreadHandle,
+          renderableManager,
+          entity,
+          input.address,
+          bones.length,
+          offset,
+          requestId,
+          cb,
+        );
+      }),
     );
-
-    if (FILAMENT_WASM) {
-      bonesPtr.free();
-    }
   }
 
   // ============================================================================
@@ -530,14 +517,10 @@ class FFIRenderableManager extends RenderableManager<Pointer<TRenderableManager>
     }
     try {
       if (localTransforms != null && localTransforms.isNotEmpty) {
-        final transformsPtr = instanceTransformsToFfi(localTransforms);
-        try {
-          bindings.InstanceBufferBuilder_localTransforms(builder, transformsPtr.address, localTransforms.length, 0);
-        } finally {
-          if (FILAMENT_WASM) {
-            transformsPtr.free();
-          }
-        }
+        final packed = instanceTransformsToFfi(localTransforms);
+        await packed.pass((bytes) {
+          bindings.InstanceBufferBuilder_localTransforms(builder, bytes.address.cast(), localTransforms.length, 0);
+        });
       }
       final pointer = await withPointerCallback<bindings.TInstanceBuffer>(
         (cb) => bindings.InstanceBufferBuilder_buildJobThread(app.jobThreadHandle, builder, app.engine, cb),
@@ -588,15 +571,17 @@ class FFIRenderableBuilder implements RenderableBuilder {
     final halfExtents = Vector3.zero();
     aabb.copyCenterAndHalfExtents(center, halfExtents);
 
-    final cAabb = StructAllocator.create<bindings.Aabb3>();
-    cAabb.centerX = center.x;
-    cAabb.centerY = center.y;
-    cAabb.centerZ = center.z;
-    cAabb.halfExtentX = halfExtents.x;
-    cAabb.halfExtentY = halfExtents.y;
-    cAabb.halfExtentZ = halfExtents.z;
+    withStackScope(() {
+      final cAabb = StructAllocator.create<bindings.Aabb3>();
+      cAabb.centerX = center.x;
+      cAabb.centerY = center.y;
+      cAabb.centerZ = center.z;
+      cAabb.halfExtentX = halfExtents.x;
+      cAabb.halfExtentY = halfExtents.y;
+      cAabb.halfExtentZ = halfExtents.z;
 
-    bindings.RenderableBuilder_boundingBox(_builderPtr!, cAabb);
+      bindings.RenderableBuilder_boundingBox(_builderPtr!, cAabb);
+    });
   }
 
   @override
@@ -786,25 +771,23 @@ class FFIRenderableBuilder implements RenderableBuilder {
     _checkNotBuilt();
 
     final totalPairs = indicesAndWeights.length;
-    final dataPtr = makeFloat32List(totalPairs * 2);
+    withStackScope(() {
+      final dataPtr = makeFloat32List(totalPairs * 2);
 
-    int offset = 0;
-    for (final pair in indicesAndWeights) {
-      dataPtr[offset++] = pair[0]; // bone index
-      dataPtr[offset++] = pair[1]; // weight
-    }
+      int offset = 0;
+      for (final pair in indicesAndWeights) {
+        dataPtr[offset++] = pair[0]; // bone index
+        dataPtr[offset++] = pair[1]; // weight
+      }
 
-    bindings.RenderableBuilder_boneIndicesAndWeights(
-      _builderPtr!,
-      primitiveIndex,
-      dataPtr.address,
-      totalPairs,
-      bonesPerVertex,
-    );
-
-    if (FILAMENT_WASM) {
-      dataPtr.free();
-    }
+      bindings.RenderableBuilder_boneIndicesAndWeights(
+        _builderPtr!,
+        primitiveIndex,
+        dataPtr.address,
+        totalPairs,
+        bonesPerVertex,
+      );
+    });
   }
 
   @override
@@ -825,23 +808,22 @@ class FFIRenderableBuilder implements RenderableBuilder {
         ),
       );
     } else {
-      result = await withInt32Callback((cb) {
-        // Web needs a WASM-memory view for FFI; native borrows the Dart list directly.
-        final stack = FILAMENT_WASM ? stackSave() : nullptr;
-        final input = FILAMENT_WASM ? (makeFloat32List(skinningData.length)..setAll(0, skinningData)) : skinningData;
-        bindings.RenderableBuilder_buildWithSkinningJobThread(
-          _app.jobThreadHandle,
-          _builderPtr!,
-          _app.engine,
-          entity,
-          _boneCount,
-          input.address,
-          _skinningBones != null,
-          cb.cast(),
-        );
-        // The native function has copied the data before returning.
-        if (FILAMENT_WASM) stackRestore(stack);
-      });
+      result = await withInt32Callback(
+        (cb) => withStackScope(() {
+          // Web needs a WASM-memory view for FFI; native borrows the Dart list directly.
+          final input = FILAMENT_WASM ? (makeFloat32List(skinningData.length)..setAll(0, skinningData)) : skinningData;
+          bindings.RenderableBuilder_buildWithSkinningJobThread(
+            _app.jobThreadHandle,
+            _builderPtr!,
+            _app.engine,
+            entity,
+            _boneCount,
+            input.address,
+            _skinningBones != null,
+            cb.cast(),
+          );
+        }),
+      );
     }
 
     // Clean up the builder

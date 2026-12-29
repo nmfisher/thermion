@@ -1,11 +1,10 @@
 import '../../../bindings/bindings.dart' as bindings;
 import 'package:thermion_dart/thermion_dart.dart';
 
-/// Copies column-major [Matrix4] transforms into FFI storage (16 floats each),
-/// on the Emscripten heap on web as setBonesFromMat4 does; web callers must
-/// free the result once the native side has copied it.
+/// Copies column-major [Matrix4] transforms into a contiguous [Float32List]
+/// (16 floats per transform) ready to pass across FFI via [TypedDataPass.pass].
 Float32List instanceTransformsToFfi(List<Matrix4> transforms) {
-  final floats = makeFloat32List(transforms.length * 16);
+  final floats = Float32List(transforms.length * 16);
   for (var i = 0; i < transforms.length; i++) {
     final storage = transforms[i].storage;
     for (var j = 0; j < 16; j++) {
@@ -44,24 +43,20 @@ class FFIInstanceBuffer extends InstanceBuffer {
     if (transforms.isEmpty) {
       return;
     }
-    final transformsPtr = instanceTransformsToFfi(transforms);
-    try {
-      await withVoidCallback((requestId, cb) {
+    final packed = instanceTransformsToFfi(transforms);
+    await packed.pass(
+      (bytes) => withVoidCallback((requestId, cb) {
         bindings.InstanceBuffer_setLocalTransformsJobThread(
           _jobThreadHandle,
           _ptr,
-          transformsPtr.address,
+          bytes.address.cast(),
           transforms.length,
           offset,
           requestId,
           cb,
         );
-      });
-    } finally {
-      if (FILAMENT_WASM) {
-        transformsPtr.free();
-      }
-    }
+      }),
+    );
   }
 
   @override

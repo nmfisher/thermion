@@ -1,5 +1,6 @@
 import 'dart:async';
 import '../../../bindings/matrix_buffers.dart' as matrixBuffers;
+import '../../../bindings/stack_scope.dart';
 
 import 'package:thermion_dart/src/filament/src/implementation/ffi_filament_app.dart';
 import '../../../bindings/bindings.dart' as bindings;
@@ -144,21 +145,21 @@ class FFITransformManager extends TransformManager<bindings.Pointer<bindings.TTr
 
   @override
   bool transformToUnitCube(ThermionEntity entity, Aabb3 boundingBox) {
-    // Convert Aabb3 to C struct format
-    final cAabb = bindings.StructAllocator.create<bindings.Aabb3>();
-
     final center = Vector3.zero();
     final halfExtents = Vector3.zero();
     boundingBox.copyCenterAndHalfExtents(center, halfExtents);
 
-    cAabb.centerX = center.x;
-    cAabb.centerY = center.y;
-    cAabb.centerZ = center.z;
-    cAabb.halfExtentX = halfExtents.x;
-    cAabb.halfExtentY = halfExtents.y;
-    cAabb.halfExtentZ = halfExtents.z;
+    return withStackScope(() {
+      final cAabb = bindings.StructAllocator.create<bindings.Aabb3>();
+      cAabb.centerX = center.x;
+      cAabb.centerY = center.y;
+      cAabb.centerZ = center.z;
+      cAabb.halfExtentX = halfExtents.x;
+      cAabb.halfExtentY = halfExtents.y;
+      cAabb.halfExtentZ = halfExtents.z;
 
-    return bindings.TransformManager_transformToUnitCube(transformManager, entity, cAabb);
+      return bindings.TransformManager_transformToUnitCube(transformManager, entity, cAabb);
+    });
   }
 
   // ============================================================================
@@ -227,11 +228,10 @@ class FFITransformManager extends TransformManager<bindings.Pointer<bindings.TTr
       return [];
     }
 
-    final children = makeInt32List(count);
-    if (count > 0) {
+    return withStackScope(() {
+      final children = makeInt32List(count);
       bindings.TransformManager_getChildren(transformManager, parent, children.address, count);
-    }
-
-    return Int32List.fromList(children).cast<ThermionEntity>();
+      return Int32List.fromList(children).cast<ThermionEntity>();
+    });
   }
 }

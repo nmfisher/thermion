@@ -1,5 +1,6 @@
 import 'ffi_filament_app.dart';
 import 'dart:async';
+import 'package:thermion_dart/src/bindings/stack_scope.dart';
 import 'package:thermion_dart/src/filament/src/implementation/ffi_texture.dart';
 import 'package:thermion_dart/src/filament/src/implementation/ffi_vertex_buffer.dart';
 import 'package:thermion_dart/thermion_dart.dart';
@@ -35,26 +36,7 @@ enum MaterialParameterSetterKind {
   final MaterialParameterType? uniformType;
 }
 
-/// Allocates [name] as a native UTF-8 string for the duration of one
-/// synchronous native call, then releases it (free on native, stackRestore on
-/// wasm, where toNativeUtf8 is a stack allocation). [body] must be synchronous
-/// and must not retain the pointer.
-R _withParameterName<R>(String name, R Function(Pointer<Char> ptr) body) {
-  late Pointer stackPtr;
-  if (FILAMENT_WASM) {
-    stackPtr = stackSave();
-  }
-  final ptr = name.toNativeUtf8().cast<Char>();
-  try {
-    return body(ptr);
-  } finally {
-    if (FILAMENT_WASM) {
-      stackRestore(stackPtr);
-    } else {
-      free(ptr);
-    }
-  }
-}
+R _withParameterName<R>(String name, R Function(Pointer<Char> ptr) body) => withNativeUtf8(name, body);
 
 class FFIMaterial extends Material<Pointer<TMaterial>> {
   final Pointer<TMaterial> pointer;
@@ -254,14 +236,12 @@ class FFIMaterialInstance extends MaterialInstance<Pointer<TMaterialInstance>> {
       data[i + 2] = item.z;
       i += 3;
     }
-    _withParameterName(
-      name,
-      (ptr) => MaterialInstance_setParameterFloat3Array(pointer, ptr, data.address, array.length * 3),
+    await data.pass(
+      (bytes) => _withParameterName(
+        name,
+        (ptr) => MaterialInstance_setParameterFloat3Array(pointer, ptr, bytes.address.cast(), array.length * 3),
+      ),
     );
-
-    if (FILAMENT_WASM) {
-      data.free();
-    }
   }
 
   @override
@@ -378,10 +358,6 @@ class FFIMaterialInstance extends MaterialInstance<Pointer<TMaterialInstance>> {
   Future setParameterMat3(String name, Matrix3 matrix) async {
     _validateParameter(name, MaterialParameterSetterKind.mat3);
     _withParameterName(name, (ptr) => MaterialInstance_setParameterMat3(pointer, ptr, matrix.storage.address));
-
-    if (FILAMENT_WASM) {
-      matrix.storage.free();
-    }
   }
 
   @override

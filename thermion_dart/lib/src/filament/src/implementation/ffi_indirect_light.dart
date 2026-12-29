@@ -1,4 +1,5 @@
 import 'package:thermion_dart/src/bindings/heap_buffer.dart' as heap;
+import '../../../bindings/stack_scope.dart';
 import 'package:thermion_dart/src/filament/src/implementation/ffi_filament_app.dart';
 import 'package:thermion_dart/src/filament/src/implementation/ffi_texture.dart';
 import 'package:thermion_dart/thermion_dart.dart';
@@ -74,12 +75,9 @@ class FFIIndirectLight extends IndirectLight {
   }
 
   Future rotate(Matrix3 rotation) async {
-    IndirectLight_setRotation(this.pointer, rotation.storage.address);
-
-    if (FILAMENT_WASM) {
-      //stackRestore(stackPtr);
-      rotation.storage.free();
-    }
+    withStackScope(() {
+      IndirectLight_setRotation(this.pointer, rotation.storage.address);
+    });
   }
 
   Future destroy() async {

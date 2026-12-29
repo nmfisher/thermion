@@ -6,6 +6,8 @@ import 'dart:math' as math;
 import 'package:thermion_dart/src/frame_profile.dart';
 import 'package:thermion_dart/src/filament/src/implementation/ffi_render_manager.dart';
 
+import '../../../bindings/stack_scope.dart';
+
 import '../../../bindings/bindings.dart' as bindings;
 
 import 'package:thermion_dart/src/filament/src/implementation/ffi_animation_manager.dart';
@@ -225,9 +227,7 @@ class FFIFilamentApp extends FilamentApp<Pointer> {
     // default thread.
     late final Pointer<TJobThread> jobThreadHandle;
     if (canvasSelector != null) {
-      final selectorPtr = canvasSelector.toNativeUtf8().cast<Char>();
-      jobThreadHandle = JobThread_createForCanvas(selectorPtr);
-      free(selectorPtr);
+      jobThreadHandle = withNativeUtf8(canvasSelector, (selectorPtr) => JobThread_createForCanvas(selectorPtr));
     } else {
       jobThreadHandle = JobThread_create();
     }
@@ -1314,9 +1314,6 @@ class FFIFilamentApp extends FilamentApp<Pointer> {
       );
     });
 
-    if (FILAMENT_WASM) {
-      //stackRestore(stackPtr);
-    }
     if (materialInstance == nullptr) {
       throw Exception("Failed to create material instance");
     }
@@ -1878,165 +1875,156 @@ class FFIFilamentApp extends FilamentApp<Pointer> {
       "Loading glTF from buffer (${data.lengthInBytes} bytes)"
       " with resourceUri ${resourceUri}",
     );
-    final resources = <FinalizableUint8List>[];
 
     if (resourceUri != null && !resourceUri.endsWith("/")) {
       resourceUri = "${resourceUri}/";
     }
 
-    try {
-      if (FILAMENT_SINGLE_THREADED) {
-        loadResourcesAsync = true;
-      }
+    if (FILAMENT_SINGLE_THREADED) {
+      loadResourcesAsync = true;
+    }
 
-      var gltfResourceLoader = await withPointerCallback<TGltfResourceLoader>(
-        (cb) => GltfResourceLoader_createJobThread(jobThreadHandle, engine, cb),
-      );
+    var gltfResourceLoader = await withPointerCallback<TGltfResourceLoader>(
+      (cb) => GltfResourceLoader_createJobThread(jobThreadHandle, engine, cb),
+    );
 
-      var filamentAsset = await withPointerCallback<TFilamentAsset>(
+    var filamentAsset = await data.pass(
+      (bytes) => withPointerCallback<TFilamentAsset>(
         (cb) => GltfAssetLoader_loadJobThread(
           jobThreadHandle,
           engine,
           gltfAssetLoader,
-          data.address,
-          data.length,
+          bytes.address,
+          bytes.length,
           initialInstances,
           cb,
         ),
+      ),
+    );
+
+    if (filamentAsset == nullptr) {
+      throw Exception("An error occurred loading the asset");
+    }
+
+    var resourceUris = FilamentAsset_getResourceUris(filamentAsset);
+    var resourceUriCount = FilamentAsset_getResourceUriCount(filamentAsset);
+
+    for (int i = 0; i < resourceUriCount; i++) {
+      final resourceUriDart = resourceUris[i].cast<Utf8>().toDartString();
+
+      // glTF URIs are percent-encoded (e.g. "City%20Atlas.png"), decode
+      // for the filesystem so the OS file API finds the real filename.
+      var resolvedResourceUri = "${resourceUri ?? ""}${Uri.decodeFull(resourceUriDart)}";
+
+      final resourceData = await loadResource(resolvedResourceUri);
+
+      _logger.info(
+        """Adding ${resourceData.lengthInBytes} bytes """
+        """for resource ${resourceUriDart} """
+        """(resolved to $resolvedResourceUri)""",
       );
 
-      if (filamentAsset == nullptr) {
-        throw Exception("An error occurred loading the asset");
-      }
-
-      var resourceUris = FilamentAsset_getResourceUris(filamentAsset);
-      var resourceUriCount = FilamentAsset_getResourceUriCount(filamentAsset);
-
-      for (int i = 0; i < resourceUriCount; i++) {
-        final resourceUriDart = resourceUris[i].cast<Utf8>().toDartString();
-
-        // glTF URIs are percent-encoded (e.g. "City%20Atlas.png"), decode
-        // for the filesystem so the OS file API finds the real filename.
-        var resolvedResourceUri = "${resourceUri ?? ""}${Uri.decodeFull(resourceUriDart)}";
-
-        final resourceData = await loadResource(resolvedResourceUri);
-
-        _logger.info(
-          """Adding ${resourceData.lengthInBytes} bytes """
-          """for resource ${resourceUriDart} """
-          """(resolved to $resolvedResourceUri)""",
-        );
-
-        resources.add(FinalizableUint8List(resourceUris[i], resourceData));
-
-        await withVoidCallback(
+      await resourceData.pass(
+        (bytes) => withVoidCallback(
           (requestId, cb) => GltfResourceLoader_addResourceDataJobThread(
             jobThreadHandle,
             gltfResourceLoader,
             resourceUris[i],
-            resourceData.address,
-            resourceData.lengthInBytes,
+            bytes.address,
+            bytes.lengthInBytes,
             requestId,
             cb,
           ),
-        );
+        ),
+      );
+    }
+
+    if (loadResourcesAsync) {
+      final result = await withBoolCallback(
+        (requestId, cb) => GltfResourceLoader_asyncBeginLoadJobThread(
+          jobThreadHandle,
+          gltfResourceLoader,
+          filamentAsset,
+          requestId,
+          cb,
+        ),
+      );
+      if (!result) {
+        throw Exception("Failed to begin async loading");
       }
 
-      if (loadResourcesAsync) {
-        final result = await withBoolCallback(
-          (requestId, cb) => GltfResourceLoader_asyncBeginLoadJobThread(
-            jobThreadHandle,
-            gltfResourceLoader,
-            filamentAsset,
-            requestId,
-            cb,
-          ),
-        );
-        if (!result) {
-          throw Exception("Failed to begin async loading");
+      GltfResourceLoader_asyncUpdateLoadJobThread(jobThreadHandle, gltfResourceLoader);
+
+      var progress = await withFloatCallback(
+        (cb) => GltfResourceLoader_asyncGetLoadProgressJobThread(jobThreadHandle, gltfResourceLoader, cb),
+      );
+      while (progress < 1.0) {
+        // Callbacks in main-thread mode can complete synchronously. Yield
+        // to decoder tasks and browser events between progress polls.
+        if (FILAMENT_WASM) {
+          await Future<void>.delayed(Duration.zero);
         }
-
         GltfResourceLoader_asyncUpdateLoadJobThread(jobThreadHandle, gltfResourceLoader);
-
-        var progress = await withFloatCallback(
+        progress = await withFloatCallback(
           (cb) => GltfResourceLoader_asyncGetLoadProgressJobThread(jobThreadHandle, gltfResourceLoader, cb),
         );
-        while (progress < 1.0) {
-          // Callbacks in main-thread mode can complete synchronously. Yield
-          // to decoder tasks and browser events between progress polls.
-          if (FILAMENT_WASM) {
-            await Future<void>.delayed(Duration.zero);
-          }
-          GltfResourceLoader_asyncUpdateLoadJobThread(jobThreadHandle, gltfResourceLoader);
-          progress = await withFloatCallback(
-            (cb) => GltfResourceLoader_asyncGetLoadProgressJobThread(jobThreadHandle, gltfResourceLoader, cb),
-          );
-        }
-      } else {
-        _logger.info("Loading glTF resources synchronously");
-        final result = await withBoolCallback(
-          (requestId, cb) => GltfResourceLoader_loadResourcesJobThread(
-            jobThreadHandle,
-            gltfResourceLoader,
-            filamentAsset,
-            requestId,
-            cb,
-          ),
-        );
-
-        if (!result) {
-          throw Exception("Failed to load resources");
-        }
       }
-
-      _logger.info("glTF resources loaded");
-
-      final asset = await withPointerCallback<TSceneAsset>(
-        (cb) => SceneAsset_createFromFilamentAssetJobThread(
+    } else {
+      _logger.info("Loading glTF resources synchronously");
+      final result = await withBoolCallback(
+        (requestId, cb) => GltfResourceLoader_loadResourcesJobThread(
           jobThreadHandle,
-          engine,
-          gltfAssetLoader,
-          nameComponentManager,
+          gltfResourceLoader,
           filamentAsset,
-          _geometryCapabilitiesToNative(geometryRequirements),
+          requestId,
           cb,
         ),
       );
 
-      await withVoidCallback(
-        (requestId, cb) =>
-            GltfResourceLoader_destroyJobThread(jobThreadHandle, engine, gltfResourceLoader, requestId, cb),
-      );
-
-      if (asset == nullptr) {
-        throw StateError(
-          'Failed to load a glTF asset satisfying the required geometry '
-          'capabilities: $geometryRequirements. See native logs for details.',
-        );
-      }
-
-      final ffiAsset = FFIAsset(asset, app: this);
-      if (!ffiAsset.geometryCapabilities.containsAll(geometryRequirements)) {
-        await withVoidCallback((requestId, cb) => SceneAsset_destroyJobThread(jobThreadHandle, asset, requestId, cb));
-        throw StateError(
-          'The loaded asset does not provide all required geometry '
-          'capabilities. Required: $geometryRequirements; provided: '
-          '${ffiAsset.geometryCapabilities}.',
-        );
-      }
-      if (releaseSourceData) {
-        await ffiAsset.releaseSourceData();
-      }
-      return ffiAsset;
-    } finally {
-      if (FILAMENT_WASM) {
-        //stackRestore(stackPtr);
-        data.free();
-        for (final resource in resources) {
-          resource.data.free();
-        }
+      if (!result) {
+        throw Exception("Failed to load resources");
       }
     }
+
+    _logger.info("glTF resources loaded");
+
+    final asset = await withPointerCallback<TSceneAsset>(
+      (cb) => SceneAsset_createFromFilamentAssetJobThread(
+        jobThreadHandle,
+        engine,
+        gltfAssetLoader,
+        nameComponentManager,
+        filamentAsset,
+        _geometryCapabilitiesToNative(geometryRequirements),
+        cb,
+      ),
+    );
+
+    await withVoidCallback(
+      (requestId, cb) =>
+          GltfResourceLoader_destroyJobThread(jobThreadHandle, engine, gltfResourceLoader, requestId, cb),
+    );
+
+    if (asset == nullptr) {
+      throw StateError(
+        'Failed to load a glTF asset satisfying the required geometry '
+        'capabilities: $geometryRequirements. See native logs for details.',
+      );
+    }
+
+    final ffiAsset = FFIAsset(asset, app: this);
+    if (!ffiAsset.geometryCapabilities.containsAll(geometryRequirements)) {
+      await withVoidCallback((requestId, cb) => SceneAsset_destroyJobThread(jobThreadHandle, asset, requestId, cb));
+      throw StateError(
+        'The loaded asset does not provide all required geometry '
+        'capabilities. Required: $geometryRequirements; provided: '
+        '${ffiAsset.geometryCapabilities}.',
+      );
+    }
+    if (releaseSourceData) {
+      await ffiAsset.releaseSourceData();
+    }
+    return ffiAsset;
   }
 
   Future destroyView(View view) async {
@@ -2168,51 +2156,45 @@ class FFIFilamentApp extends FilamentApp<Pointer> {
     final halfExtentY = (maxY - minY) / 2.0;
     final halfExtentZ = (maxZ - minZ) / 2.0;
 
-    // Convert Aabb3 to C struct format
-    final cAabb = bindings.StructAllocator.create<bindings.Aabb3>();
+    // Create the scene asset from buffers. SceneAsset_createFromBuffersJobThread
+    // snapshots the material handle array and takes Aabb3 by value synchronously
+    // before returning, so keep the temporary Wasm stack allocations strictly
+    // inside the synchronous callback.
+    var assetPtr = await withPointerCallback<TSceneAsset>(
+      (callback) => withStackScope(() {
+        final cAabb = bindings.StructAllocator.create<bindings.Aabb3>();
+        cAabb.centerX = centerX;
+        cAabb.centerY = centerY;
+        cAabb.centerZ = centerZ;
+        cAabb.halfExtentX = halfExtentX;
+        cAabb.halfExtentY = halfExtentY;
+        cAabb.halfExtentZ = halfExtentZ;
 
-    cAabb.centerX = centerX;
-    cAabb.centerY = centerY;
-    cAabb.centerZ = centerZ;
-    cAabb.halfExtentX = halfExtentX;
-    cAabb.halfExtentY = halfExtentY;
-    cAabb.halfExtentZ = halfExtentZ;
+        final ptrList = makeIntPtrList(materialInstances?.length ?? 0);
+        if (materialInstances != null) {
+          ptrList.setRange(
+            0,
+            materialInstances.length,
+            materialInstances.cast<FFIMaterialInstance>().map((mi) => mi.pointer.address).toList(),
+          );
+        }
 
-    // Prepare material instance pointers
-    final ptrList = makeIntPtrList(materialInstances?.length ?? 0);
-    if (materialInstances != null) {
-      ptrList.setRange(
-        0,
-        materialInstances.length,
-        materialInstances.cast<FFIMaterialInstance>().map((mi) => mi.pointer.address).toList(),
-      );
-    }
-
-    // Create the scene asset from buffers
-    var assetPtr = await withPointerCallback<TSceneAsset>((callback) {
-      var ptr = SceneAsset_createFromBuffersJobThread(
-        jobThreadHandle,
-        engine,
-        vertexBuffer.getNativeHandle(),
-        indexBuffer.getNativeHandle(),
-        ptrList.address.cast(),
-        ptrList.length,
-        geometry.primitiveType.index,
-        vertexBufferStorageModeToNative(vertexBuffer.storageMode),
-        cAabb,
-        callback,
-      );
-      return ptr;
-    });
+        SceneAsset_createFromBuffersJobThread(
+          jobThreadHandle,
+          engine,
+          vertexBuffer.getNativeHandle(),
+          indexBuffer.getNativeHandle(),
+          ptrList.address.cast(),
+          ptrList.length,
+          geometry.primitiveType.index,
+          vertexBufferStorageModeToNative(vertexBuffer.storageMode),
+          cAabb,
+          callback,
+        );
+      }),
+    );
 
     geometry.dispose();
-
-    ptrList.free();
-    tangentQuaternions?.free();
-
-    if (FILAMENT_WASM) {
-      //stackRestore(stackPtr);
-    }
 
     if (assetPtr == nullptr) {
       throw Exception("Failed to create geometry");
@@ -2376,8 +2358,10 @@ class FFIFilamentApp extends FilamentApp<Pointer> {
     // Ktx2Reader internally calls Texture::Builder().build, which on web must
     // happen on the engine's render thread; routing through the *JobThread
     // variant avoids the abort.
-    final texturePtr = await withPointerCallback<TTexture>(
-      (cb) => Ktx2Reader_createTextureJobThread(jobThreadHandle, engine, data.address, data.length, cb),
+    final texturePtr = await data.pass(
+      (bytes) => withPointerCallback<TTexture>(
+        (cb) => Ktx2Reader_createTextureJobThread(jobThreadHandle, engine, bytes.address, bytes.length, cb),
+      ),
     );
     if (texturePtr == nullptr) {
       throw Exception("Failed to load KTX2 texture");
