@@ -168,6 +168,20 @@ abstract class FilamentApp<T> {
   int getMaxAutomaticInstances();
   void setAutomaticInstancingEnabled(bool enabled);
 
+  /// When `true`, [MaterialInstance] parameter setters check names and declared
+  /// types against the cached schema. A mismatch throws an [ArgumentError]
+  /// before the setter calls Filament.
+  ///
+  /// Texture setters check that the parameter is declared as a sampler.
+  /// Callers are responsible for providing a texture with a compatible target
+  /// and sampleable usage.
+  ///
+  /// Defaults to `false`. The parameter schema is cached per [Material] and
+  /// each valid `(name, setter)` pair is checked on first use so steady-state
+  /// frame updates avoid repeated native parameter queries.
+  bool get validateMaterialParameters;
+  set validateMaterialParameters(bool enabled);
+
   //
   Future<Uint8List> loadResource(String uri);
 

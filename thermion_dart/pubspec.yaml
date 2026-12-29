@@ -49,6 +49,7 @@ hooks:
       material_compilation:
         inputs:
           - ../examples/assets/customattributes.mat
+          - ../examples/assets/interactive_snow.mat
           - ../examples/assets/interior_mapping_glass.mat
           - ../examples/assets/parallax.mat
           - ../examples/assets/proceduralquad.mat

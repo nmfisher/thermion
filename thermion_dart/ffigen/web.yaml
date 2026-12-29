@@ -42,6 +42,7 @@ structs:
   include:
     - 'TCaptureViewRequest'
     - 'TFrameInfo'
+    - 'TMaterialParameterInfo'
     - 'TMipLevel'
 unions:
   dependency-only: opaque

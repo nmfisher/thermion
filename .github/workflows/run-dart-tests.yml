@@ -151,6 +151,7 @@ jobs:
             test/display_info_test.dart \
             test/asset_instance_inheritance_test.dart \
             test/material_builder_test.dart \
+            test/material_parameter_validation_test.dart \
             test/transform_tests.dart \
             test/bulk_transforms_test.dart \
             test/view_tests.dart \
@@ -207,6 +208,7 @@ jobs:
             test/display_info_test.dart `
             test/asset_instance_inheritance_test.dart `
             test/material_builder_test.dart `
+            test/material_parameter_validation_test.dart `
             test/transform_tests.dart `
             test/bulk_transforms_test.dart `
             test/view_tests.dart `
@@ -340,6 +342,7 @@ jobs:
             test/display_info_test.dart \
             test/asset_instance_inheritance_test.dart \
             test/material_builder_test.dart \
+            test/material_parameter_validation_test.dart \
             test/transform_tests.dart \
             test/bulk_transforms_test.dart \
             test/image_tests.dart \
