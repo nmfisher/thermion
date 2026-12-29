@@ -17,7 +17,6 @@ extension type _JSTypedArrayView(JSTypedArray _) implements JSObject {
 
 @JS('Uint8Array')
 extension type _JSUint8ArrayOps(JSUint8Array _) implements JSUint8Array {
-  external factory _JSUint8ArrayOps.withLength(int length);
   external factory _JSUint8ArrayOps.view(JSArrayBuffer buffer, int byteOffset, int length);
   external void set(JSUint8Array source, [int offset]);
   external JSUint8Array subarray(int begin, int end);
@@ -62,24 +61,16 @@ void copyJsHeapToTypedData(JSUint8Array heapBytes, int srcAddress, TypedData des
   final length = dest.lengthInBytes;
   if (length == 0) return;
 
+  // Convert the typed array so SharedArrayBuffer-backed heaps can be read.
+  var bytes = _JSUint8ArrayOps(heapBytes).subarray(srcAddress, srcAddress + length).toDart;
   final align = dest.elementSizeInBytes;
-  final JSArrayBuffer buffer;
-  final int byteOffset;
-  if (align <= 1 || (srcAddress & (align - 1)) == 0) {
-    final view = _JSTypedArrayView(heapBytes);
-    buffer = view.buffer;
-    byteOffset = view.byteOffset + srcAddress;
-  } else {
-    // Stage unaligned heap slices into an aligned JS buffer via TypedArray.set
-    // before forming a multi-byte typed view.
-    final staged = _JSUint8ArrayOps.withLength(length);
-    staged.set(_JSUint8ArrayOps(heapBytes).subarray(srcAddress, srcAddress + length), 0);
-    final view = _JSTypedArrayView(staged);
-    buffer = view.buffer;
-    byteOffset = view.byteOffset;
+  if ((bytes.offsetInBytes & (align - 1)) != 0) {
+    // Stage unaligned heap slices before forming a multi-byte typed view.
+    bytes = Uint8List.fromList(bytes);
   }
 
-  final dartBuffer = buffer.toDart;
+  final dartBuffer = bytes.buffer;
+  final byteOffset = bytes.offsetInBytes;
   switch (dest) {
     case Uint8List v:
       v.setAll(0, dartBuffer.asUint8List(byteOffset, v.length));

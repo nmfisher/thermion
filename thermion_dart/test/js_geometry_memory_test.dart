@@ -7,7 +7,7 @@ import 'dart:async';
 import 'package:test/test.dart';
 import 'package:thermion_dart/thermion_dart.dart';
 import 'package:thermion_dart/src/bindings/src/js_interop.dart' as js;
-import 'package:thermion_dart/src/bindings/heap_buffer.dart';
+import 'package:thermion_dart/src/bindings/src/heap_buffer_web.dart' show copyJsHeapToTypedData;
 import 'package:thermion_dart/src/bindings/src/matrix_buffers_web.dart' show submitTransforms;
 import 'package:thermion_dart/src/filament/src/implementation/ffi_asset.dart';
 import 'package:thermion_dart/src/filament/src/implementation/ffi_filament_app.dart';
@@ -16,6 +16,16 @@ import 'package:thermion_dart/src/filament/src/implementation/ffi_material.dart'
 import 'package:thermion_dart/src/filament/src/implementation/ffi_surface_orientation.dart';
 import 'package:thermion_dart/src/filament/src/implementation/ffi_vertex_buffer.dart';
 import 'package:thermion_dart/src/filament/src/interface/surface_orientation.dart';
+
+@JS('SharedArrayBuffer')
+extension type _SharedArrayBuffer(JSObject _) implements JSObject {
+  external factory _SharedArrayBuffer.withLength(int byteLength);
+}
+
+@JS('Uint8Array')
+extension type _SharedHeapBytes(JSUint8Array _) implements JSUint8Array {
+  external factory _SharedHeapBytes.view(JSObject buffer, int byteOffset, int length);
+}
 
 class _App implements FFIFilamentApp {
   @override
@@ -406,6 +416,21 @@ void main() {
       }),
       throwsA(same(error)),
     );
+  });
+
+  test('copies output from shared heap views at aligned and unaligned offsets', () {
+    final heapBacking = _SharedArrayBuffer.withLength(16);
+    _SharedHeapBytes.view(heapBacking, 0, 16).toDart.setAll(0, List.generate(16, (index) => index));
+    final heap = _SharedHeapBytes.view(heapBacking, 1, 15);
+    for (final address in [3, 4]) {
+      final expected = List.generate(4, (index) => address + 1 + index);
+      final byteOutput = Uint8List(4);
+      copyJsHeapToTypedData(heap, address, byteOutput);
+      expect(byteOutput, expected);
+      final wordOutput = Uint16List(2);
+      copyJsHeapToTypedData(heap, address, wordOutput);
+      expect(wordOutput.buffer.asUint8List(), expected);
+    }
   });
 
   test('output is copied back after asynchronous completion and heap growth', () async {
