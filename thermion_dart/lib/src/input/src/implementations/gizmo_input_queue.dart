@@ -7,40 +7,52 @@ class GizmoInputQueue {
 
   final Future<void> Function(InputEvent) _process;
   MouseEvent? _motion;
+  ScrollEvent? _scroll;
   Future<void> _tail = Future.value();
 
   Future<void> add(List<InputEvent> events) {
     List<InputEvent>? ready;
     for (final event in events) {
-      if (event is MouseEvent && (event.type == MouseEventType.move || event.type == MouseEventType.hover)) {
-        _motion = event;
-      } else {
-        ready ??= <InputEvent>[];
-        if (_motion != null) ready.add(_motion!);
-        _motion = null;
-        ready.add(event);
+      switch (event) {
+        case MouseEvent(type: MouseEventType.move || MouseEventType.hover):
+          _motion = event;
+        case ScrollEvent():
+          _scroll = event;
+        case MouseEvent(type: MouseEventType.buttonDown || MouseEventType.buttonUp, button: MouseButton.left || null):
+          ready ??= <InputEvent>[];
+          if (_motion case final motion?) ready.add(motion);
+          _motion = null;
+          ready.add(event);
+        default:
+          break;
       }
     }
-    return ready == null ? _tail : _schedule(ready);
-  }
-
-  Future<void> flush() {
-    final motion = _motion;
-    _motion = null;
-    return motion == null ? _tail : _schedule([motion]);
-  }
-
-  Future<void> discard() {
-    _motion = null;
-    return _tail;
-  }
-
-  Future<void> _schedule(List<InputEvent> ready) {
-    final work = _tail.then((_) async {
-      for (final event in ready) {
+    final pending = ready;
+    if (pending == null) return _tail;
+    return _schedule(() async {
+      for (final event in pending) {
         await _process(event);
       }
     });
+  }
+
+  Future<void> flush() {
+    // Motion already uses the current camera, including any zoom applied by
+    // the camera's frame hook. A scroll-only frame still refreshes the scale.
+    final event = _motion ?? _scroll;
+    _motion = null;
+    _scroll = null;
+    return event == null ? _tail : _schedule(() => _process(event));
+  }
+
+  Future<void> discard({Future<void> Function()? then}) {
+    _motion = null;
+    _scroll = null;
+    return then == null ? _tail : _schedule(then);
+  }
+
+  Future<void> _schedule(Future<void> Function() action) {
+    final work = _tail.then((_) => action());
     // Report failures to this caller without poisoning later input.
     _tail = work.catchError((Object _) {});
     return work;

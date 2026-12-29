@@ -69,6 +69,12 @@ class GizmoAttachmentDelegate extends InputHandlerDelegate {
   AttachmentTarget? _currentTarget;
   bool _isGizmoInitialized = false;
   bool _isDraggingGizmo = false;
+  bool _frameHookRegistered = false;
+  bool _disposed = false;
+  Future<void>? _disposeFuture;
+  int _pendingAttachmentChanges = 0;
+
+  bool get _inputSuspended => _disposed || _pendingAttachmentChanges != 0;
 
   // Raycast cache for bone picking
   ThermionEntity? _lastPickedEntity;
@@ -84,7 +90,13 @@ class GizmoAttachmentDelegate extends InputHandlerDelegate {
     this.onAttached,
     this.onTransformChanged,
     this.onDetached,
-  });
+  }) {
+    try {
+      viewer.onDispose(dispose);
+    } on ViewerDisposedException {
+      _disposed = true;
+    }
+  }
 
   /// Get the gizmo instance (for external control).
   TransformationGizmo? get gizmo => _gizmo;
@@ -101,7 +113,7 @@ class GizmoAttachmentDelegate extends InputHandlerDelegate {
   /// While an axis drag is in progress, consume events so subsequent delegates
   /// in the chain (e.g. orbit camera) don't also react to them.
   @override
-  bool get consumesEvents => _isDraggingGizmo;
+  bool get consumesEvents => !_inputSuspended && _isDraggingGizmo;
 
   /// Initialize the gizmo (called automatically on first use).
   Future<void> _ensureGizmo() async {
@@ -116,26 +128,37 @@ class GizmoAttachmentDelegate extends InputHandlerDelegate {
   /// This is useful for:
   /// - Programmatic attachment
   /// - Explicit bone selection (when using BonePickStrategy.explicit)
-  Future<void> attachTo(AttachmentTarget target) async {
+  Future<void> attachTo(AttachmentTarget target) {
+    return _changeAttachment(() async {
+      await _endDrag();
+      await _attachTo(target);
+    });
+  }
+
+  Future<void> _attachTo(AttachmentTarget target) async {
+    if (_disposed) return;
     await _ensureGizmo();
-
+    if (_disposed) return;
     await _gizmo!.attachTo(target.entity);
+    if (_disposed) return;
 
-    if (_currentTarget == null) {
-      // Hover samples before attachment belong to no target.
-      await _input.discard();
-      await viewer.app.registerRequestFrameHook(_input.flush);
+    if (!_frameHookRegistered) {
+      await viewer.app.registerRequestFrameHook(_flushInput);
+      _frameHookRegistered = true;
     }
     _currentTarget = target;
-    onAttached?.call(target);
+    if (!_disposed) onAttached?.call(target);
   }
 
   /// Detach the gizmo from the current target.
-  Future<void> detach() async {
-    await _discardPendingInput();
-    await _gizmo?.detach();
-    _currentTarget = null;
-    onDetached?.call();
+  Future<void> detach() {
+    return _changeAttachment(() async {
+      await _removeFrameHook();
+      await _endDrag();
+      await _gizmo?.detach();
+      _currentTarget = null;
+      if (!_disposed) onDetached?.call();
+    });
   }
 
   /// Get all bones for an asset (for explicit selection UI).
@@ -156,31 +179,40 @@ class GizmoAttachmentDelegate extends InputHandlerDelegate {
   /// Change the gizmo type (translation/rotation).
   ///
   /// This disposes the current gizmo and creates a new one.
-  Future<void> setGizmoType(TransformationGizmoType type) async {
-    if (_isGizmoInitialized && _gizmo != null) {
+  Future<void> setGizmoType(TransformationGizmoType type) {
+    return _changeAttachment(() async {
+      if (!_isGizmoInitialized || _gizmo == null) return;
       final oldTarget = _currentTarget;
-
-      // Update gizmo type before recreating
       gizmoType = type;
 
-      await _discardPendingInput();
+      await _endDrag();
       _currentTarget = null;
       await _gizmo!.dispose();
       _gizmo = null;
       _isGizmoInitialized = false;
 
-      // Recreate with new type
-      await _ensureGizmo();
+      if (_disposed) return;
       if (oldTarget != null) {
-        await attachTo(oldTarget);
+        await _attachTo(oldTarget);
+      } else {
+        await _ensureGizmo();
       }
-    }
+    });
   }
 
   @override
-  Future<void> handle(List<InputEvent> events) => _input.add(events);
+  Future<void> handle(List<InputEvent> events) {
+    if (_inputSuspended) return Future<void>.value();
+    return _input.add(events);
+  }
+
+  Future<void> _flushInput() {
+    if (_inputSuspended || _currentTarget == null) return Future<void>.value();
+    return _input.flush();
+  }
 
   Future<void> _process(InputEvent event) async {
+    if (_inputSuspended) return;
     switch (event) {
       case MouseEvent(type: MouseEventType.buttonDown, button: MouseButton.left || null, localPosition: final pos):
         final x = pos.x.toInt();
@@ -192,47 +224,43 @@ class GizmoAttachmentDelegate extends InputHandlerDelegate {
         }
         // First check if gizmo axis was clicked
         final cameraContext = await GizmoCameraContext.fetch(viewer);
+        if (_inputSuspended) return;
         final started = await _gizmo?.startDrag(x, y, context: cameraContext) ?? false;
         if (started) {
           _isDraggingGizmo = true;
           _reportTransformChange();
-        } else if (!allowGizmoOnly) {
+        } else if (!_inputSuspended && !allowGizmoOnly) {
           // If gizmo wasn't clicked, try to pick and attach to entity/bone
           await _pickAndAttach(x, y);
         }
         break;
 
       case MouseEvent(type: MouseEventType.buttonUp, button: MouseButton.left || null):
-        if (_isDraggingGizmo) {
-          await _gizmo?.endDrag();
-          _isDraggingGizmo = false;
-        }
+        await _endDrag();
         break;
 
-      case MouseEvent(type: MouseEventType.move || MouseEventType.hover):
-        if (_currentTarget == null) return;
+      case MouseEvent(type: MouseEventType.move || MouseEventType.hover, localPosition: final pos):
+        final gizmo = _gizmo;
+        if (_currentTarget == null || gizmo == null) return;
+        // Share the camera state between motion and hover picking.
+        final cameraContext = await GizmoCameraContext.fetch(viewer);
+        if (_inputSuspended) return;
+        final x = pos.x.toInt();
+        final y = pos.y.toInt();
         if (_isDraggingGizmo) {
-          final x = event.localPosition.x.toInt();
-          final y = event.localPosition.y.toInt();
-          final cameraContext = await GizmoCameraContext.fetch(viewer);
-          await _gizmo?.updateDrag(x, y, context: cameraContext);
+          await gizmo.updateDrag(x, y, context: cameraContext);
           _reportTransformChange();
-        } else if (_gizmo != null) {
-          // Fetch camera state once and share it between the position
-          // update and hover picking to avoid redundant FFI reads.
-          final cameraContext = await GizmoCameraContext.fetch(viewer);
-          await _gizmo?.update(cameraPosition: cameraContext.cameraPosition);
-          if (!_isDraggingGizmo) {
-            final x = event.localPosition.x.toInt();
-            final y = event.localPosition.y.toInt();
-            await _gizmo?.hover(x, y, context: cameraContext);
+        } else {
+          await gizmo.update(cameraPosition: cameraContext.cameraPosition);
+          if (!_inputSuspended) {
+            await gizmo.hover(x, y, context: cameraContext);
           }
         }
         break;
 
       case ScrollEvent():
-        // Update gizmo scale after camera zoom
-        await _gizmo?.update();
+        // Scroll samples run at the frame boundary, after the camera hook.
+        if (_currentTarget != null) await _gizmo?.update();
         break;
 
       default:
@@ -243,12 +271,13 @@ class GizmoAttachmentDelegate extends InputHandlerDelegate {
 
   Future<void> _pickAndAttach(int x, int y) async {
     await view.pick(x, y, (result) async {
-      if (result.entity == 0) return; // Nothing picked
+      if (_inputSuspended || result.entity == 0) return;
 
       _lastPickedEntity = result.entity;
 
       // Try to find the asset this entity belongs to
       final asset = await _findAssetForEntity(result.entity);
+      if (_inputSuspended) return;
       if (asset == null) {
         // Not part of a known asset, attach directly to entity
         await attachTo(AttachmentTarget.entity(result.entity));
@@ -257,6 +286,7 @@ class GizmoAttachmentDelegate extends InputHandlerDelegate {
 
       // Check if asset has bones
       final boneCount = await asset.getBoneCount(skinIndex: 0);
+      if (_inputSuspended) return;
       if (boneCount == 0) {
         // No bones, attach to entity directly
         await attachTo(AttachmentTarget.entity(result.entity));
@@ -334,8 +364,8 @@ class GizmoAttachmentDelegate extends InputHandlerDelegate {
     return null;
   }
 
-  void _reportTransformChange() async {
-    if (_currentTarget == null || _gizmo == null) return;
+  void _reportTransformChange() {
+    if (_inputSuspended || _currentTarget == null || _gizmo == null) return;
 
     // Use the last computed world transform from the gizmo to avoid
     // floating point drift from reading back via getWorldTransform
@@ -345,18 +375,55 @@ class GizmoAttachmentDelegate extends InputHandlerDelegate {
     }
   }
 
-  Future<void> _discardPendingInput() async {
-    if (_currentTarget != null) await viewer.app.unregisterRequestFrameHook(_input.flush);
-    await _input.discard();
+  Future<void> _endDrag() async {
+    if (!_isDraggingGizmo && _gizmo?.isActive != true) return;
     _isDraggingGizmo = false;
+    await _gizmo?.endDrag();
+  }
+
+  Future<void> _removeFrameHook() async {
+    if (!_frameHookRegistered) return;
+    await viewer.app.unregisterRequestFrameHook(_flushInput);
+    _frameHookRegistered = false;
+  }
+
+  Future<void> _changeAttachment(Future<void> Function() change) {
+    if (_disposed) return Future<void>.value();
+    return _serializeAttachmentChange(() async {
+      if (!_disposed) await change();
+    });
+  }
+
+  Future<void> _serializeAttachmentChange(Future<void> Function() change) {
+    // Suspend admission before draining the queue. In particular, a frame
+    // hook must not wait for a transition that is unregistering that hook.
+    _pendingAttachmentChanges++;
+    return _input.discard(
+      then: () async {
+        try {
+          await change();
+        } finally {
+          _pendingAttachmentChanges--;
+        }
+      },
+    );
   }
 
   @override
-  Future<void> dispose() async {
-    await _discardPendingInput();
-    await _gizmo?.dispose();
-    _gizmo = null;
-    _isGizmoInitialized = false;
-    _currentTarget = null;
+  Future<void> dispose() {
+    if (_disposeFuture case final future?) return future;
+    _disposed = true;
+    return _disposeFuture = _serializeAttachmentChange(() async {
+      try {
+        await _removeFrameHook();
+        await _endDrag();
+      } finally {
+        final gizmo = _gizmo;
+        _gizmo = null;
+        _isGizmoInitialized = false;
+        _currentTarget = null;
+        await gizmo?.dispose();
+      }
+    });
   }
 }
