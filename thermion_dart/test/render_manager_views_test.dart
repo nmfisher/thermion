@@ -115,7 +115,7 @@ void main() {
     final assets = <FFIAsset>[];
     final materials = <MaterialInstance>[];
     final colorTextures = <Texture>[];
-    final depthTextures = <Texture>[];
+    final depthTextures = <Texture?>[];
     final renderTargets = <RenderTarget>[];
 
     try {
@@ -241,7 +241,7 @@ void main() {
         await app.destroyView(views[i]);
         await app.destroyScene(scenes[i]);
         await renderTargets[i].destroy();
-        await depthTextures[i].destroy();
+        await depthTextures[i]?.destroy();
         await colorTextures[i].destroy();
       }
       await camera.destroy();

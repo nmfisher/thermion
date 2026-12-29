@@ -154,7 +154,7 @@ void main() async {
           await secondScene.add(cube);
 
           final rt = await view.getRenderTarget();
-          final depth = await rt!.getDepthTexture();
+          final depth = (await rt!.getDepthTexture())!;
           await mi.setParameterTexture(
             "depth",
             depth,

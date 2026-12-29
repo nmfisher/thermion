@@ -41,7 +41,7 @@ void main() {
 
       final sourceTarget = await app.createRenderTarget(size, size);
       final sourceColor = await sourceTarget.getColorTexture();
-      final sourceDepth = await sourceTarget.getDepthTexture();
+      final sourceDepth = (await sourceTarget.getDepthTexture())!;
 
       final producerView = await app.createView(createScene: true);
       final producerScene = await producerView.getScene();

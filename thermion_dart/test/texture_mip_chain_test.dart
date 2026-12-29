@@ -116,7 +116,7 @@ void main() {
         await _expectSolid(await _readLevel0(app, target, 8, 8), [255, 0, 0, 255]);
       } finally {
         await target.destroy();
-        await depth.destroy();
+        await depth?.destroy();
         await texture.destroy();
       }
     });
@@ -132,7 +132,7 @@ void main() {
         await _expectSolid(await _readLevel0(app, target, 8, 8), [255, 255, 0, 255]);
       } finally {
         await target.destroy();
-        await depth.destroy();
+        await depth?.destroy();
         await texture.destroy();
       }
     });
@@ -160,7 +160,7 @@ void main() {
         await _expectSolid(await _readLevel0(app, target, 8, 8), [0, 255, 255, 255]);
       } finally {
         await target.destroy();
-        await depth.destroy();
+        await depth?.destroy();
         await texture.destroy();
       }
     });
@@ -195,7 +195,7 @@ void main() {
         await _expectSolid(await _readLevel0(app, target, 8, 8), [0, 255, 255, 255]);
       } finally {
         await target.destroy();
-        await depth.destroy();
+        await depth?.destroy();
         await texture.destroy();
       }
     });
@@ -224,7 +224,7 @@ void main() {
         await _expectSolid(await _readLevel0(app, target, 8, 8), [30, 60, 90, 255]);
       } finally {
         await target.destroy();
-        await depth.destroy();
+        await depth?.destroy();
         await texture.destroy();
       }
     });
@@ -239,7 +239,7 @@ void main() {
         await _expectSolid(await _readLevel0(app, target, 8, 8), [0, 255, 0, 255]);
       } finally {
         await target.destroy();
-        await depth.destroy();
+        await depth?.destroy();
         await texture.destroy();
       }
     });

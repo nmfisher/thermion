@@ -11,10 +11,21 @@ import 'package:thermion_dart/thermion_dart.dart';
 /// attachment unwritten; use a dedicated [TextureFormat.R32F] color pass when
 /// scene depth is required alongside MSAA or translucent compositing.
 abstract class RenderTarget<T> extends NativeHandle {
+  /// Returns the color attachment texture of this render target.
   Future<Texture> getColorTexture();
-  Future<Texture> getDepthTexture();
 
-  // Destroy the render target. Does not destroy any attached textures; these
-  // must be destroyed individually.
-  Future destroy();
+  /// Returns the depth attachment texture of this render target, or `null`
+  /// when created without a depth attachment (e.g. `createDepth: false`).
+  Future<Texture?> getDepthTexture();
+
+  /// Destroys the render target. Get any attachments you plan to keep before
+  /// calling this method.
+  ///
+  /// By default (`destroyOwnedTextures: false`), attached textures are not
+  /// destroyed and must be managed separately. When `destroyOwnedTextures` is
+  /// `true`, any color or depth textures automatically created by
+  /// [FilamentApp.createRenderTarget] are destroyed after the render target;
+  /// the caller remains responsible for any supplied textures. A later call
+  /// can still request cleanup of the automatically created textures.
+  Future<void> destroy({bool destroyOwnedTextures = false});
 }

@@ -677,52 +677,74 @@ class FFIFilamentApp extends FilamentApp<Pointer> {
     bool createDepth = true,
   }) async {
     _logger.finest("Creating ${width}x${height} render target");
-    if (color == null) {
-      _logger.finest("No color texture provided");
-      color =
-          await createTexture(
-                width,
-                height,
-                flags: {
-                  TextureUsage.TEXTURE_USAGE_SAMPLEABLE,
-                  TextureUsage.TEXTURE_USAGE_COLOR_ATTACHMENT,
-                  TextureUsage.TEXTURE_USAGE_BLIT_SRC,
-                },
-                textureFormat: TextureFormat.RGBA8,
-              )
-              as FFITexture;
-      _logger.finest("Created ${width}x${height} color texture (TextureFormat.RGBA8)");
-    }
-    if (depth == null && createDepth) {
-      _logger.finest("No depth texture provided");
-      depth =
-          await createTexture(
-                width,
-                height,
-                flags: {
-                  TextureUsage.TEXTURE_USAGE_SAMPLEABLE,
-                  TextureUsage.TEXTURE_USAGE_DEPTH_ATTACHMENT,
-                  TextureUsage.TEXTURE_USAGE_BLIT_SRC,
-                },
-                textureFormat: TextureFormat.DEPTH32F,
-              )
-              as FFITexture;
-      _logger.finest("Created ${width}x${height} depth texture (TextureFormat.DEPTH32F)");
-    }
-    final renderTarget = await withPointerCallback<TRenderTarget>((cb) {
-      RenderTarget_createJobThread(
-        jobThreadHandle,
-        engine,
-        color!.getNativeHandle(),
-        depth?.getNativeHandle() ?? nullptr,
-        cb,
-      );
-    });
-    if (renderTarget == nullptr) {
-      throw Exception("Failed to create RenderTarget");
-    }
+    final ownsColor = color == null;
+    final ownsDepth = depth == null && createDepth;
+    try {
+      if (ownsColor) {
+        _logger.finest("No color texture provided");
+        color = await createTexture(
+          width,
+          height,
+          flags: {
+            TextureUsage.TEXTURE_USAGE_SAMPLEABLE,
+            TextureUsage.TEXTURE_USAGE_COLOR_ATTACHMENT,
+            TextureUsage.TEXTURE_USAGE_BLIT_SRC,
+          },
+          textureFormat: TextureFormat.RGBA8,
+        );
+        _logger.finest("Created ${width}x${height} color texture (TextureFormat.RGBA8)");
+      }
+      if (ownsDepth) {
+        _logger.finest("No depth texture provided");
+        depth = await createTexture(
+          width,
+          height,
+          flags: {
+            TextureUsage.TEXTURE_USAGE_SAMPLEABLE,
+            TextureUsage.TEXTURE_USAGE_DEPTH_ATTACHMENT,
+            TextureUsage.TEXTURE_USAGE_BLIT_SRC,
+          },
+          textureFormat: TextureFormat.DEPTH32F,
+        );
+        _logger.finest("Created ${width}x${height} depth texture (TextureFormat.DEPTH32F)");
+      }
 
-    return FFIRenderTarget(renderTarget, this);
+      final colorTexture = color as FFITexture;
+      final depthTexture = depth as FFITexture?;
+      final renderTarget = await withPointerCallback<TRenderTarget>((cb) {
+        RenderTarget_createJobThread(
+          jobThreadHandle,
+          engine,
+          colorTexture.getNativeHandle(),
+          depthTexture?.getNativeHandle() ?? nullptr,
+          cb,
+        );
+      });
+      if (renderTarget == nullptr) {
+        throw Exception("Failed to create RenderTarget");
+      }
+
+      return FFIRenderTarget(
+        renderTarget,
+        this,
+        colorTexture: colorTexture,
+        depthTexture: depthTexture,
+        ownsColor: ownsColor,
+        ownsDepth: ownsDepth,
+        hasDepth: depthTexture != null,
+      );
+    } catch (_) {
+      try {
+        try {
+          if (ownsColor) await color?.destroy();
+        } finally {
+          if (ownsDepth) await depth?.destroy();
+        }
+      } catch (error, stackTrace) {
+        _logger.warning("Failed to release render target attachments after creation failed", error, stackTrace);
+      }
+      rethrow;
+    }
   }
 
   //

@@ -667,7 +667,7 @@ class NativeTextureSurfaceManager {
     await destroyRenderTargetResourcesInOrder(
       destroyRenderTarget: renderTarget.destroy,
       destroyColorTexture: color.destroy,
-      destroyDepthTexture: depth.destroy,
+      destroyDepthTexture: depth?.destroy,
     );
   }
 
