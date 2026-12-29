@@ -1,5 +1,5 @@
+import 'package:thermion_dart/src/filament/src/implementation/ffi_filament_app.dart';
 import 'package:thermion_dart/src/filament/src/interface/animation_manager.dart';
-import 'package:thermion_dart/src/filament/src/interface/scene.dart';
 import 'package:thermion_dart/thermion_dart.dart';
 
 /// How Filament should handle transient caches and pending work on a skipped frame.
@@ -81,8 +81,8 @@ class FilamentConfig<T, U> {
   final WebGLContextAttributes? webglContextAttributes;
 
   FilamentConfig({
-    required this.backend,
-    required this.loadResource,
+    this.backend = Backend.DEFAULT,
+    this.loadResource,
     this.uberArchivePath,
     this.platform,
     this.sharedContext,
@@ -139,6 +139,16 @@ enum ThermionFeature {
 
 abstract class FilamentApp<T> {
   static FilamentApp? instance;
+
+  /// Initializes the Filament engine, assigns [FilamentApp.instance], and
+  /// returns the created [FilamentApp].
+  ///
+  /// When [destroyExisting] is `true` (the default), any active
+  /// [FilamentApp.instance] is destroyed first. On web multi-viewer setups,
+  /// pass [canvasSelector] (the CSS `#id` of the target canvas) with
+  /// `destroyExisting: false`.
+  static Future<FilamentApp> create({FilamentConfig? config, String? canvasSelector, bool destroyExisting = true}) =>
+      FFIFilamentApp.create(config: config, canvasSelector: canvasSelector, destroyExisting: destroyExisting);
 
   /// Whether the loaded build includes [feature].
   ///
@@ -796,6 +806,36 @@ abstract class FilamentApp<T> {
   // (which will fail if you pass an uncompressed KTX2 file).
   //
   Future<Texture> loadKtx2(Uint8List data);
+
+  /// Parses a KTX1 container from [data] into a [Ktx1Bundle].
+  ///
+  /// Requires `features.ktx`; throws [UnsupportedError] when KTX support is
+  /// disabled in this build.
+  Future<Ktx1Bundle> createKtx1Bundle(Uint8List data);
+
+  /// Builds an [IndirectLight] from a cubemap irradiance texture and an
+  /// optional prefiltered reflections cubemap.
+  ///
+  /// The returned [IndirectLight] takes ownership of [irradianceTexture] and
+  /// [reflectionsTexture] and destroys them when [IndirectLight.destroy] is
+  /// called.
+  Future<IndirectLight> createIndirectLightFromIrradianceTexture(
+    Texture irradianceTexture, {
+    Texture? reflectionsTexture,
+    double intensity = 30000,
+  });
+
+  /// Builds an [IndirectLight] from 3-band spherical harmonics
+  /// ([irradianceHarmonics], 27 floats) and an optional prefiltered
+  /// reflections cubemap.
+  ///
+  /// The returned [IndirectLight] takes ownership of [reflectionsTexture] (if
+  /// provided) and destroys it when [IndirectLight.destroy] is called.
+  Future<IndirectLight> createIndirectLightFromIrradianceHarmonics(
+    Float32List irradianceHarmonics, {
+    Texture? reflectionsTexture,
+    double intensity = 30000,
+  });
 
   // Create a screenspace quad. This can be used as an image or a solid block.
   Future<TexturedQuad> createTexturedQuad();

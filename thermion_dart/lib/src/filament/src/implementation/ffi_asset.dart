@@ -1,4 +1,3 @@
-import '../../../bindings/heap_buffer.dart';
 import 'dart:async';
 
 import 'package:logging/logging.dart';

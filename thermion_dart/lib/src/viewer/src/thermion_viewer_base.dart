@@ -17,6 +17,18 @@ import 'dart:async';
 //
 // Note that this is a Dart class, not a Flutter class.
 abstract class ThermionViewer {
+  /// Creates and initializes a [ThermionViewer] bound to [app]
+  /// (defaulting to [FilamentApp.instance]).
+  static Future<ThermionViewer> create({bool createOverlay = false, FilamentApp? app}) async {
+    final resolvedApp = app ?? FilamentApp.instance;
+    if (resolvedApp == null) {
+      throw StateError('FilamentApp has not been initialized. Call FilamentApp.create() first.');
+    }
+    final viewer = ThermionViewerFFI(createOverlay: createOverlay, app: resolvedApp);
+    await viewer.initialized;
+    return viewer;
+  }
+
   // The Filament [View] encapsulated by this viewer. Call View.getScene to get
   // the Filament [Scene].
   View get view;

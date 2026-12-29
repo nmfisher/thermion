@@ -8,6 +8,7 @@ export 'src/input/input.dart';
 export 'src/utils/utils.dart';
 export 'src/animation/animation.dart';
 export 'src/filament/filament.dart';
+export 'src/bindings/heap_buffer.dart' show TypedDataPass, TypedDataListPass;
 export 'src/bindings/bindings.dart'
     hide
         readEmbeddedMaterial,
