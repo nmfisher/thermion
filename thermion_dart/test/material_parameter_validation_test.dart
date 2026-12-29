@@ -2,6 +2,8 @@
 library;
 
 import 'package:test/test.dart';
+import 'package:thermion_dart/src/filament/src/implementation/ffi_filament_app.dart';
+import 'package:thermion_dart/src/filament/src/implementation/ffi_material.dart';
 import 'package:thermion_dart/thermion_dart.dart';
 
 import 'helpers.dart';
@@ -9,6 +11,7 @@ import 'helpers.dart';
 void main() async {
   final testHelper = TestHelper('material_parameter_validation');
   await testHelper.setup();
+  tearDownAll(FilamentApp.instance!.destroy);
 
   group('Material parameter schema and opt-in parameter validation', () {
     late FilamentApp app;
@@ -23,20 +26,61 @@ void main() async {
     });
 
     test('Material.getName and Material.getParameters return declared uniforms and samplers', () async {
-      final bytes = await loadResourceBytes('${testHelper.materialAssetsDir}/solidcolor.filamat');
-      final material = await app.createMaterial(bytes);
+      final material = await app.createBuiltInMaterial(BuiltInMaterial.image);
       addTearDown(material.destroy);
 
       final name = await material.getName();
-      expect(name, isNotEmpty);
+      expect(name, 'Image');
 
       final params = await material.getParameters();
-      final color = params.firstWhere((p) => p.name == 'color');
+      final color = params.singleWhere((p) => p.name == 'backgroundColor');
       expect(color.isSampler, isFalse);
       expect(color.isSubpass, isFalse);
       expect(color.type, MaterialParameterType.float4);
       expect(color.count, 1);
       expect(color.typeDescription, 'float4');
+
+      final sampler = params.singleWhere((p) => p.name == 'image');
+      expect(sampler.isSampler, isTrue);
+      expect(sampler.isSubpass, isFalse);
+      expect(sampler.samplerType, TextureSamplerType.SAMPLER_2D);
+      expect(sampler.type, isNull);
+      expect(sampler.typeDescription, 'sampler2d');
+    });
+
+    test('float3 array metadata and bounds are checked on first use and after caching', () async {
+      final bytes = await loadResourceBytes('${testHelper.materialAssetsDir}/interactive_snow.filamat');
+      final material = await app.createMaterial(bytes);
+      addTearDown(material.destroy);
+      final instance = await material.createInstance();
+      addTearDown(instance.destroy);
+
+      final param = (await material.getParameters()).singleWhere((p) => p.name == 'footprints');
+      expect(param.isSampler, isFalse);
+      expect(param.type, MaterialParameterType.float3);
+      expect(param.count, 12);
+      expect(param.typeDescription, 'float3[12]');
+
+      app.validateMaterialParameters = true;
+      final value = Vector3.zero();
+      final fullArray = List.filled(param.count, value);
+      final overflow = [...fullArray, value];
+      for (final cached in [false, true]) {
+        if (cached) {
+          await instance.setParameterFloat3Array(param.name, fullArray);
+        }
+        for (final array in [overflow, <Vector3>[]]) {
+          await expectLater(
+            instance.setParameterFloat3Array(param.name, array),
+            throwsA(
+              isA<ArgumentError>()
+                  .having((e) => e.message, 'message', contains(param.name))
+                  .having((e) => e.message, 'message', contains('received ${array.length} elements')),
+            ),
+          );
+        }
+      }
+      await instance.setParameterFloat3Array(param.name, [value]);
     });
 
     test('validateMaterialParameters defaults to false and catches missing parameters when enabled', () async {
@@ -139,18 +183,27 @@ void main() async {
     });
 
     test('destroying a material evicts its cached parameter schema', () async {
+      final ffiApp = app as FFIFilamentApp;
       final bytes = await loadResourceBytes('${testHelper.materialAssetsDir}/solidcolor.filamat');
-      final first = await app.createMaterial(bytes);
+      final first = await app.createMaterial(bytes) as FFIMaterial;
+      final firstHandle = first.getNativeHandle();
       final firstParams = await first.getParameters();
-      expect(firstParams.any((p) => p.name == 'color'), isTrue);
+      final cachedParams = await first.getParameters();
       await first.destroy();
 
-      final second = await app.createMaterial(bytes);
+      expect(firstParams.any((p) => p.name == 'color'), isTrue);
+      expect(cachedParams, same(firstParams));
+      // The cache lookup uses the handle as a key and does not dereference it.
+      expect(ffiApp.getCachedMaterialParameterSchema(firstHandle), isNull);
+
+      final second = await app.createBuiltInMaterial(BuiltInMaterial.image);
       addTearDown(second.destroy);
       final secondParams = await second.getParameters();
-      expect(secondParams.any((p) => p.name == 'color'), isTrue);
+      expect(secondParams, isNot(same(firstParams)));
+      expect(secondParams.any((p) => p.name == 'image'), isTrue);
+    });
 
-      // Works cleanly with built-in materials when validation is on.
+    test('built-in material instance defaults pass validation', () async {
       app.validateMaterialParameters = true;
       final sharpEdge = await app.createBuiltInMaterial(BuiltInMaterial.sharpEdge);
       final sharpEdgeInstance = await sharpEdge.createInstance();

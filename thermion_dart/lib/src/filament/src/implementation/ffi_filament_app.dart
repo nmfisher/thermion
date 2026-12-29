@@ -598,8 +598,12 @@ class FFIFilamentApp extends FilamentApp<Pointer> {
 
   final _materialParameterSchemaCache = <int, MaterialParameterSchema>{};
 
+  MaterialParameterSchema? getCachedMaterialParameterSchema(Pointer<TMaterial> materialPtr) {
+    return _materialParameterSchemaCache[materialPtr.address];
+  }
+
   MaterialParameterSchema getMaterialParameterSchema(Pointer<TMaterial> materialPtr) {
-    final existing = _materialParameterSchemaCache[materialPtr.address];
+    final existing = getCachedMaterialParameterSchema(materialPtr);
     if (existing != null) {
       return existing;
     }

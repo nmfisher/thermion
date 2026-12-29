@@ -171,13 +171,7 @@ class FFIMaterialInstance extends MaterialInstance<Pointer<TMaterialInstance>> {
     final key = (name, setter);
     if (schema.validated.contains(key)) {
       if (arrayLength != null) {
-        final param = schema.byName[name]!;
-        if (arrayLength > param.count) {
-          throw ArgumentError(
-            'Material "${schema.name}" parameter "$name" has capacity ${param.count}, '
-            'but received $arrayLength elements.',
-          );
-        }
+        _validateArrayLength(schema, schema.byName[name]!, arrayLength);
       }
       return;
     }
@@ -202,14 +196,20 @@ class FFIMaterialInstance extends MaterialInstance<Pointer<TMaterialInstance>> {
       );
     }
 
-    if (arrayLength != null && arrayLength > param.count) {
-      throw ArgumentError(
-        'Material "${schema.name}" parameter "$name" has capacity ${param.count}, '
-        'but received $arrayLength elements.',
-      );
+    if (arrayLength != null) {
+      _validateArrayLength(schema, param, arrayLength);
     }
 
     schema.validated.add(key);
+  }
+
+  static void _validateArrayLength(MaterialParameterSchema schema, MaterialParameterInfo param, int length) {
+    if (length <= 0 || length > param.count) {
+      throw ArgumentError(
+        'Material "${schema.name}" parameter "${param.name}" expects 1 to ${param.count} elements, '
+        'but received $length elements.',
+      );
+    }
   }
 
   Future setDoubleSided(bool doubleSided) async {
