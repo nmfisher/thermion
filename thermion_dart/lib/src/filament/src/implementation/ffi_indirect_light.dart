@@ -1,3 +1,4 @@
+import 'package:thermion_dart/src/bindings/heap_buffer.dart' as heap;
 import 'package:thermion_dart/src/filament/src/implementation/ffi_filament_app.dart';
 import 'package:thermion_dart/src/filament/src/implementation/ffi_texture.dart';
 import 'package:thermion_dart/thermion_dart.dart';
@@ -41,17 +42,30 @@ class FFIIndirectLight extends IndirectLight {
     Texture? reflectionsTexture,
     double intensity = 30000,
   }) async {
+    const coefficientCount = 27;
+    if (irradianceHarmonics.length != coefficientCount) {
+      throw ArgumentError.value(
+        irradianceHarmonics.length,
+        'irradianceHarmonics.length',
+        'Expected 27 floats for nine RGB spherical harmonics coefficients',
+      );
+    }
     final engine = app.engine;
 
-    var indirectLight = await withPointerCallback<TIndirectLight>((cb) {
-      Engine_buildIndirectLightFromIrradianceHarmonicsJobThread(
-        app.jobThreadHandle,
-        engine,
-        (reflectionsTexture as FFITexture?)?.pointer ?? nullptr,
-        irradianceHarmonics.address,
-        intensity,
-        cb,
-      );
+    final indirectLight = await withPointerCallback<TIndirectLight>((cb) {
+      heap.TypedDataListPass([irradianceHarmonics]).passSync((buffers) {
+        // The job-thread entry point copies all coefficients before returning.
+        final bytes = buffers.single;
+        final coefficients = bytes.buffer.asFloat32List(bytes.offsetInBytes, coefficientCount);
+        Engine_buildIndirectLightFromIrradianceHarmonicsJobThread(
+          app.jobThreadHandle,
+          engine,
+          (reflectionsTexture as FFITexture?)?.pointer ?? nullptr,
+          coefficients.address,
+          intensity,
+          cb,
+        );
+      });
     });
     if (indirectLight == nullptr) {
       throw Exception("Failed to create indirect light");
