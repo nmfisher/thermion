@@ -541,6 +541,7 @@ namespace thermion
                 return std::nullptr_t();
             }
             
+            indirectLightBuilder.irradiance(irradianceTexture);
             if(reflectionsTexture) {
                 indirectLightBuilder.reflections(reflectionsTexture);
             }

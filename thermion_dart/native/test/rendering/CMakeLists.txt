@@ -155,12 +155,16 @@ if(THERMION_TEST_LIBRARY AND FILAMENT_TEST_INCLUDE_DIR)
             ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<SHELL_PATH:${_thermion_dll_dir}>")
     endif()
 
-    # render_control_test compiles RenderManager.cpp into the test executable
-    # and relies on the shared library for Filament and AnimationManager C++
-    # symbols. On Windows, thermion_dart.dll only exports the extern "C" API
-    # (c_api/APIExport.h), so those C++ symbols are absent from the import
-    # library.
+    # These tests link Filament C++ symbols from the shared Thermion library.
+    # The Windows import library only exposes the extern "C" API.
     if(NOT WIN32)
+        add_executable(indirect_light_irradiance_test indirect_light_irradiance_test.cpp)
+        target_compile_features(indirect_light_irradiance_test PRIVATE cxx_std_20)
+        target_include_directories(indirect_light_irradiance_test PRIVATE
+            ../../include "${FILAMENT_TEST_INCLUDE_DIR}")
+        target_link_libraries(indirect_light_irradiance_test PRIVATE "${_thermion_link_library}")
+        add_test(NAME indirect_light_irradiance COMMAND indirect_light_irradiance_test)
+
         add_executable(render_control_test
             render_control_test.cpp
             ../../src/rendering/RenderManager.cpp
