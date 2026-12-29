@@ -66,6 +66,8 @@ EMSCRIPTEN_KEEPALIVE void Renderer_renderStandaloneView(TRenderer *tRenderer, TV
     auto *renderer = reinterpret_cast<filament::Renderer *>(tRenderer);
     auto *view = reinterpret_cast<filament::View *>(tView);
     renderer->renderStandaloneView(view);
+    // Standalone draws have no endFrame to advance the entity epoch.
+    renderer->getEngine()->gc();
 }
 
 EMSCRIPTEN_KEEPALIVE void Renderer_setFrameRateOptions(

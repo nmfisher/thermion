@@ -229,6 +229,10 @@ namespace thermion
     if (hasAutoGenerateMipmapsLocked(view)) {
       generateMipmapsIfEligibleLocked(view);
     }
+    if (standalone && mEngine) {
+      // gc invalidates component instances. Restore all material overrides first.
+      mEngine->gc();
+    }
   }
 
   namespace

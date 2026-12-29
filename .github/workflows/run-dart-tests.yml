@@ -132,6 +132,7 @@ jobs:
         working-directory: thermion_dart
         run: |
           dart pub get
+          xvfb-run dart test -j1 test/engine_tests.dart
           xvfb-run dart test -j1 \
             test/filament_cache_layout_test.dart \
             test/ffi_string_callback_test.dart \
@@ -187,6 +188,8 @@ jobs:
           VK_ICD_FILENAMES: C:\swiftshader\vk_swiftshader_icd.json
         run: |
           dart pub get
+          dart test -j1 test/engine_tests.dart
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           dart test -j1 `
             test/ffi_string_callback_test.dart `
             test/frame_scheduler_finalize_test.dart `
@@ -324,6 +327,7 @@ jobs:
         working-directory: thermion_dart
         run: |
           dart pub get
+          dart test -j1 test/engine_tests.dart
           dart test -j1 \
             test/ffi_string_callback_test.dart \
             test/frame_scheduler_finalize_test.dart \

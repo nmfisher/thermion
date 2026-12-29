@@ -687,6 +687,17 @@ abstract class FilamentApp<T> {
   //
   Future<ThermionEntity> createDirectLight(DirectLight directLight);
 
+  /// Run one Filament garbage collection cycle on the engine thread.
+  ///
+  /// Useful in headless loops that destroy entities without rendering. Normal
+  /// frames and standalone draws already collect automatically. Call between
+  /// frames. A one-off headless cleanup after destroying entities takes two
+  /// cycles. The first seals the destruction epoch and the second reclaims it.
+  ///
+  /// Native C++ code must reacquire component manager `Instance` handles
+  /// (for example, `TransformManager::Instance`) after each cycle.
+  Future<void> collectGarbage();
+
   //
   Future flush();
 

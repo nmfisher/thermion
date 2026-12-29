@@ -2143,6 +2143,11 @@ class FFIFilamentApp extends FilamentApp<Pointer> {
     return entity;
   }
 
+  @override
+  Future<void> collectGarbage() async {
+    await withVoidCallback((requestId, cb) => Engine_gcJobThread(jobThreadHandle, engine, requestId, cb));
+  }
+
   //
   Future flush() async {
     if (FILAMENT_SINGLE_THREADED) {
