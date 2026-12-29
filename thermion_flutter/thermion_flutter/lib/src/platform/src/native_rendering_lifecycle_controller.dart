@@ -13,8 +13,9 @@ import 'package:thermion_dart/src/filament/src/implementation/ffi_render_manager
 
 import 'frame_scheduler.dart';
 
-typedef _FramePublisher =
-    Future<void> Function(bool Function(View)? wasSubmitted);
+typedef _FramePublisher = Future<void> Function(
+  bool Function(View)? wasSubmitted,
+);
 
 enum _RenderingPauseReason { explicit, lifecycle, textureMutation }
 
