@@ -181,9 +181,9 @@ class GizmoAttachmentDelegate extends InputHandlerDelegate {
   /// This disposes the current gizmo and creates a new one.
   Future<void> setGizmoType(TransformationGizmoType type) {
     return _changeAttachment(() async {
+      gizmoType = type;
       if (!_isGizmoInitialized || _gizmo == null) return;
       final oldTarget = _currentTarget;
-      gizmoType = type;
 
       await _endDrag();
       _currentTarget = null;

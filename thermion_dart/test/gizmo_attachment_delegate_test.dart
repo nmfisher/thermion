@@ -49,10 +49,20 @@ void main() async {
 
     delegate = GizmoAttachmentDelegate(viewer: viewer, view: viewer.view, allowGizmoOnly: true);
     addTearDown(delegate.dispose);
+  });
+
+  test('setting the type before attachment creates the requested gizmo lazily', () async {
+    await delegate.setGizmoType(TransformationGizmoType.rotation);
+    expect(delegate.gizmo, isNull);
+
     await delegate.attachTo(AttachmentTarget.entity(first));
+    final context = await GizmoCameraContext.fetch(viewer);
+    final point = context.projectToScreen(Vector3(0.35, 0.35, 0));
+    expect(await delegate.gizmo!.pickAxis(point.x.toInt(), point.y.toInt()), GizmoAxis.z);
   });
 
   test('detaching mid-drag clears the drag and reattachment starts a new one', () async {
+    await delegate.attachTo(AttachmentTarget.entity(first));
     final before = app.transformManager.getLocalTransform(first);
     final dragStart = await _startDrag(delegate);
     await delegate.handle([_pointer(MouseEventType.move, dragStart + Vector2(40, 0))]);
@@ -69,6 +79,7 @@ void main() async {
   });
 
   test('switching targets discards old drag motion and leaves the new target in place', () async {
+    await delegate.attachTo(AttachmentTarget.entity(first));
     final before = app.transformManager.getLocalTransform(second);
     final dragStart = await _startDrag(delegate);
     await delegate.handle([_pointer(MouseEventType.move, dragStart + Vector2(40, 0))]);
@@ -86,7 +97,6 @@ void main() async {
   });
 
   test('scroll-only frames resize the gizmo after the orbit camera zooms', () async {
-    await delegate.detach();
     final orbit = OrbitInputHandlerDelegate(
       viewer.view,
       viewer: viewer,
@@ -115,6 +125,7 @@ void main() async {
   for (final viewerFirst in [true, false]) {
     final owner = viewerFirst ? 'viewer' : 'delegate';
     test('$owner disposal drains pending input and prevents reattachment', () async {
+      await delegate.attachTo(AttachmentTarget.entity(first));
       final dragStart = await _startDrag(delegate);
       await delegate.handle([_pointer(MouseEventType.move, dragStart + Vector2(40, 0))]);
 
