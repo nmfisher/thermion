@@ -3213,6 +3213,28 @@ extern "C"
     });
   }
 
+  EMSCRIPTEN_KEEPALIVE void TransformManager_setTransformsJobThread(TJobThread *jobThread,
+      TTransformManager *manager, const int32_t *entities, const double *matrices,
+      size_t count, uint32_t requestId, VoidCallback onComplete)
+  {
+    auto *rt = reinterpret_cast<JobThread*>(jobThread);
+    using Entry = std::pair<utils::Entity, filament::math::mat4>;
+    const size_t n = (entities && matrices) ? count : 0;
+    std::vector<Entry> snapshot;
+    snapshot.reserve(n);
+    for (size_t i = 0; i < n; ++i) {
+      snapshot.emplace_back(utils::Entity::import(entities[i]), load_mat4(matrices + i * 16));
+    }
+    rt->addDetachedTask([=, batch = std::move(snapshot)] {
+      auto *tm = reinterpret_cast<filament::TransformManager *>(manager);
+      for (const auto& [entity, matrix] : batch) {
+        auto instance = tm->getInstance(entity);
+        if (instance) tm->setTransform(instance, matrix);
+      }
+      PROXY(onComplete(requestId));
+    });
+  }
+
   EMSCRIPTEN_KEEPALIVE void TransformManager_setTransformFromBufferJobThread(TJobThread *jobThread,
       TTransformManager *manager, EntityId entity, const double *matrix16,
       uint32_t requestId, VoidCallback onComplete)

@@ -8,6 +8,7 @@ import 'package:test/test.dart';
 import 'package:thermion_dart/thermion_dart.dart';
 import 'package:thermion_dart/src/bindings/src/js_interop.dart' as js;
 import 'package:thermion_dart/src/bindings/heap_buffer.dart';
+import 'package:thermion_dart/src/bindings/src/matrix_buffers_web.dart' show submitTransforms;
 import 'package:thermion_dart/src/filament/src/implementation/ffi_asset.dart';
 import 'package:thermion_dart/src/filament/src/implementation/ffi_filament_app.dart';
 import 'package:thermion_dart/src/filament/src/implementation/ffi_index_buffer.dart';
@@ -183,6 +184,16 @@ void main() {
         callbacks[callback]!.callAsFunction(null, 99.toJS);
       }).toJS,
     );
+    export(
+      '_TransformManager_setTransformsJobThread',
+      ((int job, int manager, int ids, int matrices, int count, int request, int callback) {
+        if (failDispatch) throw StateError('transform dispatch failed');
+        expect([job, manager, count], [3, 4, 2]);
+        expect(heap.buffer.asInt32List(ids, count), [12, 34]);
+        expect(heap.buffer.asFloat64List(matrices, 32), List.generate(32, (i) => i + 1.0));
+        pending = () => callbacks[callback]!.callAsFunction(null, request.toJS);
+      }).toJS,
+    );
     js.NativeLibrary.instance = module as js.NativeLibrary;
   });
 
@@ -197,6 +208,40 @@ void main() {
     growOnAllocation = null;
   });
   tearDown(() => expect(allocations, isEmpty));
+
+  test('packed transform slices use the current heap and are freed synchronously on submit', () async {
+    growOnAllocation = 2;
+    final result = submitTransforms(
+      js.Pointer<js.TJobThread>.fromAddress(3),
+      js.Pointer<js.TTransformManager>.fromAddress(4),
+      Int32List.sublistView(Int32List.fromList([0, 12, 34]), 1),
+      Float64List.sublistView(Float64List.fromList(List.generate(33, (i) => i.toDouble())), 1),
+    );
+    // The native call snapshots its inputs synchronously, so the Wasm copies
+    // are already released when submitTransforms returns.
+    expect(allocations, isEmpty);
+    var completed = false;
+    result.then((_) => completed = true);
+    await Future<void>.delayed(Duration.zero);
+    expect(completed, isFalse);
+    pending!();
+    await result;
+    expect(allocations, isEmpty);
+  });
+
+  test('packed transform dispatch failure frees Wasm storage without uncaught async errors', () async {
+    failDispatch = true;
+    await expectLater(
+      submitTransforms(
+        js.Pointer<js.TJobThread>.fromAddress(3),
+        js.Pointer<js.TTransformManager>.fromAddress(4),
+        Int32List.fromList([12, 34]),
+        Float64List.fromList(List.generate(32, (i) => i + 1.0)),
+      ),
+      throwsStateError,
+    );
+    expect(allocations, isEmpty);
+  });
 
   test('large persistent dummy attributes do not borrow the Wasm stack', () async {
     const count = 450000; // Dummy attributes together exceed a 10 MiB stack.

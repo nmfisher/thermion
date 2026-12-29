@@ -30,4 +30,5 @@ export 'src/bindings/bindings.dart'
         TransformManager_getWorldTransformInto,
         TransformManager_setTransformFromBuffer,
         TransformManager_setTransformNativeJobThread,
+        TransformManager_setTransformsJobThread,
         TransformManager_setTransformFromBufferJobThread;

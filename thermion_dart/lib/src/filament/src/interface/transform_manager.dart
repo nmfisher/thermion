@@ -67,6 +67,44 @@ abstract class TransformManager<T> extends NativeHandle<T> {
   /// [transform] The local transform matrix (relative to parent)
   void setTransform(ThermionEntity entity, Matrix4 transform);
 
+  /// Submits a batch of local transforms as a single render-thread job.
+  ///
+  /// This is the batched equivalent of [setTransformAsync]: one queued job
+  /// instead of one per entity. [matrices] must contain 16 column-major
+  /// doubles per entity (matching [Matrix4.storage]); throws [ArgumentError]
+  /// if `matrices.length != entities.length * 16`.
+  ///
+  /// Both [entities] and [matrices] are copied before this method returns its
+  /// [Future], so they may be reused immediately:
+  ///
+  /// ```dart
+  /// for (var i = 0; i < entities.length; i++) {
+  ///   matrices.setRange(i * 16, (i + 1) * 16, transforms[i].storage);
+  /// }
+  /// await transformManager.setTransformsAsync(entities, matrices);
+  /// ```
+  ///
+  /// Entities without a transform component are skipped silently (as in
+  /// [setTransform]); duplicate entity IDs are applied in input order.
+  ///
+  /// **When to use:** moving many distinct entities together each frame, such
+  /// as posing bone entities or stepping rigid bodies. Every write runs in the
+  /// same render-thread job (and is safe on web workers), so no frame observes
+  /// a partially applied batch. For a handful of entities on native,
+  /// [setTransform] (which acquires the engine lock per call) has lower
+  /// overhead; for GPU-instanced draws of a single mesh, prefer
+  /// [InstanceBuffer.setLocalTransforms].
+  ///
+  /// **Ordering:** unlike synchronous [setTransform], this queues work on the
+  /// render thread. Await the returned [Future] before calling [setTransform],
+  /// reading transforms back, or destroying any entity in [entities], and do
+  /// not queue a new batch each frame without awaiting the previous one.
+  ///
+  /// **Cost:** snapshots the batch into native memory (~1.4 MB per 10,000
+  /// entities per call, plus a transient WebAssembly input copy on web) and
+  /// holds the engine lock while applying the writes.
+  Future<void> setTransformsAsync(Int32List entities, Float64List matrices);
+
   /// Sets the local transform matrix on the render thread.
   ///
   /// The values are copied before this method returns its Future, so [transform]

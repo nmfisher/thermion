@@ -160,6 +160,28 @@ extension TypedDataListPass on List<TypedData> {
       }
     }
   }
+
+  /// Allocates and copies all inputs, runs [operation], and frees the Wasm
+  /// copies immediately when [operation] returns without awaiting any returned
+  /// Future. Use only when [operation] finishes reading the buffers before
+  /// returning (for example, native calls that snapshot inputs synchronously).
+  T passSync<T>(T Function(List<Uint8List> data) operation) {
+    final storage = <_HeapBuffer>[];
+    try {
+      for (final source in this) {
+        final input = _HeapBuffer(source.lengthInBytes);
+        storage.add(input);
+        input.writeFrom(source);
+      }
+      // A later allocation may grow Wasm memory and replace the backing buffer.
+      final bytes = [for (final input in storage) input.data];
+      return operation(bytes);
+    } finally {
+      for (final input in storage) {
+        input.dispose();
+      }
+    }
+  }
 }
 
 class _HeapBuffer {

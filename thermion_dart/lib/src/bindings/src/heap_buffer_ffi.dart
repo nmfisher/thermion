@@ -20,4 +20,10 @@ extension TypedDataListPass on List<TypedData> {
     final bytes = [for (final source in this) source.buffer.asUint8List(source.offsetInBytes, source.lengthInBytes)];
     return await operation(bytes);
   }
+
+  /// Borrows every input synchronously without copying it.
+  T passSync<T>(T Function(List<Uint8List> data) operation) {
+    final bytes = [for (final source in this) source.buffer.asUint8List(source.offsetInBytes, source.lengthInBytes)];
+    return operation(bytes);
+  }
 }
