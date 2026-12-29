@@ -41,6 +41,7 @@ structs:
   dependency-only: opaque
   include:
     - 'TCaptureViewRequest'
+    - 'TViewSubmission'
     - 'TFrameInfo'
     - 'TMaterialParameterInfo'
     - 'TMipLevel'

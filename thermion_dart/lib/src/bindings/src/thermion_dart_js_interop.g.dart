@@ -1681,6 +1681,15 @@ extension type GeneratedBindings(NativeLibrary _) implements JSObject {
     int requestId,
     VoidCallback onComplete,
   );
+  external void _RenderManager_renderTrackingViewsJobThread(
+    Pointer<TJobThread> jobThread,
+    Pointer<TRenderManager> manager,
+    JSBigInt frameTimeInNanos,
+    Pointer<TViewSubmission> submissions,
+    int count,
+    int requestId,
+    BoolCallback onComplete,
+  );
   external void _RenderManager_renderView(
     Pointer<TRenderManager> tRenderManager,
     Pointer<TView> tView,
@@ -7537,6 +7546,27 @@ void RenderManager_renderJobThread(
     frameTimeInNanos.toJSBigInt,
     requestId,
     onComplete as Pointer<NativeFunction<VoidCallbackFunction>>,
+  );
+  return result;
+}
+
+void RenderManager_renderTrackingViewsJobThread(
+  Pointer<TJobThread> jobThread,
+  Pointer<TRenderManager> manager,
+  BigInt frameTimeInNanos,
+  Pointer<TViewSubmission> submissions,
+  int count,
+  int requestId,
+  DartBoolCallback onComplete,
+) {
+  final result = GeneratedBindings.instance._RenderManager_renderTrackingViewsJobThread(
+    jobThread.cast(),
+    manager.cast(),
+    frameTimeInNanos.toJSBigInt,
+    submissions.cast(),
+    count,
+    requestId,
+    onComplete as Pointer<NativeFunction<BoolCallbackFunction>>,
   );
   return result;
 }
@@ -16324,6 +16354,77 @@ final class TView extends Struct {
   }
 }
 
+extension TViewSubmissionExt on Pointer<TViewSubmission> {
+  TViewSubmission toDart() {
+    return TViewSubmission(this);
+  }
+
+  TViewSubmission operator [](int index) {
+    return TViewSubmission(Pointer<TViewSubmission>(addr + index * TViewSubmission.byteSize));
+  }
+}
+
+final class TViewSubmission extends Struct {
+  Pointer<TViewSubmission> get address => super.address.cast();
+  static const int byteSize = 12;
+  Pointer<TView> get view {
+    final addr = Pointer<TViewSubmission>(this.address.addr + 0);
+    if (addr.addr % 4 != 0) {
+      final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
+      return Pointer<TView>(data.getUint32(addr.addr, Endian.little));
+    }
+    final value = NativeLibrary.instance.getValue(addr, '*');
+    return Pointer<TView>(value.toDartInt);
+  }
+
+  set view(Pointer<TView> val) {
+    final addr = Pointer<TViewSubmission>(this.address.addr + 0);
+    if (addr.addr % 4 != 0) {
+      final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
+      data.setUint32(addr.addr, val.addr, Endian.little);
+      return;
+    }
+    NativeLibrary.instance.setValue(addr, val.toJS, '*');
+  }
+
+  Pointer<TRenderTarget> get renderTarget {
+    final addr = Pointer<TViewSubmission>(this.address.addr + 4);
+    if (addr.addr % 4 != 0) {
+      final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
+      return Pointer<TRenderTarget>(data.getUint32(addr.addr, Endian.little));
+    }
+    final value = NativeLibrary.instance.getValue(addr, '*');
+    return Pointer<TRenderTarget>(value.toDartInt);
+  }
+
+  set renderTarget(Pointer<TRenderTarget> val) {
+    final addr = Pointer<TViewSubmission>(this.address.addr + 4);
+    if (addr.addr % 4 != 0) {
+      final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
+      data.setUint32(addr.addr, val.addr, Endian.little);
+      return;
+    }
+    NativeLibrary.instance.setValue(addr, val.toJS, '*');
+  }
+
+  bool get submitted {
+    final addr = Pointer<TViewSubmission>(this.address.addr + 8);
+    final value = NativeLibrary.instance.getValue(addr, 'i8');
+    return value.toDartInt == 1;
+  }
+
+  set submitted(bool val) {
+    final addr = Pointer<TViewSubmission>(this.address.addr + 8);
+    NativeLibrary.instance.setValue(addr, (val ? 1 : 0).toJS, 'i8');
+  }
+
+  TViewSubmission(super.address);
+
+  static Pointer<TViewSubmission> stackAlloc() {
+    return Pointer<TViewSubmission>(NativeLibrary.instance.stackAlloc<TViewSubmission>(12));
+  }
+}
+
 extension TViewportExt on Pointer<TViewport> {
   TViewport toDart() {
     return TViewport(this);
@@ -16690,6 +16791,7 @@ int sizeOf<T extends NativeType>() {
   if (T == TSoftShadowOptions) return TSoftShadowOptions.byteSize;
   if (T == TSsct) return TSsct.byteSize;
   if (T == TTemporalAntiAliasingOptions) return TTemporalAntiAliasingOptions.byteSize;
+  if (T == TViewSubmission) return TViewSubmission.byteSize;
   if (T == TViewport) return TViewport.byteSize;
   if (T == TVsmShadowOptions) return TVsmShadowOptions.byteSize;
   if (T == double3) return double3.byteSize;
@@ -16900,6 +17002,9 @@ extension StructAllocator on Struct {
         return ptr.toDart() as T;
       case TView:
         final ptr = TView.stackAlloc();
+        return ptr.toDart() as T;
+      case TViewSubmission:
+        final ptr = TViewSubmission.stackAlloc();
         return ptr.toDart() as T;
       case TViewport:
         final ptr = TViewport.stackAlloc();

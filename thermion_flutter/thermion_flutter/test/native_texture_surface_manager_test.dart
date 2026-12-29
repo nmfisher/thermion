@@ -83,6 +83,35 @@ void main() {
     );
   });
 
+  test('only the submitted view publishes a scheduled frame', () async {
+    final harness = _createTestHarness(isLinux: false);
+    final first = _FakeView(1);
+    final second = _FakeView(2);
+    await harness.manager.createAndBind(first, 400, 300);
+    await harness.manager.createAndBind(second, 400, 300);
+    await harness.manager.onFrameRendered((view) => view == first);
+    expect(harness.allocated.map((texture) => texture.notifications), [1, 0]);
+    await harness.manager.onFrameRendered((view) => view == second);
+    expect(harness.allocated.map((texture) => texture.notifications), [1, 1]);
+    await harness.manager.onFrameRendered(null);
+    expect(harness.allocated.map((texture) => texture.notifications), [2, 2]);
+  });
+
+  test(
+    'only the active descriptor publishes during a staged handoff',
+    () async {
+      final harness = _createTestHarness(isLinux: true, isWindows: false);
+      final view = _FakeView(1);
+      final old = await harness.manager.createAndBind(view, 400, 300);
+      final replacement = await harness.manager.resize(old, view, 800, 600);
+      await harness.manager.onFrameRendered((_) => true);
+      expect(harness.allocated.map((texture) => texture.notifications), [0, 1]);
+      await harness.manager.cancelStagedResize(replacement, old, view);
+      await harness.manager.onFrameRendered((_) => true);
+      expect(harness.allocated.map((texture) => texture.notifications), [1, 1]);
+    },
+  );
+
   group('NativeTextureSurfaceManager renderOrder and target lifecycle', () {
     test(
       'createAndBind attaches view at order 0 and sets presentation target',
@@ -234,6 +263,97 @@ void main() {
       skip: !Platform.isWindows ? 'Windows-only resize path' : false,
     );
 
+    test('Windows retirement waits for its own view to submit', () async {
+      _mockWindowsChannel(resizedHardwareId: 0x9999);
+      final harness = _createTestHarness(isWindows: true, isLinux: false);
+      final view = _FakeView(1);
+
+      final initial =
+          await harness.manager.createAndBind(view, 400, 300)
+              as _FakeDescriptor;
+      final previousTarget = harness.app.createdRenderTargets.single;
+      await harness.manager.resize(initial, view, 800, 600);
+
+      final sibling = _FakeView(2);
+      await harness.manager.createAndBind(sibling, 100, 100);
+
+      // The native side blits the previous target's image on the first
+      // submitted pass after the resize and retires it on the second.
+      // Sibling-only passes must leave both the countdown and the
+      // texture notifications where they were.
+      for (var pass = 0; pass < 10; pass++) {
+        await harness.manager.onFrameRendered((owner) => owner == sibling);
+      }
+      expect(previousTarget.destroyed, isFalse);
+      expect(initial.notifications, 0);
+      expect(harness.allocated.last.notifications, 10);
+
+      for (var pass = 0; pass < 5; pass++) {
+        await harness.manager.onFrameRendered((_) => true);
+      }
+      expect(previousTarget.destroyed, isFalse);
+      expect(initial.notifications, 5);
+
+      await harness.manager.onFrameRendered((_) => true);
+      expect(previousTarget.destroyed, isTrue);
+      expect(previousTarget.color.destroyed, isTrue);
+      expect(previousTarget.depth.destroyed, isTrue);
+      expect(initial.notifications, 6);
+    });
+
+    test(
+      'destroyForView reaps deferred render targets after unregistering their texture',
+      () async {
+        _mockWindowsChannel(resizedHardwareId: 0x9999);
+        final harness = _createTestHarness(isWindows: true, isLinux: false);
+        final events = <String>[];
+        final view = _FakeView(1);
+
+        final initial =
+            await harness.manager.createAndBind(view, 400, 300)
+                as _FakeDescriptor;
+        initial.onDestroy = () => events.add('texture');
+        final previousTarget = harness.app.createdRenderTargets.single;
+        previousTarget.onDestroy = () => events.add('deferred target');
+        await harness.manager.resize(initial, view, 800, 600);
+        final currentTarget = harness.app.createdRenderTargets.last;
+        currentTarget.onDestroy = () => events.add('current target');
+        await harness.manager.onFrameRendered((_) => false);
+
+        await harness.manager.destroyForView(view);
+
+        // Native code drops the texture's pending resize swap when the
+        // texture is unregistered; its images can only be released after that.
+        expect(events, ['current target', 'texture', 'deferred target']);
+        expect(previousTarget.color.destroyed, isTrue);
+        expect(previousTarget.depth.destroyed, isTrue);
+      },
+    );
+
+    test(
+      'destroyForView keeps deferred render targets when the texture unregister fails',
+      () async {
+        _mockWindowsChannel(resizedHardwareId: 0x9999);
+        final harness = _createTestHarness(isWindows: true, isLinux: false);
+        final view = _FakeView(1);
+
+        final initial =
+            await harness.manager.createAndBind(view, 400, 300)
+                as _FakeDescriptor;
+        initial.destroyError = StateError('unregister failed');
+        final previousTarget = harness.app.createdRenderTargets.single;
+        await harness.manager.resize(initial, view, 800, 600);
+        await harness.manager.onFrameRendered((_) => false);
+
+        await expectLater(
+          harness.manager.destroyForView(view),
+          throwsStateError,
+        );
+
+        expect(previousTarget.destroyed, isFalse);
+      },
+    );
+
     test(
       'Vulkan standard path binds external image via setExternalImage',
       () async {
@@ -252,65 +372,81 @@ void main() {
       },
     );
 
-    test('cancelStagedResize preserves multi-pass renderOrder', () async {
-      final harness = _createTestHarness();
-      final prePass = _FakeView(1);
-      final view = _FakeView(2);
-      final postPass = _FakeView(3);
+    test(
+      'cancelStagedResize preserves multi-pass renderOrder',
+      () async {
+        final harness = _createTestHarness();
+        final prePass = _FakeView(1);
+        final view = _FakeView(2);
+        final postPass = _FakeView(3);
 
-      final initial = await harness.manager.createAndBind(view, 400, 300);
-      await _attachMultiPassPipeline(
-        harness.app.renderManager,
-        harness.swapChain,
-        prePass: prePass,
-        view: view,
-        postPass: postPass,
-      );
-      final replacement = await harness.manager.resize(initial, view, 800, 600);
-      final attachCountBeforeCancel =
-          harness.app.renderManager.attachCalls.length;
+        final initial = await harness.manager.createAndBind(view, 400, 300);
+        await _attachMultiPassPipeline(
+          harness.app.renderManager,
+          harness.swapChain,
+          prePass: prePass,
+          view: view,
+          postPass: postPass,
+        );
+        final replacement = await harness.manager.resize(
+          initial,
+          view,
+          800,
+          600,
+        );
+        final attachCountBeforeCancel =
+            harness.app.renderManager.attachCalls.length;
 
-      await harness.manager.cancelStagedResize(replacement, initial, view);
+        await harness.manager.cancelStagedResize(replacement, initial, view);
 
-      expect(harness.app.renderManager.getViewAttachments(harness.swapChain), [
-        ViewAttachment(view: prePass, order: 0, renderable: true),
-        ViewAttachment(view: view, order: 1, renderable: true),
-        ViewAttachment(view: postPass, order: 2, renderable: true),
-      ]);
-      expect(
-        harness.app.renderManager.attachCalls.length,
-        attachCountBeforeCancel,
-      );
-      expect(harness.app.createdRenderTargets.last.width, 400);
-      expect(harness.app.createdRenderTargets.last.height, 300);
-      expect(
-        view.presentationTargets.last,
-        same(harness.app.createdRenderTargets.last),
-      );
-      expect(replacement.destroyed, isTrue);
-    }, skip: Platform.isWindows ? 'Non-Windows staged resize path' : false);
+        expect(
+          harness.app.renderManager.getViewAttachments(harness.swapChain),
+          [
+            ViewAttachment(view: prePass, order: 0, renderable: true),
+            ViewAttachment(view: view, order: 1, renderable: true),
+            ViewAttachment(view: postPass, order: 2, renderable: true),
+          ],
+        );
+        expect(
+          harness.app.renderManager.attachCalls.length,
+          attachCountBeforeCancel,
+        );
+        expect(harness.app.createdRenderTargets.last.width, 400);
+        expect(harness.app.createdRenderTargets.last.height, 300);
+        expect(
+          view.presentationTargets.last,
+          same(harness.app.createdRenderTargets.last),
+        );
+        expect(replacement.destroyed, isTrue);
+      },
+      skip: Platform.isWindows ? 'Non-Windows staged resize path' : false,
+    );
 
-    test('_createFilamentResources throws rollback failure when cleanup fails', () async {
-      final harness = _createTestHarness();
-      final view = _FakeView(1)..presentationError = StateError('bind failed');
-      harness.app.nextRenderTargetThrowOnDestroy = true;
+    test(
+      '_createFilamentResources throws rollback failure when cleanup fails',
+      () async {
+        final harness = _createTestHarness();
+        final view = _FakeView(1)
+          ..presentationError = StateError('bind failed');
+        harness.app.nextRenderTargetThrowOnDestroy = true;
 
-      await expectLater(
-        harness.manager.createAndBind(view, 400, 300),
-        throwsA(
-          predicate(
-            (error) => error.toString().contains(
-              'Could not safely roll back partially-created Filament resources',
+        await expectLater(
+          harness.manager.createAndBind(view, 400, 300),
+          throwsA(
+            predicate(
+              (error) => error.toString().contains(
+                'Could not safely roll back partially-created Filament resources',
+              ),
             ),
           ),
-        ),
-      );
+        );
 
-      final descriptor = harness.allocated.single;
-      expect(descriptor.destroyed, isFalse);
-      expect(descriptor.boundView, isNull);
-      expect(harness.manager.registry.contains(descriptor), isTrue);
-    });
+        final descriptor = harness.allocated.single;
+        expect(descriptor.destroyed, isFalse);
+        expect(descriptor.boundView, isNull);
+        expect(harness.manager.registry.contains(descriptor), isTrue);
+      },
+    );
 
     test(
       '_resizeWindows cancels native resize and rethrows original error',
@@ -429,7 +565,11 @@ void _mockWindowsChannel({
   _FakeSwapChain swapChain,
   List<_FakeDescriptor> allocated,
 })
-_createTestHarness({NativeOptions options = const NativeOptions()}) {
+_createTestHarness({
+  NativeOptions options = const NativeOptions(),
+  bool? isWindows,
+  bool? isLinux,
+}) {
   final swapChain = _FakeSwapChain(1);
   final app = _FakeFilamentApp(swapChains: [swapChain]);
   final previousApp = FilamentApp.instance;
@@ -442,11 +582,13 @@ _createTestHarness({NativeOptions options = const NativeOptions()}) {
   late final NativeTextureSurfaceManager manager;
   final lifecycle = NativeRenderingLifecycleController(
     hasUnavailableSurfaces: () => manager.hasUnavailableSurfaces,
-    onFrameRendered: () async {},
+    onFrameRendered: (_) async {},
   );
   manager = NativeTextureSurfaceManager(
     lifecycle: lifecycle,
     options: () => options,
+    isWindows: isWindows,
+    isLinux: isLinux,
     allocator: (width, height) {
       final descriptor = _FakeDescriptor(
         flutterTextureId: nextTextureId++,
@@ -458,6 +600,7 @@ _createTestHarness({NativeOptions options = const NativeOptions()}) {
       return descriptor;
     },
   );
+  addTearDown(manager.onEngineDestroyed);
   return (
     manager: manager,
     app: app,
@@ -479,12 +622,20 @@ class _FakeDescriptor extends PlatformTextureDescriptor {
   @override
   bool get destroyed => _destroyed;
 
+  int notifications = 0;
+  Object? destroyError;
+  void Function()? onDestroy;
+
   @override
-  Future<void> markTextureFrameAvailable() async {}
+  Future<void> markTextureFrameAvailable() async {
+    notifications++;
+  }
 
   @override
   Future<void> destroy() async {
+    if (destroyError != null) throw destroyError!;
     _destroyed = true;
+    onDestroy?.call();
   }
 }
 
@@ -571,6 +722,7 @@ class _FakeRenderTarget extends RenderTarget<Pointer<TRenderTarget>> {
   final _FakeTexture depth;
   final bool throwOnDestroy;
   bool destroyed = false;
+  void Function()? onDestroy;
 
   @override
   Pointer<TRenderTarget> getNativeHandle() => _handle;
@@ -587,6 +739,7 @@ class _FakeRenderTarget extends RenderTarget<Pointer<TRenderTarget>> {
       throw StateError('render target destroy failed');
     }
     destroyed = true;
+    onDestroy?.call();
   }
 }
 

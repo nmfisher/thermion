@@ -1430,7 +1430,12 @@ class FFIFilamentApp extends FilamentApp<Pointer> {
   }
 
   @override
-  Future<bool?> render({int? frameTimeInNanos}) async {
+  Future<bool?> render({int? frameTimeInNanos}) => renderTrackingViews(null, frameTimeInNanos: frameTimeInNanos);
+
+  /// Runs the same full pass as [render]. Native callers can track which
+  /// view and render target pairs were submitted by this specific pass.
+  /// The boolean still describes the entire pass.
+  Future<bool?> renderTrackingViews(ViewSubmissionTracker? tracker, {int? frameTimeInNanos}) async {
     final profiler = profileFrames ? FrameProfiler.of(this) : null;
     final inputUs = profiler?.consumeInputTimestamp();
     if (_hooks.isNotEmpty) {
@@ -1467,7 +1472,11 @@ class FFIFilamentApp extends FilamentApp<Pointer> {
     }
 
     if (inputUs != null) profiler!.record('input-to-render-request', FrameProfiler.nowUs - inputUs);
-    return await renderManager.render(frameTimeInNanos: frameTimeInNanos) as bool?;
+    final manager = renderManager;
+    if (tracker != null && manager is FFIRenderManager) {
+      return manager.renderTrackingViews(tracker, frameTimeInNanos: frameTimeInNanos);
+    }
+    return await manager.render(frameTimeInNanos: frameTimeInNanos) as bool?;
   }
 
   @override

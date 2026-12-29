@@ -81,8 +81,10 @@ namespace thermion
         /// Synchronously render every attached swapchain's views in one pass.
         /// Used by the native path, where Dart awaits a queued task that
         /// invokes this directly.
-        bool render(
-            uint64_t frameTimeInNanos);
+        /// When supplied, onViewSubmitted runs synchronously under mMutex
+        /// after endFrame for each view on an admitted swapchain.
+        bool render(uint64_t frameTimeInNanos,
+                    const std::function<void(const View *)> &onViewSubmitted = {});
 
         /// Atomically run beginFrame -> render -> readPixels -> endFrame on the
         /// provided swapchain while holding mMutex. Returns false without invoking

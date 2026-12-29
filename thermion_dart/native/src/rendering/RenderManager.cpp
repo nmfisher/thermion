@@ -489,7 +489,8 @@ namespace thermion
     return numRendered > 0;
   }
 
-  bool RenderManager::render(uint64_t frameTimeInNanos)
+  bool RenderManager::render(uint64_t frameTimeInNanos,
+                             const std::function<void(const View *)> &onViewSubmitted)
   {
     auto startTime = std::chrono::high_resolution_clock::now();
 
@@ -512,6 +513,11 @@ namespace thermion
     {
       if (renderSwapChainAt(i, frameTimeInNanos)) {
         rendered = true;
+        if (onViewSubmitted) {
+          for (const auto &slot : mViewAttachments[i].views) {
+            if (slot.view) onViewSubmitted(slot.view);
+          }
+        }
       } else if (mViewAttachments[i].swapChain) {
         skippedCount++;
       }

@@ -153,6 +153,7 @@ jobs:
             test/material_builder_test.dart \
             test/material_parameter_validation_test.dart \
             test/render_target_ownership_test.dart \
+            test/render_manager_views_test.dart \
             test/transform_tests.dart \
             test/bulk_transforms_test.dart \
             test/view_tests.dart \
@@ -212,6 +213,7 @@ jobs:
             test/material_builder_test.dart `
             test/material_parameter_validation_test.dart `
             test/render_target_ownership_test.dart `
+            test/render_manager_views_test.dart `
             test/transform_tests.dart `
             test/bulk_transforms_test.dart `
             test/view_tests.dart `
@@ -348,6 +350,7 @@ jobs:
             test/material_builder_test.dart \
             test/material_parameter_validation_test.dart \
             test/render_target_ownership_test.dart \
+            test/render_manager_views_test.dart \
             test/transform_tests.dart \
             test/bulk_transforms_test.dart \
             test/image_tests.dart \

@@ -32,6 +32,14 @@ extern "C"
 	EMSCRIPTEN_KEEPALIVE void RenderManager_setPaused(TRenderManager *tRenderer, bool paused);
 	EMSCRIPTEN_KEEPALIVE void RenderManager_setTargetFps(TRenderManager *tRenderManager, int fps);
 
+    // One presentation target to track for a single pass. The caller
+    // provides the handles. The renderer writes submitted before completion.
+    typedef struct TViewSubmission {
+        TView *view;
+        TRenderTarget *renderTarget;
+        bool submitted;
+    } TViewSubmission;
+
 	struct TCaptureViewRequest {
 		TView *view;
 		TRenderTarget *renderTarget;

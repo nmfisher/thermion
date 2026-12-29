@@ -3,6 +3,7 @@ import 'package:test/test.dart';
 import 'package:thermion_dart/src/filament/src/implementation/ffi_asset.dart';
 import 'package:thermion_dart/src/filament/src/implementation/ffi_filament_app.dart';
 import 'package:thermion_dart/src/filament/src/implementation/ffi_scene.dart';
+import 'package:thermion_dart/src/filament/src/implementation/ffi_render_manager.dart';
 import 'package:thermion_dart/thermion_dart.dart';
 
 import 'helpers.dart';
@@ -200,6 +201,31 @@ void main() {
       expect(viewColors.toSet(), hasLength(viewCount));
       expect(viewColors.last.$1, greaterThan(viewColors.first.$1));
       expect(viewColors.first.$2, greaterThan(viewColors.last.$2));
+
+      if (!FILAMENT_WASM) {
+        final tracker = ViewSubmissionTracker();
+        try {
+          // View 1 renders into a different target. View 2 is paused.
+          tracker.setTargets({views[0]: renderTargets[0], views[1]: renderTargets[0], views[2]: renderTargets[2]});
+          expect(tracker.wasSubmitted(views[0]), isFalse);
+          await app.renderManager.setRenderable(views[2], false);
+          await withVoidCallback((id, cb) => Engine_flushAndWaitJobThread(app.jobThreadHandle, app.engine, id, cb));
+          expect(await app.renderTrackingViews(tracker), isTrue);
+          expect(tracker.wasSubmitted(views[0]), isTrue);
+          expect(tracker.wasSubmitted(views[1]), isFalse);
+          expect(tracker.wasSubmitted(views[2]), isFalse);
+
+          // Reuse the same buffer. Previously submitted views must be cleared.
+          await app.renderManager.setRenderables({views[0]: false, views[2]: true});
+          await withVoidCallback((id, cb) => Engine_flushAndWaitJobThread(app.jobThreadHandle, app.engine, id, cb));
+          expect(await app.renderTrackingViews(tracker), isTrue);
+          expect(tracker.wasSubmitted(views[0]), isFalse);
+          expect(tracker.wasSubmitted(views[2]), isTrue);
+          await app.renderManager.setRenderable(views[0], true);
+        } finally {
+          tracker.dispose();
+        }
+      }
 
       // Verify setAttachments atomically updates the swapchain to only views 8 & 9.
       for (int i = 0; i < viewCount; i++) {

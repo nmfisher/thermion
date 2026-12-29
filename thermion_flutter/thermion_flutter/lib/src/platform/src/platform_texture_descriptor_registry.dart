@@ -145,7 +145,20 @@ class PlatformTextureDescriptorRegistry {
     }
   }
 
-  void markFrameAvailable() {
+  /// Use [markAll] only when the entire registry can be published in one
+  /// call. Otherwise notify just the live descriptors that pass [include].
+  void markFrameAvailable({
+    bool Function(PlatformTextureDescriptor)? include,
+    void Function()? markAll,
+  }) {
+    if (_descriptors.isEmpty) return;
+    if (markAll != null &&
+        _descriptors.every(
+          (d) => !d.destroyed && (include == null || include(d)),
+        )) {
+      markAll();
+      return;
+    }
     final destroyed = _descriptors
         .where((descriptor) => descriptor.destroyed)
         .toList();
@@ -158,7 +171,9 @@ class PlatformTextureDescriptorRegistry {
     }
 
     for (final descriptor in List<PlatformTextureDescriptor>.of(_descriptors)) {
-      unawaited(descriptor.markTextureFrameAvailable());
+      if (include == null || include(descriptor)) {
+        unawaited(descriptor.markTextureFrameAvailable());
+      }
     }
   }
 
