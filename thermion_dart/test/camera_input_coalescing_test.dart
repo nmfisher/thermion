@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:test/test.dart';
 import 'package:thermion_dart/src/input/src/implementations/fixed_orbit_camera_delegate_v2.dart';
+import 'package:thermion_dart/src/input/src/implementations/free_flight_camera_delegate_v2.dart';
 import 'package:thermion_dart/thermion_dart.dart';
 
 class _Camera implements Camera {
@@ -29,10 +30,12 @@ class _Camera implements Camera {
 class _View implements View {
   var active = _Camera(1, Vector3(0, 0, 5));
   int lookups = 0;
+  bool cameraAttached = true;
+
   @override
-  Future<Camera> getCamera() async {
+  Future<Camera?> getCamera() async {
     lookups++;
-    return active;
+    return cameraAttached ? active : null;
   }
 
   @override
@@ -102,7 +105,152 @@ Future<void> _frame(_Viewer viewer) async {
   await Future<void>.delayed(Duration.zero);
 }
 
+class _KeyTimer extends Stopwatch {
+  int _elapsedUs = 0;
+
+  @override
+  int get elapsedMicroseconds => _elapsedUs;
+
+  @override
+  bool isRunning = false;
+
+  @override
+  void reset() => _elapsedUs = 0;
+
+  @override
+  void start() => isRunning = true;
+
+  @override
+  void stop() => isRunning = false;
+
+  void advance(int microseconds) {
+    if (isRunning) _elapsedUs += microseconds;
+  }
+}
+
 void main() {
+  final forwardDown = KeyEvent(KeyEventType.down, LogicalKey.w, PhysicalKey.w);
+  final forwardUp = KeyEvent(KeyEventType.up, LogicalKey.w, PhysicalKey.w);
+
+  test('held keys travel the same distance in one second at 30, 60 and 120 Hz', () async {
+    for (final fps in [30, 60, 120]) {
+      final viewer = _Viewer();
+      final timer = _KeyTimer();
+      final delegate = FreeFlightInputHandlerDelegateV2(viewer.view, viewer.app, keyTimer: timer);
+      await delegate.handle([forwardDown]);
+      for (var frame = 1; frame <= fps; frame++) {
+        timer.advance(
+          frame * Duration.microsecondsPerSecond ~/ fps - (frame - 1) * Duration.microsecondsPerSecond ~/ fps,
+        );
+        await _frame(viewer);
+      }
+      expect(viewer.view.active.matrix.getTranslation().z, closeTo(5 - 6, 1e-8));
+      timer.advance(10000);
+      await delegate.dispose();
+      expect(timer.isRunning, isFalse);
+      expect(timer.elapsedMicroseconds, 0);
+    }
+  });
+
+  test('flight caps held-key catch-up, leaves scroll unscaled and restarts timing on key down', () async {
+    final viewer = _Viewer();
+    final timer = _KeyTimer();
+    final delegate = FreeFlightInputHandlerDelegateV2(
+      viewer.view,
+      viewer.app,
+      keyTimer: timer,
+      sensitivity: const InputSensitivityOptions(scrollWheelSensitivity: 1),
+    );
+    await delegate.handle([forwardDown, _scroll()]);
+    timer.advance(2000000);
+    await _frame(viewer);
+    expect(viewer.view.active.matrix.getTranslation().z, closeTo(5 + 1 - 0.6, 1e-8));
+
+    timer.advance(12000);
+    await delegate.handle([forwardUp]);
+    expect(timer.isRunning, isFalse);
+    timer.advance(3000000);
+    await delegate.handle([forwardDown]);
+    await _frame(viewer);
+    expect(viewer.view.active.writes, 1);
+    await delegate.dispose();
+  });
+
+  test('holding Shift before W leaves the camera idle and starts timing at W down', () async {
+    final viewer = _Viewer();
+    final timer = _KeyTimer();
+    final delegate = FreeFlightInputHandlerDelegateV2(viewer.view, viewer.app, viewer: viewer, keyTimer: timer);
+    await delegate.handle([KeyEvent(KeyEventType.down, LogicalKey.shiftLeft, PhysicalKey.shiftLeft)]);
+    expect(timer.isRunning, isFalse);
+    timer.advance(Duration.microsecondsPerSecond);
+    await _frame(viewer);
+    expect(viewer.view.lookups, 0);
+
+    await delegate.handle([forwardDown]);
+    expect(timer.isRunning, isTrue);
+    timer.advance(8000);
+    await delegate.handle([forwardDown]);
+    timer.advance(8000);
+    await _frame(viewer);
+    expect(viewer.view.active.matrix.getTranslation().z, closeTo(5 - 0.096, 1e-8));
+
+    await delegate.handle([forwardUp]);
+    expect(timer.isRunning, isFalse);
+    await _frame(viewer);
+    expect(viewer.view.lookups, 1);
+
+    await delegate.handle([forwardDown]);
+    timer.advance(10000);
+    await viewer.disposeViewer();
+    expect(timer.isRunning, isFalse);
+    expect(timer.elapsedMicroseconds, 0);
+    expect(viewer.app.hooks, isEmpty);
+  });
+
+  test('flight keeps elapsed key time while a camera update is in flight', () async {
+    final viewer = _Viewer();
+    final timer = _KeyTimer();
+    final delegate = FreeFlightInputHandlerDelegateV2(viewer.view, viewer.app, keyTimer: timer);
+    final camera = viewer.view.active;
+    final writeGate = camera.writeGate = Completer<void>();
+    await delegate.handle([forwardDown]);
+    timer.advance(10000);
+    final first = _frame(viewer);
+    await Future<void>.delayed(Duration.zero);
+
+    timer.advance(10000);
+    await _frame(viewer);
+    timer.advance(10000);
+    await _frame(viewer);
+    writeGate.complete();
+    await first;
+    expect(viewer.view.lookups, 1);
+
+    await _frame(viewer);
+    expect(camera.writes, 2);
+    expect(camera.matrix.getTranslation().z, closeTo(5 - 0.18, 1e-8));
+    await delegate.dispose();
+  });
+
+  test('flight clears held keys and timing when the camera is missing', () async {
+    final viewer = _Viewer();
+    viewer.view.cameraAttached = false;
+    final timer = _KeyTimer();
+    final delegate = FreeFlightInputHandlerDelegateV2(viewer.view, viewer.app, keyTimer: timer);
+    await delegate.handle([forwardDown]);
+    timer.advance(10000);
+    await _frame(viewer);
+    expect(timer.isRunning, isFalse);
+    expect(timer.elapsedMicroseconds, 0);
+
+    viewer.view.cameraAttached = true;
+    timer.advance(10000);
+    await _frame(viewer);
+    expect(viewer.view.lookups, 1);
+    expect(viewer.view.active.writes, 0);
+    await delegate.dispose();
+  });
+
   for (final orbit in [true, false]) {
     test('${orbit ? "orbit" : "flight"} applies queued input once to the active camera', () async {
       const sensitivity = InputSensitivityOptions(scrollWheelSensitivity: 1);
@@ -274,14 +422,21 @@ void main() {
 
   test('flight moves each frame while a key is held and stops on key up', () async {
     final viewer = _Viewer();
-    final handler = DelegateInputHandler.flight(viewer);
-    await handler.handle(KeyEvent(KeyEventType.down, LogicalKey.w, PhysicalKey.w));
+    final timer = _KeyTimer();
+    final handler = DelegateInputHandler(
+      viewer: viewer,
+      delegate: FreeFlightInputHandlerDelegateV2(viewer.view, viewer.app, viewer: viewer, keyTimer: timer),
+    );
+    await handler.handle(forwardDown);
+    timer.advance(10000);
     await _frame(viewer);
+    timer.advance(20000);
     await _frame(viewer);
     expect(viewer.view.active.writes, 2);
-    expect(viewer.view.active.matrix.getTranslation().z, closeTo(4.8, 1e-8));
+    expect(viewer.view.active.matrix.getTranslation().z, closeTo(5 - 0.18, 1e-8));
 
-    await handler.handle(KeyEvent(KeyEventType.up, LogicalKey.w, PhysicalKey.w));
+    await handler.handle(forwardUp);
+    timer.advance(10000);
     await _frame(viewer);
     expect(viewer.view.active.writes, 2);
     await handler.dispose();
