@@ -2,99 +2,110 @@
 
 Earlier entries are consolidated. [Original detailed history](https://github.com/nmfisher/thermion/blob/29a53ae682891be0aed05c59fe7ad5f490d2e44e/CHANGELOG.md).
 
-## Unreleased
+## 0.9.0
+
+This release upgrades Filament from 1.77.2 to 1.82.0. Recompile custom
+`.filamat` files with Filament 1.82.0's `matc` and update the JavaScript and Wasm
+engine files together if you manage your own web build.
 
 ### Breaking changes
 
-- `thermion_flutter` now requires **Flutter 3.50 or later** (previously 3.44),
-  which ships **Dart 3.14**; its declared Dart minimum is `>=3.14.0` to match
-  (previously `>=3.12.0`). The Flutter minimum comes from the build hook moving
-  to `native_toolchain_c` 0.19 (`hooks` 2, `code_assets` 2.2), which needs
-  `meta ^1.19.0`; Flutter 3.44 pins `meta 1.18.0`, so `thermion_flutter` cannot
-  be resolved on it.
-- `thermion_dart` used without Flutter is unaffected by the Flutter version. Its
-  Dart minimum is unchanged at `>=3.10.0` (the new `hooks`, `code_assets` and
-  `native_toolchain_c` all require `>=3.10.0`), but the app's own `hooks` /
-  `code_assets` constraints must allow the 2.x versions.
-
-- `RenderableBuilder.instances(count)` now throws an `ArgumentError` for a count
-  below 1, where Filament clamped 0 to 1 and a negative to the maximum.
-- `Camera.setProjectionFromHorizontalFieldOfView` and
-  `setProjectionFromVerticalFieldOfView` now throw a `FormatException` when
-  `far` is not greater than `near`, instead of passing the planes to Filament's
-  native precondition check.
-- `View.getCamera()` now returns `Future<Camera?>`, which is null when the view
-  has no camera attached. Previously it wrapped a dangling native reference.
-  `ThermionViewer.getActiveCamera()` still returns `Future<Camera>` and throws a
-  `StateError` when no camera is attached.
+- `thermion_flutter` requires Flutter 3.50 and Dart 3.14 or later. The
+  `thermion_dart` minimum remains Dart 3.10. Apps that declare their own
+  `hooks` or `code_assets` constraints must allow the 2.x versions.
+- `View.getCamera()` returns `Future<Camera?>` and
+  `RenderTarget.getDepthTexture()` returns `Future<Texture?>`. Handle the null
+  result when no camera or depth attachment is present. Call
+  `RenderTarget.destroy(destroyOwnedTextures: true)` to also release
+  automatically created attachments. Caller-supplied textures remain the
+  caller's responsibility.
+- After moving glTF joints directly, call
+  `AnimationManager.updateBoneMatrices(asset)` once to apply the edited pose.
+  Registered animations stop uploading bone matrices when playback is idle.
+- `GeometrySceneAsset` enables frustum culling by default, and its instances
+  inherit the owner's culling and shadow flags. Disable culling explicitly for
+  geometry with bounds that do not cover its rendered extent. Procedural
+  geometry omits unused vertex attributes and stores tangents as normalized
+  `SHORT4`. Custom materials and native buffer consumers must use the declared
+  vertex layout.
+- `RenderableBuilder.instances(count)` rejects counts below 1. The
+  field-of-view projection setters reject `far <= near` with a
+  `FormatException`.
+- Native plugin `update()` implementations receive elapsed nanoseconds per
+  engine. Update any plugin that previously treated the argument as an absolute
+  frame timestamp.
+- For direct native and Wasm API callers, use
+  `Renderer_setFrameRateOptions` in place of `Renderer_setFrameInterval`.
+  The unused Wasm export `Thermion_createGLContext` was removed. Direct Dart
+  binding callers using `withBoolCallback` now receive a request ID and shared
+  callback.
 
 ### Added
 
-#### Coalesced camera input and inversion options
+- **Materials and textures.** Use `MaterialBuilder` to configure package
+  constants and rendering options. `Material.getParameters()` exposes uniform
+  and sampler declarations, and `FilamentApp.validateMaterialParameters` enables
+  setter validation. KTX2 loading chooses a supported compressed format on native
+  and WebGPU, preserving sRGB and alpha, with an uncompressed fallback.
+  `isTextureFormatSupported()` queries backend support.
+- **View and renderer controls.** Added full bloom settings, dynamic resolution
+  including SGSR and FSR, dynamic lighting, screen-space refraction, tighter
+  directional shadow culling, and TAA motion vectors, disocclusion, scaled
+  Halton jitter and temporal upscaling. Use `setViewportRect()` for tiled
+  views, `setAutoGenerateMipmaps()` for offscreen targets and
+  `setDisplayInfo()` to supply the refresh rate. `skipFrame()` accepts pacing
+  and memory-reclamation hints, and `submittedFrameCount` counts passes that
+  submit at least one swapchain.
+- **Instancing and transforms.** An `InstanceBuffer` supplies per-instance
+  transforms without duplicating geometry. Renderable managers can query or
+  change instance counts, choose the geometry type, and inspect required
+  material vertex attributes. `TransformManager.setTransformsAsync()` batches
+  local transform updates. The old local transform transaction methods are
+  deprecated no-ops.
+- **Public entry points.** Create an app or viewer with `FilamentApp.create()`
+  and `ThermionViewer.create()`. The public exports include `Scene`,
+  `Ktx1Bundle` and `TypedDataPass`. `FilamentApp` also provides indirect-light
+  factories for irradiance cubemaps and spherical harmonics.
+- **Input and resize.** Orbit and free-flight delegates apply queued motion to
+  the active camera at the next frame, and `InputSensitivityOptions` adds
+  inversion for Y, pinch and zoom. Held WASD movement scales with elapsed
+  time and limits catch-up after a pause to 100 ms. Gizmos coalesce hover,
+  drag and scroll work.
+  Per-camera resize policies preserve vertical or horizontal framing, keep a
+  fixed projection or run a custom callback. The default preserves orthographic
+  and custom projections.
+- **Web configuration.** Configure WebGL2 context attributes and map canvas
+  layout to a custom drawing-buffer size. WebGL now requests a high-performance
+  GPU by default. The gallery also offers an experimental WebGPU build.
+- **Diagnostics and headless rendering.** Opt in to CPU frame timing for
+  request-frame hooks, render queuing and submission. Standalone draws collect
+  dead Filament resources automatically. Call `FilamentApp.collectGarbage()`
+  twice after a one-off batch of entity destruction in a headless loop.
 
-`OrbitInputHandlerDelegate` and `FreeFlightInputHandlerDelegateV2` now coalesce
-pointer, touch, and scroll deltas and apply them once at the start of the next
-frame on the view's active camera (direct `OrbitInputHandlerDelegate(view)`
-construction without an `app` retains immediate updates). `InputSensitivityOptions`
-adds opt-in `invertY`, `invertPinch`, and `invertZoom` flags (all `false` by
-default).
+### Fixed and improved
 
-#### Per-camera resize policies
-
-`ThermionViewer.setCameraResizePolicy(camera, policy)` configures how
-`setViewport` (and `ThermionWidget` layout changes) updates each camera's
-projection: `preserveVertical` (default), `preserveHorizontal`, `fixed`, or
-`custom((camera, width, height) => ...)`. The default policy now preserves
-orthographic projections (scaling horizontal bounds to match the aspect ratio)
-and leaves asymmetric or custom projection matrices untouched instead of
-overwriting them with a perspective lens.
-
-#### Instance buffers for renderables
-
-`RenderableBuilder.instances(count, buffer: ...)` draws a renderable's instances
-with per-instance transforms held in an `InstanceBuffer` (created with
-`RenderableManager.createInstanceBuffer`, updated with `setLocalTransforms`), so
-repeated geometry needs one vertex buffer instead of one per copy. A count outside
-1..`getMaxAutomaticInstances()`, or above the buffer's size, throws an `ArgumentError`;
-the buffer must outlive the renderable. Web apps need an engine build with this change.
-
-#### Full bloom options
-
-`View.setBloomOptions(BloomOptions)` and `View.getBloomOptions()` expose every
-field of Filament's `View::BloomOptions` (threshold, blend mode, levels,
-resolution, highlight, quality, lens flare, dirt texture...) on `View`,
-`ThermionViewer` and the C API. `View.setBloom` is unchanged and still leaves
-`threshold` on: only pixels at or above 1.0 on the HDR colour buffer after the
-camera's exposure feed the bloom. Web apps need an engine build that includes
-this change.
-
-#### Sub-rectangle viewports
-
-`View.setViewportRect(left, bottom, width, height)` renders a view into a
-sub-rectangle of its canvas (in pixels, origin at the bottom-left corner), for
-picture-in-picture tiles and side-by-side layouts; `setViewport(width, height)`
-returns the view to the full canvas. This goes through a new native job-thread
-function (`View_setViewportRectJobThread`), so web apps need a web engine built
-from this change or later: the published engine does not contain it.
-
-### Fixed
-
-- Fixed a camera jump in `OrbitInputHandlerDelegate` when lifting a second finger
-  during pinch-to-zoom, clamped `_radius` to `[minZoomDistance, maxZoomDistance]`
-  to prevent zoom dead-zone debt, and ignored degenerate (`<= 0.01` / non-finite)
-  pinch scales.
+- Flutter native textures are notified only when a frame is submitted. Initial
+  texture allocation skips the resize debounce, and reverting to the current
+  size cancels an obsolete resize.
+- Flutter web viewers pace frames independently and prevent overlapping
+  callbacks for the same viewer. Web readbacks finish while drawing is paused or
+  disabled. Fixed concurrent WebGL context creation, Wasm stack and buffer
+  lifetimes in FFI calls, and bulk reads and writes on shared Wasm heaps.
+- Animation and plugin clocks exclude time spent paused. Manual input steps use
+  elapsed time, plugin updates and cleanup are scoped to each engine, and morph
+  weights are uploaded in batches.
+- Native image decoding runs off the UI isolate, and web image decoding releases
+  its temporary buffers. Fixed indirect-light cubemap binding and validated
+  harmonics inputs before crossing the FFI boundary.
+- Fixed orbit pinch jumps, camera zoom dead zones, request-frame hook teardown
+  deadlocks, and native frame scheduler shutdown.
+- Fixed Windows native-assets packaging and material compilation in long paths.
 
 ### Known issues
 
-#### Linux X11 OpenGL startup on older drivers
-
-With Filament v1.81.0, Linux apps using Filament's default X11 OpenGL
-platform (GLX) can fail at startup with `GLXBadFBConfig` when the driver
-rejects the initial OpenGL 4.6 context request. We reproduced this on
-Mesa 23.2.1 with OpenGL 4.5. Thermion's Flutter Linux OpenGL path uses EGL.
-
-Apps that need to keep using an affected GLX driver can stay on Thermion
-0.8.0 until the Filament fallback is fixed.
+Filament's X11 OpenGL path (GLX) can fail to start on drivers that reject a
+4.6 context request. This was reproduced with Filament 1.81.0 and Mesa 23.2.1
+with OpenGL 4.5. Thermion's Flutter Linux OpenGL path uses EGL.
 
 ## 0.8.0
 
