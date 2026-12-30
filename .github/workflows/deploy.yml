@@ -36,10 +36,6 @@ concurrency:
 jobs:
   deploy:
     name: Build & deploy site
-    # Any standard runner works: the web-artifact download step runs
-    # `dart run thermion_dart:download_web` with `skip_native_build` set (see
-    # examples/dart/web_gallery/pubspec.yaml + thermion_dart/hook/build.dart), so
-    # it does no host C++ compile and needs no C++ toolchain.
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -76,6 +72,13 @@ jobs:
           (cd thermion_dart && dart pub get)
           (cd examples/dart/examples_lib && dart pub get)
           (cd examples/dart/web_gallery && dart pub get)
+
+      - name: Install Assimp host build dependencies
+        # dart run invokes assimp_dart's host hook for the gallery tools.
+        # Match the libc++ version used to build the prebuilt Assimp archive.
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y --no-install-recommends libc++-18-dev libc++abi-18-dev zlib1g-dev
 
       # Experimental WebGPU copy staged at /gallery/webgpu/. Built BEFORE the
       # docs and WebGL2 gallery so both only link to it when it actually built.
@@ -119,13 +122,8 @@ jobs:
           pnpm build
 
       - name: Download thermion web artifacts (thermion_dart.js/wasm)
-        # Run from the gallery so thermion_dart's build hook picks up the
-        # `skip_native_build` userDefine (declared under hooks.user_defines in
-        # examples/dart/web_gallery/pubspec.yaml). That makes the hook no-op its
-        # host C++ build: download_web.dart only fetches prebuilt artifacts over
-        # HTTP, so no native compile — and no C++ toolchain on the runner — is
-        # needed. (The later `dart compile wasm` step is unaffected: the hook's
-        # buildCodeAssets branch runs before the skip and still downloads for web.)
+        # Run from the gallery so Thermion's hook sees skip_native_build in
+        # the gallery's pubspec. The later wasm compile still runs its web hook.
         working-directory: examples/dart/web_gallery
         run: dart run thermion_dart:download_web -o web --materials gizmo,wireframe,edge_outline,silhouette
       - name: Build gallery and stage generated materials and shared assets
