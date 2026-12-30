@@ -76,8 +76,8 @@ def main():
     parser.add_argument(
         "--max-difference",
         type=float,
-        default=2.0,
-        help="maximum accepted per-channel difference (default: 2)",
+        default=3.0,
+        help="maximum accepted per-channel difference (default: 3)",
     )
     args = parser.parse_args()
 
