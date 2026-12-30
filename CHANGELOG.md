@@ -68,7 +68,9 @@ engine files together if you manage your own web build.
   factories for irradiance cubemaps and spherical harmonics.
 - **Input and resize.** Orbit and free-flight delegates apply queued motion to
   the active camera at the next frame, and `InputSensitivityOptions` adds
-  inversion for Y, pinch and zoom. Gizmos coalesce hover, drag and scroll work.
+  inversion for Y, pinch and zoom. Held WASD movement scales with elapsed
+  time and limits catch-up after a pause to 100 ms. Gizmos coalesce hover,
+  drag and scroll work.
   Per-camera resize policies preserve vertical or horizontal framing, keep a
   fixed projection or run a custom callback. The default preserves orthographic
   and custom projections.
@@ -87,8 +89,8 @@ engine files together if you manage your own web build.
   size cancels an obsolete resize.
 - Flutter web viewers pace frames independently and prevent overlapping
   callbacks for the same viewer. Web readbacks finish while drawing is paused or
-  disabled. Fixed concurrent WebGL context creation and Wasm stack and buffer
-  lifetimes in FFI calls.
+  disabled. Fixed concurrent WebGL context creation, Wasm stack and buffer
+  lifetimes in FFI calls, and bulk reads and writes on shared Wasm heaps.
 - Animation and plugin clocks exclude time spent paused. Manual input steps use
   elapsed time, plugin updates and cleanup are scoped to each engine, and morph
   weights are uploaded in batches.
