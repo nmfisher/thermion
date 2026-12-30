@@ -1,0 +1,80 @@
+name: Verify Flutter 3.50 Android example builds
+on:
+  push:
+    branches: [ci/android-flutter-350]
+permissions:
+  contents: read
+jobs:
+  android-appbundles:
+    name: Android (${{ matrix.app }}, ${{ matrix.variant }})
+    runs-on: ubuntu-22.04
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        include:
+          - app: quickstart
+            variant: default
+          - app: picking
+            variant: default
+          - app: viewer
+            variant: default
+          - app: quickstart
+            variant: vulkan
+    defaults:
+      run:
+        working-directory: examples/flutter/${{ matrix.app }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.4'
+          channel: stable
+          architecture: X64
+          cache: true
+          pub-cache: true
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: temurin
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools cmake;3.22.1 ndk;28.2.13676358'
+
+      - name: Set up Gradle cache
+        uses: gradle/actions/setup-gradle@v6
+
+      # materials.backends e2e for Android: build quickstart with the
+      # vulkan-only material variant selected via user_defines. Strip any
+      # existing hooks block first so this define applies to exactly this job.
+      - name: Configure Vulkan-only materials
+        if: matrix.variant == 'vulkan'
+        shell: bash
+        run: |
+          awk '
+            /^hooks:/ { skip=1; next }
+            skip && /^[^[:space:]#]/ { skip=0 }
+            !skip { print }
+          ' pubspec.yaml > pubspec.yaml.tmp
+          mv pubspec.yaml.tmp pubspec.yaml
+          printf '\nhooks:\n  user_defines:\n    thermion_dart:\n      materials:\n        backends:\n          android: vulkan\n' >> pubspec.yaml
+
+      - name: Build app bundle
+        run: flutter build appbundle
+
+      - name: Upload logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-logs-flutter-android-${{ matrix.app }}-${{ matrix.variant }}
+          path: |
+            ${{ github.workspace }}/thermion_dart/.dart_tool/thermion_dart/log/build.log
+          retention-days: 5
