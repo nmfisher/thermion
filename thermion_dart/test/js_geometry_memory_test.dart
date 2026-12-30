@@ -7,7 +7,7 @@ import 'dart:async';
 import 'package:test/test.dart';
 import 'package:thermion_dart/thermion_dart.dart';
 import 'package:thermion_dart/src/bindings/src/js_interop.dart' as js;
-import 'package:thermion_dart/src/bindings/src/heap_buffer_web.dart' show copyJsHeapToTypedData;
+import 'package:thermion_dart/src/bindings/src/heap_buffer_web.dart' show copyJsHeapToTypedData, copyTypedDataToJsHeap;
 import 'package:thermion_dart/src/bindings/src/matrix_buffers_web.dart' show submitTransforms;
 import 'package:thermion_dart/src/filament/src/implementation/ffi_asset.dart';
 import 'package:thermion_dart/src/filament/src/implementation/ffi_filament_app.dart';
@@ -416,6 +416,19 @@ void main() {
       }),
       throwsA(same(error)),
     );
+  });
+
+  test('copies shared heap inputs with their original byte offsets', () {
+    final backing = _SharedArrayBuffer.withLength(16);
+    final source = _SharedHeapBytes.view(backing, 4, 8).toDart;
+    source.setAll(0, [3, 5, 7, 11, 13, 17, 19, 23]);
+    final words = source.buffer.asUint32List(source.offsetInBytes, 2);
+
+    for (final input in [source, words]) {
+      final output = Uint8List(12);
+      copyTypedDataToJsHeap(input, output.toJS, 2);
+      expect(output, [0, 0, ...source, 0, 0]);
+    }
   });
 
   test('copies output from shared heap views at aligned and unaligned offsets', () {
