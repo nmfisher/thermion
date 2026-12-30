@@ -1,5 +1,7 @@
 import 'dart:async';
+
 import 'package:vector_math/vector_math_64.dart';
+
 import '../../../viewer/viewer.dart';
 import '../../input.dart';
 
@@ -22,6 +24,7 @@ class FreeFlightInputHandlerDelegateV2 extends InputHandlerDelegate {
   final InputSensitivityOptions sensitivity;
   final bool moveOnHover;
 
+  final Stopwatch _keyTimer;
   final _heldKeys = <PhysicalKey>{};
   final _steps = <_FlightStep>[];
   Future<void>? _applying;
@@ -35,7 +38,8 @@ class FreeFlightInputHandlerDelegateV2 extends InputHandlerDelegate {
     ThermionViewer? viewer,
     this.sensitivity = const InputSensitivityOptions(),
     this.moveOnHover = false,
-  }) {
+    Stopwatch? keyTimer,
+  }) : _keyTimer = keyTimer ?? Stopwatch() {
     if (viewer != null) {
       try {
         viewer.onDispose(dispose);
@@ -74,22 +78,29 @@ class FreeFlightInputHandlerDelegateV2 extends InputHandlerDelegate {
     if (_applying != null || _disposed || !_hasWork) return;
     final steps = List.of(_steps);
     _steps.clear();
-    final keyTranslation = Vector3.zero();
-    for (final key in _heldKeys) {
-      switch (key) {
-        case PhysicalKey.w:
-          keyTranslation.z -= sensitivity.keySensitivity;
-        case PhysicalKey.s:
-          keyTranslation.z += sensitivity.keySensitivity;
-        case PhysicalKey.a:
-          keyTranslation.x -= sensitivity.keySensitivity;
-        case PhysicalKey.d:
-          keyTranslation.x += sensitivity.keySensitivity;
-        default:
-          break;
+    if (_heldKeys.isNotEmpty) {
+      // keySensitivity is the distance for one 60 Hz frame.
+      // Cap catch-up after a pause at 100 ms.
+      final elapsedUs = _keyTimer.elapsedMicroseconds.clamp(0, 100000);
+      _keyTimer.reset();
+      final step = sensitivity.keySensitivity * elapsedUs * 60 / Duration.microsecondsPerSecond;
+      final keyTranslation = Vector3.zero();
+      for (final key in _heldKeys) {
+        switch (key) {
+          case PhysicalKey.w:
+            keyTranslation.z -= step;
+          case PhysicalKey.s:
+            keyTranslation.z += step;
+          case PhysicalKey.a:
+            keyTranslation.x -= step;
+          case PhysicalKey.d:
+            keyTranslation.x += step;
+          default:
+            break;
+        }
       }
+      if (keyTranslation.length2 > 0) steps.add(_FlightStep.transform(Matrix4.translation(keyTranslation)));
     }
-    if (keyTranslation.length2 > 0) steps.add(_FlightStep.transform(Matrix4.translation(keyTranslation)));
     if (steps.isEmpty) return;
 
     final applying = _apply(steps);
@@ -101,10 +112,17 @@ class FreeFlightInputHandlerDelegateV2 extends InputHandlerDelegate {
     }
   }
 
+  void _clearHeldKeys() {
+    _heldKeys.clear();
+    _keyTimer
+      ..stop()
+      ..reset();
+  }
+
   Future<void> _apply(List<_FlightStep> steps) async {
     final Camera? camera = await view.getCamera();
     if (camera == null) {
-      _heldKeys.clear();
+      _clearHeldKeys();
       _scaleDelta = null;
       return;
     }
@@ -180,12 +198,17 @@ class FreeFlightInputHandlerDelegateV2 extends InputHandlerDelegate {
           break;
         case ScaleEndEvent(numPointers: _):
           break;
-        case KeyEvent(type: final type, logicalKey: _, physicalKey: var physicalKey):
+        case KeyEvent(type: final type, physicalKey: final physicalKey):
+          if (!const {PhysicalKey.w, PhysicalKey.a, PhysicalKey.s, PhysicalKey.d}.contains(physicalKey)) break;
           switch (type) {
             case KeyEventType.down:
-              _heldKeys.add(physicalKey);
+              if (_heldKeys.add(physicalKey) && _heldKeys.length == 1) {
+                _keyTimer
+                  ..reset()
+                  ..start();
+              }
             case KeyEventType.up:
-              _heldKeys.remove(physicalKey);
+              if (_heldKeys.remove(physicalKey) && _heldKeys.isEmpty) _keyTimer.stop();
           }
           break;
       }
@@ -202,7 +225,7 @@ class FreeFlightInputHandlerDelegateV2 extends InputHandlerDelegate {
       return;
     }
     _disposed = true;
-    _heldKeys.clear();
+    _clearHeldKeys();
     _steps.clear();
     await app.unregisterRequestFrameHook(_handleFrame);
     await _applying;

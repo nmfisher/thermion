@@ -57,7 +57,7 @@ jobs:
           dart pub get
           dart test -p node test/backend_enum_test.dart test/webgl_context_attributes_test.dart test/js_pointer_callback_test.dart test/js_view_picking_test.dart test/js_geometry_memory_test.dart test/js_indirect_light_harmonics_test.dart test/js_material_memory_test.dart test/js_ktx_memory_test.dart test/js_stack_balance_test.dart test/geometry_ctor_tests.dart -r expanded
           dart test test/pending_callback_test.dart test/material_symbol_export_test.dart test/material_tools_test.dart test/material_publication_test.dart test/material_hook_runner_test.dart test/backend_enum_test.dart test/webgl_context_attributes_test.dart test/filament_artifacts_test.dart test/web_artifacts_test.dart \
-            test/filament_version_test.dart test/material_backend_resolution_test.dart test/resolve_pubspec_features_test.dart test/gizmo_input_queue_test.dart -r expanded
+            test/filament_version_test.dart test/material_backend_resolution_test.dart test/resolve_pubspec_features_test.dart test/gizmo_input_queue_test.dart test/camera_input_coalescing_test.dart -r expanded
 
   dart-tests:
     name: Dart Tests (${{ matrix.name }})
@@ -995,11 +995,11 @@ jobs:
           - name: Linux
             artifact: dart-test-output-Linux
             baseline_asset: dart-test-output-Linux.zip
-            baseline_sha256: ea40d5c83dc5747aa7d35898385c4d49fbda0d105927f1b4b2d055a6ebeea7d4
+            baseline_sha256: 84f0b952a764d496ad9c5e804bcb423db43f6381c62ad9f079ab9d544aa63764
           - name: Windows
             artifact: dart-test-output-Windows
             baseline_asset: dart-test-output-Windows.zip
-            baseline_sha256: 1d80a32abd1fa7a94b49c107a3e7979ec83d9f6b0d2fb1a15154209b2b0e5562
+            baseline_sha256: 7ef70106a215cc60643ea5cf488a9de790879ef73bb66f1eb1e7c6e143d6f321
           - name: macOS
             artifact: dart-test-output-macOS
             baseline_asset: dart-test-output-macOS.zip
@@ -1030,7 +1030,7 @@ jobs:
           # with the approved PNG paths. Add --publish to upload and advance
           # these pins. Each version records its provenance in baseline-review.json.
           BASELINE_BASE_URL: https://pub-c8b6266320924116aaddce03b5313c0a.r2.dev/render-baselines
-          BASELINE_ID: run-46602050511-931d74fac90e8c278c33
+          BASELINE_ID: run-52635065764-fe513f8a87742c93eb46
           BASELINE_ASSET: ${{ matrix.baseline_asset }}
           BASELINE_SHA256: ${{ matrix.baseline_sha256 }}
         run: |
