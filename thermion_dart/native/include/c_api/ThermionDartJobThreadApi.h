@@ -344,7 +344,7 @@ namespace thermion
 
         // Image methods
         EMSCRIPTEN_KEEPALIVE void Image_createEmptyJobThread(TJobThread *jobThread, uint32_t width, uint32_t height, uint32_t channel, void (*onComplete)(TLinearImage *));
-        EMSCRIPTEN_KEEPALIVE void Image_decodeJobThread(TJobThread *jobThread, uint8_t* data, size_t length, const char* name, bool alpha, void (*onComplete)(TLinearImage *));
+        EMSCRIPTEN_KEEPALIVE void Image_decodeJobThread(TJobThread *jobThread, uint8_t* data, size_t length, const char* name, bool alpha, bool srgb, void (*onComplete)(TLinearImage *));
         EMSCRIPTEN_KEEPALIVE void Image_getBytesJobThread(TJobThread *jobThread, TLinearImage *tLinearImage, void (*onComplete)(float *));
         EMSCRIPTEN_KEEPALIVE void Image_destroyJobThread(TJobThread *jobThread, TLinearImage *tLinearImage, uint32_t requestId, VoidCallback onComplete);
         EMSCRIPTEN_KEEPALIVE void Image_getWidthJobThread(TJobThread *jobThread, TLinearImage *tLinearImage, void (*onComplete)(uint32_t));

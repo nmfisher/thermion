@@ -89,7 +89,12 @@ await asset.setMaterialInstanceForAll(textured.materialInstance);
 
 - The helper owns the temporary image. Its default RGB32F is expensive. For production
   choose a supported compact format or prefiltered KTX2. Keep normal and packed
-  occlusion/roughness/metallic maps linear. Check the decoder's color conversion.
+  occlusion/roughness/metallic maps linear: pass `srgb: false` to
+  `LinearImage.decodeToTexture` (or `FilamentApp.decodeImage`) so the decoder
+  does not apply the sRGB-to-linear curve.
+- For compact 8-bit uploads match `requireAlpha: true`, `TextureFormat.RGBA8`
+  (linear) or `TextureFormat.SRGB8_A8` (sRGB), `PixelDataFormat.RGBA` and
+  `PixelDataType.UBYTE`.
 - For RGBA floats match `requireAlpha: true`, `TextureFormat.RGBA32F`,
   `PixelDataFormat.RGBA` and `PixelDataType.FLOAT`. Match the decoder's channel count.
 - For a mip-capable format pass `levels: max(width, height).bitLength` for a full chain,

@@ -535,6 +535,10 @@ abstract class LinearImage {
 
   /// Decodes [data] and returns a texture with the image set as mip level 0.
   ///
+  /// [srgb] is forwarded to [FilamentApp.decodeImage]; pass `srgb: false` for
+  /// non-color maps so the decoded bytes are uploaded as raw normalized values
+  /// rather than sRGB-to-linear colors.
+  ///
   /// This helper owns and destroys its intermediate [LinearImage]. The caller
   /// owns the returned texture and must eventually call [Texture.destroy].
   static Future<Texture> decodeToTexture(
@@ -545,9 +549,10 @@ abstract class LinearImage {
     PixelDataType pixelDataType = PixelDataType.FLOAT,
     int levels = 1,
     bool requireAlpha = false,
+    bool srgb = true,
   }) async {
     final effective = app ?? FilamentApp.instance!;
-    final decodedImage = await effective.decodeImage(data, requireAlpha: requireAlpha);
+    final decodedImage = await effective.decodeImage(data, requireAlpha: requireAlpha, srgb: srgb);
 
     try {
       // generateMipmaps() requires GEN_MIPMAPPABLE per Filament's

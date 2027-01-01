@@ -303,9 +303,15 @@ abstract class FilamentApp<T> {
   /// native platforms and on the engine's job thread on web. Single-threaded
   /// web builds decode inline.
   ///
+  /// When [srgb] is true (the default), RGB channels are converted from sRGB
+  /// to linear, as Filament's lighting pipeline expects for color textures.
+  /// Pass `srgb: false` for non-color data maps (normals, roughness/metallic,
+  /// depth, masks, and similar packed maps) to keep the decoded byte values as
+  /// raw normalized values instead of applying the sRGB curve.
+  ///
   /// Throws [StateError] if [destroy] starts before the decode completes.
   /// Call [LinearImage.destroy] on the returned image before destroying the app.
-  Future<LinearImage> decodeImage(Uint8List data, {String name = "image", bool requireAlpha = false});
+  Future<LinearImage> decodeImage(Uint8List data, {String name = "image", bool requireAlpha = false, bool srgb = true});
 
   /// Creates a caller-owned empty [LinearImage] with the given dimensions.
   ///

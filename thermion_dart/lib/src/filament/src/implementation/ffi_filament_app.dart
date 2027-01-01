@@ -833,7 +833,12 @@ class FFIFilamentApp extends FilamentApp<Pointer> {
   // If [requireAlpha] is true, the decoded image will always contain an
   // alpha channel (even if the original image did not contain one).
   //
-  Future<LinearImage> decodeImage(Uint8List data, {String name = "image", bool requireAlpha = false}) async {
+  Future<LinearImage> decodeImage(
+    Uint8List data, {
+    String name = "image",
+    bool requireAlpha = false,
+    bool srgb = true,
+  }) async {
     checkSupported(ThermionFeature.imageDecoding, 'decodeImage');
     if (_destroyStarted) throw StateError('Cannot decode an image after FilamentApp.destroy() has started');
     final Pointer<TLinearImage> ptr;
@@ -848,6 +853,7 @@ class FFIFilamentApp extends FilamentApp<Pointer> {
             data.length,
             buffers[1].address.cast<Char>(),
             requireAlpha,
+            srgb,
             cb,
           );
         });
@@ -858,7 +864,7 @@ class FFIFilamentApp extends FilamentApp<Pointer> {
       final bytes = allocate<Uint8>(data.isEmpty ? 1 : data.length);
       try {
         bytes.asTypedList(data.length).setAll(0, data);
-        final address = await _decodeNative(bytes.address, data.length, name, requireAlpha);
+        final address = await _decodeNative(bytes.address, data.length, name, requireAlpha, srgb);
         ptr = Pointer<TLinearImage>.fromAddress(address);
       } finally {
         free(bytes);
@@ -877,11 +883,11 @@ class FFIFilamentApp extends FilamentApp<Pointer> {
   }
 
   // Only send values across the isolate boundary, never the app or FFI pointers.
-  static Future<int> _decodeNative(int bytesAddress, int length, String name, bool requireAlpha) {
+  static Future<int> _decodeNative(int bytesAddress, int length, String name, bool requireAlpha, bool srgb) {
     return Isolate.run(() {
       final namePtr = name.toNativeUtf8().cast<Char>();
       try {
-        return Image_decode(Pointer<Uint8>.fromAddress(bytesAddress), length, namePtr, requireAlpha).address;
+        return Image_decode(Pointer<Uint8>.fromAddress(bytesAddress), length, namePtr, requireAlpha, srgb).address;
       } finally {
         free(namePtr);
       }

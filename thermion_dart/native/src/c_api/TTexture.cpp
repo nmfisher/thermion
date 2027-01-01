@@ -45,14 +45,14 @@ namespace thermion
 
 #endif
 
-        EMSCRIPTEN_KEEPALIVE TLinearImage *Image_decode(uint8_t *data, size_t length, const char *name = "image", bool alpha = true)
+        EMSCRIPTEN_KEEPALIVE TLinearImage *Image_decode(uint8_t *data, size_t length, const char *name = "image", bool alpha = true, bool srgb = true)
         {
 #if THERMION_ENABLE_IMAGE_DECODING
             auto start = std::chrono::high_resolution_clock::now();
 
             int width, height, channels;
 
-            TRACE("Loading image from buffer of length %lu bytes (alpha : %s)", length, alpha ? "true" : "false");
+            TRACE("Loading image from buffer of length %lu bytes (alpha : %s, srgb : %s)", length, alpha ? "true" : "false", srgb ? "true" : "false");
 
             uint8_t *imgData = stbi_load_from_memory(data, length, &width, &height, &channels, alpha ? 4 : 3);
 
@@ -64,21 +64,48 @@ namespace thermion
 
             LinearImage *linearImage;
 
-            if (alpha)
+            // srgb=true folds sRGB-encoded colors into linear values for Filament's
+            // lighting pipeline. srgb=false preserves the decoded bytes as raw
+            // normalized values (asLinear/asLinearWithAlpha), so non-color data
+            // (normals, roughness/metallic, coverage, depth, masks) is not
+            // gamma-warped. Alpha is never color-transformed either way.
+            if (srgb)
             {
-                linearImage = new LinearImage(toLinearWithAlpha<uint8_t>(
-                    width,
-                    height,
-                    width * 4,
-                    imgData));
+                if (alpha)
+                {
+                    linearImage = new LinearImage(toLinearWithAlpha<uint8_t>(
+                        width,
+                        height,
+                        width * 4,
+                        imgData));
+                }
+                else
+                {
+                    linearImage = new LinearImage(toLinear<uint8_t>(
+                        width,
+                        height,
+                        width * 3,
+                        imgData));
+                }
             }
             else
             {
-                linearImage = new LinearImage(toLinear<uint8_t>(
-                    width,
-                    height,
-                    width * 3,
-                    imgData));
+                if (alpha)
+                {
+                    linearImage = new LinearImage(asLinearWithAlpha<uint8_t>(
+                        width,
+                        height,
+                        width * 4,
+                        imgData));
+                }
+                else
+                {
+                    linearImage = new LinearImage(asLinear<uint8_t>(
+                        width,
+                        height,
+                        width * 3,
+                        imgData));
+                }
             }
 
             // stbi_load_from_memory returns a malloc'd buffer we own. The
@@ -632,6 +659,63 @@ namespace thermion
             }
 
             TRACE("Loading image from dimensions %d x %d, channels %d, size %d, buffer format %d and pixel data type %d", w, h, channels, size, bufferFormat, pixelDataType);
+
+            // LinearImage stores floats, so an 8-bit (UBYTE) upload - e.g.
+            // decodeToTexture() into an RGBA8/SRGB8_A8 texture - needs a
+            // packed byte copy. Values are interpreted as the shader should
+            // sample them: for sRGB-format textures, RGB is encoded to sRGB so
+            // the GPU's sRGB decode recovers the LinearImage value, and alpha
+            // stays linear. Integer formats store the raw value.
+            const bool isIntegerFormat =
+                bufferFormat == PixelBufferDescriptor::PixelDataFormat::RGB_INTEGER ||
+                bufferFormat == PixelBufferDescriptor::PixelDataFormat::RGBA_INTEGER;
+            if (pixelDataType == PixelBufferDescriptor::PixelDataType::UBYTE)
+            {
+                const size_t uploadChannels =
+                    (bufferFormat == PixelBufferDescriptor::PixelDataFormat::RGB ||
+                     bufferFormat == PixelBufferDescriptor::PixelDataFormat::RGB_INTEGER) ? 3 : 4;
+                if (channels != uploadChannels)
+                {
+                    Log("Image channel count %d does not match buffer format %d", channels, bufferFormat);
+                    return false;
+                }
+                auto internalFormat = texture->getFormat();
+                const bool encodeSrgb = !isIntegerFormat &&
+                    (internalFormat == ::filament::Texture::InternalFormat::SRGB8 ||
+                     internalFormat == ::filament::Texture::InternalFormat::SRGB8_A8);
+
+                const size_t byteCount = static_cast<size_t>(w) * h * uploadChannels;
+                auto *bytes = new uint8_t[byteCount];
+                const float *src = image->getPixelRef();
+                for (size_t i = 0; i < byteCount; i++)
+                {
+                    const size_t channel = i % uploadChannels;
+                    float value = src[i];
+                    if (encodeSrgb && channel < 3)
+                    {
+                        value = ::image::linearToSRGB(filament::math::saturate(value));
+                    }
+                    bytes[i] = static_cast<uint8_t>(filament::math::saturate(value) * 255.0f + 0.5f);
+                }
+
+                filament::Texture::PixelBufferDescriptor buffer(
+                    bytes,
+                    byteCount,
+                    bufferFormat,
+                    pixelDataType,
+                    1, // alignment
+                    0, // left
+                    0, // top
+                    0, // stride
+                    [](void *, size_t, void *user)
+                    {
+                        delete[] static_cast<uint8_t *>(user);
+                    },
+                    bytes);
+
+                texture->setImage(*engine, level, std::move(buffer));
+                return true;
+            }
 
             // PixelBufferDescriptor retains the pixel pointer until the
             // backend has consumed the upload. Keep a shallow LinearImage

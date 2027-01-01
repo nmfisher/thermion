@@ -2077,13 +2077,13 @@ extern "C"
     auto fut = rt->addTask(lambda);
   }
 
-  EMSCRIPTEN_KEEPALIVE void Image_decodeJobThread(TJobThread *jobThread, uint8_t *data, size_t length, const char *name, bool alpha, void (*onComplete)(TLinearImage *))
+  EMSCRIPTEN_KEEPALIVE void Image_decodeJobThread(TJobThread *jobThread, uint8_t *data, size_t length, const char *name, bool alpha, bool srgb, void (*onComplete)(TLinearImage *))
   {
     auto *rt = reinterpret_cast<JobThread*>(jobThread);
     std::packaged_task<void()> lambda(
         [=]() mutable
         {
-          auto image = Image_decode(data, length, name, alpha);
+          auto image = Image_decode(data, length, name, alpha, srgb);
 
           PROXY(onComplete(image));
         });

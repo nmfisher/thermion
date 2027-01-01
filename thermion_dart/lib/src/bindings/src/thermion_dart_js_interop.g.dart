@@ -884,13 +884,20 @@ extension type GeneratedBindings(NativeLibrary _) implements JSObject {
     int channel,
     Pointer<NativeFunction<void Function(PointerClass<TLinearImage>)>> onComplete,
   );
-  external Pointer<TLinearImage> _Image_decode(Pointer<Uint8> data, size_t length, Pointer<Char> name, bool alpha);
+  external Pointer<TLinearImage> _Image_decode(
+    Pointer<Uint8> data,
+    size_t length,
+    Pointer<Char> name,
+    bool alpha,
+    bool srgb,
+  );
   external void _Image_decodeJobThread(
     Pointer<TJobThread> jobThread,
     Pointer<Uint8> data,
     size_t length,
     Pointer<Char> name,
     bool alpha,
+    bool srgb,
     Pointer<NativeFunction<void Function(PointerClass<TLinearImage>)>> onComplete,
   );
   external void _Image_destroy(Pointer<TLinearImage> tLinearImage);
@@ -5637,8 +5644,8 @@ void Image_createEmptyJobThread(
   return result;
 }
 
-Pointer<TLinearImage> Image_decode(Pointer<Uint8> data, Dartsize_t length, Pointer<Char> name, bool alpha) {
-  final result = GeneratedBindings.instance._Image_decode(data, length, name, alpha);
+Pointer<TLinearImage> Image_decode(Pointer<Uint8> data, Dartsize_t length, Pointer<Char> name, bool alpha, bool srgb) {
+  final result = GeneratedBindings.instance._Image_decode(data, length, name, alpha, srgb);
   return Pointer<TLinearImage>(result);
 }
 
@@ -5648,6 +5655,7 @@ void Image_decodeJobThread(
   Dartsize_t length,
   Pointer<Char> name,
   bool alpha,
+  bool srgb,
   Pointer<NativeFunction<void Function(Pointer<TLinearImage>)>> onComplete,
 ) {
   final result = GeneratedBindings.instance._Image_decodeJobThread(
@@ -5656,6 +5664,7 @@ void Image_decodeJobThread(
     length,
     name,
     alpha,
+    srgb,
     onComplete.cast(),
   );
   return result;

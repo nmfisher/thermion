@@ -34,6 +34,30 @@ void main() async {
     }
   });
 
+  test('decode PNG with srgb: false preserves raw channel values', () async {
+    final png = img.Image(width: 1, height: 1, numChannels: 4);
+    png.setPixelRgba(0, 0, 128, 64, 32, 96);
+    final encoded = img.encodePng(png);
+
+    for (final alpha in [false, true]) {
+      final image = await FilamentApp.instance!.decodeImage(encoded, requireAlpha: alpha, srgb: false);
+      try {
+        expect(await image.getChannels(), alpha ? 4 : 3);
+        expect(
+          await image.getData(),
+          orderedEquals([
+            closeTo(128 / 255, 0.001),
+            closeTo(64 / 255, 0.001),
+            closeTo(32 / 255, 0.001),
+            if (alpha) closeTo(96 / 255, 0.001),
+          ]),
+        );
+      } finally {
+        await image.destroy();
+      }
+    }
+  });
+
   test('decode snapshots a sliced input before returning to the caller', () async {
     final png = img.encodePng(img.Image(width: 3, height: 2));
     final storage = Uint8List(65536 + 8)..setRange(8, 8 + png.length, png);

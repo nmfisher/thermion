@@ -141,6 +141,12 @@ await material.setParameterInt('baseColorIndex', 0);
 await material.setParameterTexture('baseColorMap', texture, sampler);
 ```
 
+`decodeImage` converts sRGB colors to linear by default. For non-color maps
+(normals, roughness/metallic, depth, masks), pass `srgb: false` so the decoded
+byte values are preserved instead of gamma-transformed, and upload them into a
+linear texture format such as `TextureFormat.RGBA8` (with
+`PixelDataFormat.RGBA` and `PixelDataType.UBYTE`) rather than an sRGB format.
+
 Dispose of images, textures, samplers, and material instances you own when
 you're finished with them. The
 [materials and textures sample](https://github.com/nmfisher/thermion/tree/develop/examples/flutter/materials_and_textures)
