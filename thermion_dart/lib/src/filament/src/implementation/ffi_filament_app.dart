@@ -2270,9 +2270,9 @@ class FFIFilamentApp extends FilamentApp<Pointer> {
     return entity;
   }
 
-  //
-  Future setTransform(ThermionEntity entity, Matrix4 transform) async {
-    transformManager.setTransform(entity, transform);
+  @override
+  Future setTransform(ThermionEntity entity, Matrix4 transform) {
+    return transformManager.setTransformAsync(entity, transform);
   }
 
   //

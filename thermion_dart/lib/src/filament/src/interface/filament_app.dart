@@ -735,7 +735,9 @@ abstract class FilamentApp<T> {
   //
   Future<ThermionEntity> createEntity({bool createTransformComponent = true});
 
-  //
+  /// Queues a local transform on the render thread and completes after the write.
+  /// Await this before reading the transform back. For multiple entities, use
+  /// [TransformManager.setTransformsAsync] to submit all writes in one job.
   Future setTransform(ThermionEntity entity, Matrix4 transform);
 
   // Gets the current transform for [entity] in local space (relative to its

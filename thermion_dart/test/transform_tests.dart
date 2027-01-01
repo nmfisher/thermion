@@ -13,10 +13,24 @@ void main() async {
   final testHelper = TestHelper("transforms");
   await testHelper.setup();
 
+  test('FilamentApp.setTransform waits for the queued write and propagates its error', () async {
+    final nativeApp = FilamentApp.instance! as FFIFilamentApp;
+    final manager = _ControlledTransformManager(nativeApp);
+    final FilamentApp app = _TransformTestApp(nativeApp, manager);
+    final transform = Matrix4.translationValues(1, 2, 3);
+    final error = StateError('transform failed');
+    final write = app.setTransform(42, transform);
+    final failure = expectLater(write, throwsA(same(error)));
+    manager.completion.future.ignore();
+    manager.completion.completeError(error);
+    await failure;
+    expect(manager.queuedTransform, (42, transform));
+  });
+
   test('FilamentApp.setParent waits for the transform manager', () async {
     final nativeApp = FilamentApp.instance! as FFIFilamentApp;
-    final manager = _ControlledParentingManager(nativeApp);
-    final FilamentApp app = _ParentingTestApp(nativeApp, manager);
+    final manager = _ControlledTransformManager(nativeApp);
+    final FilamentApp app = _TransformTestApp(nativeApp, manager);
     var completed = false;
     final parenting = app.setParent(1, 2).then<void>((_) => completed = true);
 
@@ -32,8 +46,8 @@ void main() async {
 
   test('FilamentApp.setParent propagates transform manager errors', () async {
     final nativeApp = FilamentApp.instance! as FFIFilamentApp;
-    final manager = _ControlledParentingManager(nativeApp);
-    final FilamentApp app = _ParentingTestApp(nativeApp, manager);
+    final manager = _ControlledTransformManager(nativeApp);
+    final FilamentApp app = _TransformTestApp(nativeApp, manager);
     final error = StateError('parenting failed');
     // Also handle the manager error if the app incorrectly discards its future.
     manager.completion.future.ignore();
@@ -208,10 +222,20 @@ void main() async {
   });
 }
 
-class _ControlledParentingManager extends FFITransformManager {
+class _ControlledTransformManager extends FFITransformManager {
   final completion = Completer<void>();
+  (ThermionEntity, Matrix4)? queuedTransform;
 
-  _ControlledParentingManager(FFIFilamentApp app) : super(app.transformManager.getNativeHandle(), app);
+  _ControlledTransformManager(FFIFilamentApp app) : super(app.transformManager.getNativeHandle(), app);
+
+  @override
+  void setTransform(ThermionEntity entity, Matrix4 transform) => fail('Unexpected synchronous transform write');
+
+  @override
+  Future<void> setTransformAsync(ThermionEntity entity, Matrix4 transform) {
+    queuedTransform = (entity, transform);
+    return completion.future;
+  }
 
   @override
   Future<void> setParent(ThermionEntity child, ThermionEntity? parent, {bool preserveScaling = false}) {
@@ -220,13 +244,13 @@ class _ControlledParentingManager extends FFITransformManager {
 }
 
 // Shares the existing engine and replaces only the transform manager.
-class _ParentingTestApp extends FFIFilamentApp {
-  final FFITransformManager _parentingManager;
+class _TransformTestApp extends FFIFilamentApp {
+  final FFITransformManager _manager;
 
   @override
-  FFITransformManager get transformManager => _parentingManager;
+  FFITransformManager get transformManager => _manager;
 
-  _ParentingTestApp(FFIFilamentApp app, this._parentingManager)
+  _TransformTestApp(FFIFilamentApp app, this._manager)
     : super(
         app.engine,
         app.gltfAssetLoader,
