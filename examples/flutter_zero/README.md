@@ -1,8 +1,11 @@
 # flutter_zero_basic
 
-Thermion in a **Flutter Zero** app: a plain Dart process with no Flutter
-engine, using raw SDL3 (`package:sdl3`) for windowing and input, and
-`thermion_dart` (not `thermion_flutter`) for rendering.
+Thermion in a **Flutter Zero** app: plain Dart with no widgets or
+`dart:ui`, using raw SDL3 (`package:sdl3`) for windowing and input, and
+`thermion_dart` (not `thermion_flutter`) for rendering. On Linux it runs as
+a standalone `dart` process; on macOS it runs inside the Flutter Zero
+engine's macOS runner (see [Why macOS needs the Flutter Zero
+runner](#why-macos-needs-the-flutter-zero-runner)).
 
 Opens an 800×600 window, hands the window's backing native surface to
 Filament, and renders a lit cube under an orbiting perspective camera at
@@ -10,9 +13,9 @@ Filament, and renders a lit cube under an orbiting perspective camera at
 
 It is the windowed peer of `examples/dart/cli_headless`, and shows the app
 model popularized by the
-[`flutter_zero`](https://github.com/nmfisher/flutter_zero) project — this
-example depends only on `sdl3` + `thermion_dart`, not on flutter_zero
-itself.
+[`flutter_zero`](https://github.com/nmfisher/flutter_zero) project. The
+Dart code depends only on `sdl3` + `thermion_dart`; the `macos/` runner
+needs the Flutter Zero SDK to build.
 
 ## What it demonstrates
 
@@ -30,12 +33,32 @@ itself.
 - Dart SDK with native assets (3.10+; on by default — no experiment flag).
 - A C/C++ toolchain: Thermion compiles its FFI glue locally and links
   against a precompiled Filament archive it downloads at build time.
-- **macOS:** `brew install sdl3`
+- **macOS:** `brew install sdl3`, Xcode, and a local checkout of the
+  [Flutter Zero SDK](https://github.com/nmfisher/flutter_zero) (the
+  commands below use `$FLUTTER_ZERO` for its path).
 - **Linux:** SDL3 ≥ 3.2 (Ubuntu 24.04's repos still ship SDL2 only — build
   SDL3 from source or use a distro that packages it), plus a Vulkan loader
   (`libvulkan1`) and Mesa's llvmpipe for headless/software rendering.
 
 ## Running
+
+### macOS
+
+```sh
+cd examples/flutter_zero
+$FLUTTER_ZERO/bin/flutter run -d macos
+```
+
+Smoke test that exits by itself after 120 frames:
+
+```sh
+$FLUTTER_ZERO/bin/flutter run -d macos --dart-entrypoint-args=--frames=120
+```
+
+`dart run lib/main.dart` does **not** work on macOS: it fails with
+`Failed to initialize SDL: No available video device`.
+
+### Linux
 
 ```sh
 cd examples/flutter_zero
@@ -63,8 +86,30 @@ a lit cube, and one `frame N` line per second on stdout (`frame 60`,
 Verified headless on Linux x86_64 (Ubuntu 24.04, Xvfb + llvmpipe software
 Vulkan, SDL 3.4.14 built from source, `sdl3` 2.11.0): the app boots,
 renders at ~60 fps, and shuts down cleanly.
-The macOS/Metal path follows the reference pattern but needs a real
-macOS machine to confirm.
+Verified on macOS arm64 (Apple M2 Pro, Metal, Homebrew SDL 3.4.20,
+Flutter Zero engine with Dart 3.13.0-beta) via `flutter run -d macos`:
+renders at 60 fps and shuts down cleanly on Escape, SIGTERM, or
+`--frames`.
+
+## Why macOS needs the Flutter Zero runner
+
+AppKit, and SDL3's Cocoa video driver with it, only works on the process
+main thread. Standalone `dart` runs `main()` on a VM worker thread, and
+nothing services the main thread's run loop or dispatch queue, so
+`SDL_Init(SDL_INIT_VIDEO)` fails with "No available video device". The
+standalone VM has no option to change this.
+
+Flutter Zero runs all Dart code on the platform (main) thread, so the
+same `main.dart` works unchanged inside its macOS runner (`macos/`, taken
+from Flutter Zero's `thermion_basic` example). Two runner details matter:
+
+- The app sandbox is off in `DebugProfile.entitlements` so `dlopen` can
+  reach `/opt/homebrew/lib/libSDL3.dylib`. For a sandboxed release build,
+  bundle the dylib into `Contents/Frameworks/` instead.
+- `AppDelegate.applicationShouldTerminateAfterLastWindowClosed` returns
+  `false`. Otherwise destroying the SDL window makes AppKit terminate the
+  app (and the engine) while Dart is still inside `SDL_Quit`, which
+  crashes. Instead, `main.dart` calls `exit(0)` once teardown is done.
 
 ## The Flutter Zero model, in brief
 

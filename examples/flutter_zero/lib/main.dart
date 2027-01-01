@@ -2,7 +2,7 @@
 
 import 'dart:async';
 import 'dart:ffi';
-import 'dart:io' show File, Platform;
+import 'dart:io' show File, Platform, exit;
 import 'dart:isolate';
 import 'dart:math';
 
@@ -34,12 +34,15 @@ import 'package:thermion_dart/src/filament/src/implementation/ffi_filament_app.d
 /// README covers the alternatives.
 ///
 /// Run:
-///   dart run lib/main.dart                          (macOS)
+///   $FLUTTER_ZERO/bin/flutter run -d macos         (macOS; see README —
+///                                                    plain `dart run` can't
+///                                                    open Cocoa windows)
 ///   xvfb-run -s "-screen 0 800x600x24" \
 ///     dart run lib/main.dart                        (Linux/headless)
 ///
 /// Smoke test (quit after 120 frames instead of waiting for input):
 ///   dart run lib/main.dart --frames=120
+///   $FLUTTER_ZERO/bin/flutter run -d macos --dart-entrypoint-args=--frames=120
 const _width = 800;
 const _height = 600;
 const _targetFps = 60;
@@ -237,7 +240,9 @@ Future<void> main(List<String> args) async {
   sdlQuit();
 
   print('Goodbye!');
-  Isolate.current.kill();
+  // Exit the process explicitly: under the Flutter Zero macOS runner the
+  // host app would otherwise keep running with no window.
+  exit(0);
 }
 
 class _NativeView {
