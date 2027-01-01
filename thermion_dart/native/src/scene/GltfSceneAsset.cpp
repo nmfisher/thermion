@@ -11,6 +11,7 @@
 #include "gltfio/FilamentInstance.h"
 #include "Log.hpp"
 
+#include <algorithm>
 #include <memory>
 #include <vector>
 #include <cstdlib>
@@ -225,9 +226,12 @@ namespace thermion
                 else
                 {
                     TRACE("Instance child entity %d renderable", i);
-                    for (int j = 0; j < materialInstanceCount; j++)
+                    // materialInstances[j] maps to primitive j of each renderable.
+                    const size_t primitiveCount = rm.getPrimitiveCount(renderableInstance);
+                    const size_t count = std::min(primitiveCount, materialInstanceCount);
+                    for (size_t j = 0; j < count; j++)
                     {
-                        rm.setMaterialInstanceAt(renderableInstance, i, materialInstances[j]);
+                        rm.setMaterialInstanceAt(renderableInstance, j, materialInstances[j]);
                     }
                 }
             }

@@ -54,6 +54,30 @@ void main() async {
     }
   });
 
+  test('gltf instance applies the supplied material to every renderable', () async {
+    await testHelper.withViewer((viewer) async {
+      final app = FilamentApp.instance!;
+      final material = await app.createUnlitMaterialInstance();
+      // FlightHelmet has several single-primitive renderables, which are not
+      // all at entity index 0.
+      final asset = await viewer.loadGltf(
+        "file://${testHelper.assetsDir}/FlightHelmet/FlightHelmet.gltf",
+        addToScene: false,
+      );
+      final instance = await asset.createInstance(materialInstances: [material]);
+      var renderableCount = 0;
+      for (final entity in await instance.getChildEntities()) {
+        if (!await app.isRenderable(entity)) continue;
+        renderableCount++;
+        final mi = await instance.getMaterialInstanceAt(entity: entity);
+        expect(mi.getNativeHandle(), material.getNativeHandle());
+      }
+      expect(renderableCount, greaterThan(1));
+      await viewer.destroyAsset(asset);
+      await material.destroy();
+    });
+  });
+
   test("loadGltf throws an Exception when initialInstances is 0", () async {
     await testHelper.withViewer((viewer) async {
       await expectLater(
