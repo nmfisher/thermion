@@ -539,7 +539,10 @@ class FFIFilamentApp extends FilamentApp<Pointer> {
       await destroySwapChain(swapChain);
     }
 
-    FilamentApp.instance = null;
+    // A newer app may have become the default while this engine was still alive.
+    if (identical(FilamentApp.instance, this)) {
+      FilamentApp.instance = null;
+    }
     // Detachment and destruction run together on the owning thread, after
     // earlier commands and before engine resource teardown.
     await renderManager.destroy();
