@@ -186,6 +186,15 @@ extern "C"
       TRenderManager *tRenderManager, uint64_t frameTimeInNanos, uint32_t requestId,
       BoolCallback onComplete)
   {
+    RenderManager_renderTrackingViewsJobThread(jobThread, tRenderManager, frameTimeInNanos,
+        nullptr, 0, requestId, onComplete);
+  }
+
+  EMSCRIPTEN_KEEPALIVE void RenderManager_renderTrackingViewsJobThread(TJobThread *jobThread,
+      TRenderManager *tRenderManager, uint64_t frameTimeInNanos,
+      TViewSubmission *submissions, uint32_t count, uint32_t requestId,
+      BoolCallback onComplete)
+  {
 #ifdef __EMSCRIPTEN__
     // Web callers use RenderManager_renderJobThread in both threading modes.
     onComplete(requestId, false);
@@ -199,7 +208,23 @@ extern "C"
       queue.record("render-queue-wait", startedAt - queuedAt);
 #endif
       float queueMs = std::chrono::duration_cast<std::chrono::nanoseconds>(startedAt - queuedAt).count() / 1e6f;
-      const bool submitted = reinterpret_cast<RenderManager*>(tRenderManager)->render(frameTimeInNanos);
+      auto *manager = reinterpret_cast<RenderManager*>(tRenderManager);
+      // Compare identities without dereferencing the caller's handles.
+      // A different target on the same view can be live during a resize.
+      std::function<void(const filament::View *)> record;
+      if (submissions && count) {
+        for (uint32_t i = 0; i < count; ++i) submissions[i].submitted = false;
+        record = [submissions, count](const filament::View *view) {
+          for (uint32_t i = 0; i < count; ++i) {
+            auto &entry = submissions[i];
+            if (reinterpret_cast<const filament::View*>(entry.view) == view &&
+                reinterpret_cast<const filament::RenderTarget*>(entry.renderTarget) == view->getRenderTarget()) {
+              entry.submitted = true;
+            }
+          }
+        };
+      }
+      const bool submitted = manager->render(frameTimeInNanos, record);
       static thread_local int cbCount = 0;
       cbCount++;
       if (queueMs > 5.0f) {

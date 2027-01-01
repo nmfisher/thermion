@@ -100,15 +100,15 @@ Values less than or equal to zero remove the cap. The in-flight guards still dro
 On each vsync tick, the following runs:
 
 1. The frame scheduler admits a tick when rendering is active and the previous pass has finished.
-2. **`NativeRenderingLifecycleController.renderFrame()`** awaits `FilamentApp.instance.render()`.
-3. **`FFIFilamentApp.render()`** runs request-frame hooks. **`FFIRenderManager.render()`** then queues `RenderManager_renderWithSubmissionResultJobThread` using a persistent callback listener keyed by request ID.
+2. **`NativeRenderingLifecycleController.renderFrame()`** awaits `FFIFilamentApp.renderTrackingViews()` on native engines.
+3. The app runs request-frame hooks and queues a full render pass. The scheduler supplies a reusable buffer of view and presentation target pairs. The buffer is rebuilt only when texture bindings change.
 4. **`NativeJobThread::run()`** waits on a condition variable, pops a task from the deque and runs it. It wakes when work arrives or shutdown is requested.
 5. **`RenderManager::render()`** runs synchronously on the render thread under `mMutex`:
    - `updateAnimationsAndPlugins(frameTimeInNanos)`
    - for each attached swapchain: `Renderer::beginFrame` → `Renderer::render(view)` per view → `Renderer::endFrame`
    - returns `true` if any swapchain committed a frame
 6. The completion callback passes `(requestId, submitted)` to Dart. The registry resolves the matching future.
-7. **`renderFrame`** skips publication and Windows render-target retirement when the result is `false`. A successful pass can notify all live descriptors even when only one swapchain rendered. An implementation that reports no result retains its previous publication behavior.
+7. **`renderFrame`** skips publication and Windows render-target retirement when the result is `false`. After a successful pass, Flutter publishes each live descriptor whose view submitted to its current presentation target. The render thread records these pairs after each successful `endFrame` while the attachment list is locked. An implementation without tracking retains pass-wide publication.
 8. The Texture widget schedules a repaint; Flutter's compositor samples the updated hardware texture on its next frame.
 
 Steps 3–6 are represented by a single Dart `Future`. The timing callback starts that work without awaiting it; the `_rendering` guard skips later ticks until the future completes. Rendering runs on the dedicated `JobThread`, not the platform thread or Dart isolate.
@@ -118,8 +118,9 @@ Steps 3–6 are represented by a single Dart `Future`. The timing callback start
 `markTextureFrameAvailable` is how we tell Flutter "the texture you imported has new contents; please sample it on the next compositor pass." It is called **after** `endFrame` returns on the render thread (i.e. after the callback has crossed back to the main thread). Implementations:
 
 - **Darwin**: direct Objective-C call — `SwiftThermionFlutterPluginObjCAPI.markTextureFrameAvailableWithFlutterTextureId_` (`darwin_platform_texture_descriptor.dart`).
-- **Android/Windows**: platform channel — `channel.invokeMethod("markTextureFrameAvailable", flutterTextureId)` (`method_channel_platform_texture_descriptor.dart`).
-- **Linux**: after a submitted pass, one direct FFI call to `thermion_flutter_mark_textures` marks every registered external texture. This keeps texture presentation platform-specific without making rendering platform-specific.
+- **Windows** queues a copy through `channel.invokeMethod("markTextureFrameAvailable", flutterTextureId)`.
+- **Android** publishes buffers through its surface automatically.
+- **Linux** uses one direct FFI call to `thermion_flutter_mark_textures` for a complete batch. Partial passes use individual texture IDs so paused views skip Vulkan export copies.
 
 ### Composite path
 
@@ -143,7 +144,9 @@ callback confirms that the replacement has entered the composited widget tree.
 
 Windows keeps its existing native in-place descriptor swap: Flutter continues
 to reference the same texture ID while the plugin blits the old surface, primes
-the replacement, and swaps the underlying D3D handle. Android and web retain
+the replacement, and swaps the underlying D3D handle. Deferred cleanup advances
+only when the owning texture is published. Unregistering the texture releases
+any remaining deferred targets for its view. Android and web retain
 their platform-specific resize behavior.
 
 ### Pause/resume
@@ -273,7 +276,7 @@ The net effect is that Dart code can `await` a Filament call as if it were synch
 
 `FFIRenderManager.render()` selects the entry point using `FILAMENT_WASM`.
 
-- **Native** awaits the submission result of `RenderManager_renderWithSubmissionResultJobThread`.
+- **Native** awaits the pass-wide boolean via `RenderManager_renderWithSubmissionResultJobThread`. Flutter uses `RenderManager_renderTrackingViewsJobThread` when it has presentation targets to track.
 - **Web** keeps `RenderManager_renderJobThread` and returns no submission result. In worker mode the call completes immediately and drawing runs independently. In main-thread mode the call drives the render manager's tick.
 
 Each web render manager applies its own FPS gate before animation updates and

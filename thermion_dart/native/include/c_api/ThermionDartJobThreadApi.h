@@ -58,6 +58,12 @@ namespace thermion
 
         // Native only. Report whether any swapchain submitted a frame.
         EMSCRIPTEN_KEEPALIVE void RenderManager_renderWithSubmissionResultJobThread(TJobThread *jobThread, TRenderManager *manager, uint64_t frameTimeInNanos, uint32_t requestId, BoolCallback onComplete);
+        // Native only. The boolean always reports submission across the whole pass.
+        // Optional caller-owned entries must stay alive and unchanged until completion.
+        EMSCRIPTEN_KEEPALIVE void RenderManager_renderTrackingViewsJobThread(
+            TJobThread *jobThread, TRenderManager *manager, uint64_t frameTimeInNanos,
+            TViewSubmission *submissions, uint32_t count, uint32_t requestId,
+            BoolCallback onComplete);
         EMSCRIPTEN_KEEPALIVE void RenderManager_renderJobThread(TJobThread *jobThread, TRenderManager *tRenderManager, uint64_t frameTimeInNanos, uint32_t requestId, VoidCallback onComplete);
         // Copies all per-view request arrays synchronously before queuing so
         // callers may release temporary buffers immediately on return. Delivers

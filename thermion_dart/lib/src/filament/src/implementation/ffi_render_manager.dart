@@ -201,6 +201,48 @@ class RenderAttachmentState {
   }
 }
 
+/// Reusable native storage for one publisher. No per-frame list crosses
+/// the FFI boundary. Each publisher owns its buffer until [dispose].
+class ViewSubmissionTracker {
+  Pointer<TViewSubmission> _entries = nullptr;
+  final _indices = <View, int>{};
+  bool _inFlight = false;
+  bool _disposePending = false;
+
+  /// Replace the tracked pairs when presentation targets change, between passes.
+  void setTargets(Map<View, RenderTarget> targets) {
+    if (_inFlight) throw StateError('Cannot replace targets during a render pass');
+    dispose();
+    if (targets.isEmpty) return;
+    _entries = allocate<TViewSubmission>(targets.length * sizeOf<TViewSubmission>());
+    targets.forEach((view, target) {
+      final index = _indices.length;
+      _indices[view] = index;
+      _entries[index].view = view.getNativeHandle();
+      _entries[index].renderTarget = target.getNativeHandle();
+      _entries[index].submitted = false;
+    });
+  }
+
+  /// True only for a tracked pair drawn on an admitted swapchain in this pass.
+  bool wasSubmitted(View view) {
+    if (_inFlight) throw StateError('Wait for the render pass to finish');
+    final index = _indices[view];
+    return index != null && _entries[index].submitted;
+  }
+
+  void dispose() {
+    if (_inFlight) {
+      _disposePending = true;
+      return;
+    }
+    _disposePending = false;
+    if (_entries != nullptr) free(_entries);
+    _entries = nullptr;
+    _indices.clear();
+  }
+}
+
 class FFIRenderManager extends RenderManager<Pointer<TRenderManager>> {
   /// Native `RenderManager_setRenderable` passes view count as `uint8_t`.
   static const int maxRenderableViewsPerSwapChain = 255;
@@ -421,18 +463,43 @@ class FFIRenderManager extends RenderManager<Pointer<TRenderManager>> {
   });
 
   @override
-  Future<bool?> render({int? frameTimeInNanos}) async {
+  Future<bool?> render({int? frameTimeInNanos}) => renderTrackingViews(null, frameTimeInNanos: frameTimeInNanos);
+
+  /// Runs the same full pass as [render]. Native callers can track which
+  /// view and render target pairs were submitted by this specific pass.
+  /// The boolean still describes the entire pass.
+  Future<bool?> renderTrackingViews(ViewSubmissionTracker? tracker, {int? frameTimeInNanos}) async {
     final timestamp = frameTimeInNanos ?? FrameScheduler_steadyClockUs().toInt() * 1000;
     if (!FILAMENT_WASM) {
-      return withBoolCallback((requestId, callback) {
-        RenderManager_renderWithSubmissionResultJobThread(
-          app.jobThreadHandle,
-          pointer,
-          timestamp.toBigInt,
-          requestId,
-          callback,
-        );
-      });
+      if (tracker == null || tracker._indices.isEmpty) {
+        return withBoolCallback((requestId, callback) {
+          RenderManager_renderWithSubmissionResultJobThread(
+            app.jobThreadHandle,
+            pointer,
+            timestamp.toBigInt,
+            requestId,
+            callback,
+          );
+        });
+      }
+      if (tracker._inFlight) throw StateError('This tracker is already in use');
+      tracker._inFlight = true;
+      try {
+        return await withBoolCallback((requestId, callback) {
+          RenderManager_renderTrackingViewsJobThread(
+            app.jobThreadHandle,
+            pointer,
+            timestamp.toBigInt,
+            tracker._entries,
+            tracker._indices.length,
+            requestId,
+            callback,
+          );
+        });
+      } finally {
+        tracker._inFlight = false;
+        if (tracker._disposePending) tracker.dispose();
+      }
     }
     await withVoidCallback((requestId, cb) {
       RenderManager_renderJobThread(app.jobThreadHandle, pointer, timestamp.toBigInt, requestId, cb);

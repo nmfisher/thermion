@@ -46,6 +46,41 @@ void main() {
       },
     );
 
+    test(
+      'batch publication requires every live texture to be eligible',
+      () async {
+        var id = 0;
+        var batches = 0;
+        void markAll() {
+          batches++;
+        }
+
+        final registry = PlatformTextureDescriptorRegistry(
+          allocator: (_, _) =>
+              _TestDescriptor(width: 1, height: 1, flutterTextureId: ++id),
+        );
+        registry.markFrameAvailable(markAll: markAll);
+        expect(batches, 0);
+        final first = await registry.create(1, 1) as _TestDescriptor;
+        final other = await registry.create(1, 1) as _TestDescriptor;
+        registry.markFrameAvailable(markAll: markAll, include: (_) => true);
+        expect(batches, 1);
+        expect(first.markFrameAvailableCount, 0);
+        registry.markFrameAvailable(
+          markAll: markAll,
+          include: (d) => identical(d, first),
+        );
+        expect(batches, 1);
+        expect(first.markFrameAvailableCount, 1);
+        expect(other.markFrameAvailableCount, 0);
+        await other.destroy();
+        registry.markFrameAvailable(markAll: markAll, include: (_) => true);
+        expect(batches, 1);
+        expect(first.markFrameAvailableCount, 2);
+        expect(registry.contains(other), isFalse);
+      },
+    );
+
     test('reports unavailable surfaces', () async {
       final descriptor = _TestDescriptor(width: 1, height: 1);
       final registry = PlatformTextureDescriptorRegistry(

@@ -1,15 +1,21 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:flutter/widgets.dart';
+import 'package:flutter/widgets.dart' hide View;
 import 'package:logging/logging.dart';
 import 'package:thermion_dart/thermion_dart.dart';
 // ignore: implementation_imports
 import 'package:thermion_dart/src/frame_profile.dart';
 // ignore: implementation_imports
 import 'package:thermion_dart/src/filament/src/implementation/ffi_filament_app.dart';
+// ignore: implementation_imports
+import 'package:thermion_dart/src/filament/src/implementation/ffi_render_manager.dart';
 
 import 'frame_scheduler.dart';
+
+typedef _FramePublisher = Future<void> Function(
+  bool Function(View)? wasSubmitted,
+);
 
 enum _RenderingPauseReason { explicit, lifecycle, textureMutation }
 
@@ -21,14 +27,15 @@ enum _RenderingPauseReason { explicit, lifecycle, textureMutation }
 class NativeRenderingLifecycleController with WidgetsBindingObserver {
   NativeRenderingLifecycleController({
     required bool Function() hasUnavailableSurfaces,
-    required Future<void> Function() onFrameRendered,
+    required _FramePublisher onFrameRendered,
   }) : _hasUnavailableSurfaces = hasUnavailableSurfaces,
        _onFrameRendered = onFrameRendered;
 
   static final _logger = Logger('NativeRenderingLifecycleController');
 
   final bool Function() _hasUnavailableSurfaces;
-  final Future<void> Function() _onFrameRendered;
+  final _FramePublisher _onFrameRendered;
+  final submissions = ViewSubmissionTracker();
   final _pauseReasons = <_RenderingPauseReason>{};
 
   bool get _shouldPauseRendering =>
@@ -138,19 +145,28 @@ class NativeRenderingLifecycleController with WidgetsBindingObserver {
   Future<void> _startFlutterSynced() =>
       FrameScheduler.instance.startFlutterSynced(targetFps: _targetFps);
 
-  /// Publish all live textures only after a submitted pass. Implementations
-  /// that return no result retain their existing publication behavior.
+  /// Native passes report which presentation targets received a frame.
+  /// Other implementations keep their pass-wide publication behavior.
   Future<void> renderFrame(int frameTimeNanos) async {
     final app = FilamentApp.instance;
     if (app == null) return;
 
-    final submitted = await app.render(frameTimeInNanos: frameTimeNanos);
+    final submitted = app is FFIFilamentApp
+        ? await app.renderTrackingViews(
+            submissions,
+            frameTimeInNanos: frameTimeNanos,
+          )
+        : await app.render(frameTimeInNanos: frameTimeNanos);
     if (profileFrames && submitted == true) {
       // The CPU render future has resolved. Texture publication comes next.
       final elapsedUs = FrameScheduler_steadyClockUs() - frameTimeNanos ~/ 1000;
       FrameProfiler.of(app).record('vsync-to-render-completion', elapsedUs);
     }
-    if (submitted != false) await _onFrameRendered();
+    if (app is FFIFilamentApp) {
+      if (submitted == true) await _onFrameRendered(submissions.wasSubmitted);
+    } else if (submitted != false) {
+      await _onFrameRendered(null);
+    }
   }
 
   bool _suspendForLifecycle() {

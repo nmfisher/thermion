@@ -3392,6 +3392,27 @@ external void RenderManager_renderJobThread(
   VoidCallback onComplete,
 );
 
+@ffi.Native<
+  ffi.Void Function(
+    ffi.Pointer<TJobThread>,
+    ffi.Pointer<TRenderManager>,
+    ffi.Uint64,
+    ffi.Pointer<TViewSubmission>,
+    ffi.Uint32,
+    ffi.Uint32,
+    BoolCallback,
+  )
+>(isLeaf: true)
+external void RenderManager_renderTrackingViewsJobThread(
+  ffi.Pointer<TJobThread> jobThread,
+  ffi.Pointer<TRenderManager> manager,
+  int frameTimeInNanos,
+  ffi.Pointer<TViewSubmission> submissions,
+  int count,
+  int requestId,
+  BoolCallback onComplete,
+);
+
 @ffi.Native<ffi.Void Function(ffi.Pointer<TRenderManager>, ffi.Pointer<TView>, ffi.Bool)>(isLeaf: true)
 external void RenderManager_renderView(
   ffi.Pointer<TRenderManager> tRenderManager,
@@ -7976,6 +7997,15 @@ sealed class TVertexBufferStorageMode {
 }
 
 final class TView extends ffi.Opaque {}
+
+final class TViewSubmission extends ffi.Struct {
+  external ffi.Pointer<TView> view;
+
+  external ffi.Pointer<TRenderTarget> renderTarget;
+
+  @ffi.Bool()
+  external bool submitted;
+}
 
 final class TViewer extends ffi.Opaque {}
 
