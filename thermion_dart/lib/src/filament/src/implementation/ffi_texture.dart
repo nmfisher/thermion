@@ -237,8 +237,9 @@ class FFILinearImage extends LinearImage {
     Uint8List data, {
     String name = "image",
     bool requireAlpha = false,
+    bool srgb = true,
   }) async {
-    final image = await app.decodeImage(data, name: name, requireAlpha: requireAlpha);
+    final image = await app.decodeImage(data, name: name, requireAlpha: requireAlpha, srgb: srgb);
     return image as FFILinearImage;
   }
 

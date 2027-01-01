@@ -1828,12 +1828,15 @@ external void Image_createEmptyJobThread(
   ffi.Pointer<ffi.NativeFunction<ffi.Void Function(ffi.Pointer<TLinearImage>)>> onComplete,
 );
 
-@ffi.Native<ffi.Pointer<TLinearImage> Function(ffi.Pointer<ffi.Uint8>, ffi.Size, ffi.Pointer<ffi.Char>, ffi.Bool)>()
+@ffi.Native<
+  ffi.Pointer<TLinearImage> Function(ffi.Pointer<ffi.Uint8>, ffi.Size, ffi.Pointer<ffi.Char>, ffi.Bool, ffi.Bool)
+>()
 external ffi.Pointer<TLinearImage> Image_decode(
   ffi.Pointer<ffi.Uint8> data,
   int length,
   ffi.Pointer<ffi.Char> name,
   bool alpha,
+  bool srgb,
 );
 
 @ffi.Native<
@@ -1842,6 +1845,7 @@ external ffi.Pointer<TLinearImage> Image_decode(
     ffi.Pointer<ffi.Uint8>,
     ffi.Size,
     ffi.Pointer<ffi.Char>,
+    ffi.Bool,
     ffi.Bool,
     ffi.Pointer<ffi.NativeFunction<ffi.Void Function(ffi.Pointer<TLinearImage>)>>,
   )
@@ -1852,6 +1856,7 @@ external void Image_decodeJobThread(
   int length,
   ffi.Pointer<ffi.Char> name,
   bool alpha,
+  bool srgb,
   ffi.Pointer<ffi.NativeFunction<ffi.Void Function(ffi.Pointer<TLinearImage>)>> onComplete,
 );
 

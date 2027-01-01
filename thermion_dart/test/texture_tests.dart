@@ -1,3 +1,4 @@
+import 'package:image/image.dart' as img;
 import 'package:test/test.dart';
 import 'package:thermion_dart/thermion_dart.dart';
 import 'helpers.dart';
@@ -87,6 +88,62 @@ void main() async {
       expect(await texture.getLevels(), 4);
       await texture.generateMipmaps();
       await texture.dispose();
+    });
+  });
+
+  test('decode linear non-color PNG into RGBA8 texture and generate mipmaps', () async {
+    await ViewerBuilder(testHelper).setBackgroundColor(kRed).execute((result) async {
+      final png = img.Image(width: 2, height: 2, numChannels: 4);
+      for (var y = 0; y < 2; y++) {
+        for (var x = 0; x < 2; x++) {
+          png.setPixelRgba(x, y, 128, 64, 32, 96);
+        }
+      }
+      final texture = await LinearImage.decodeToTexture(
+        img.encodePng(png),
+        app: result.viewer.app,
+        srgb: false,
+        requireAlpha: true,
+        textureFormat: TextureFormat.RGBA8,
+        pixelDataFormat: PixelDataFormat.RGBA,
+        pixelDataType: PixelDataType.UBYTE,
+        levels: 2,
+      );
+      try {
+        expect(await texture.getFormat(), TextureFormat.RGBA8);
+        expect(await texture.getLevels(), 2);
+        await texture.generateMipmaps();
+      } finally {
+        await texture.destroy();
+      }
+    });
+  });
+
+  test('decode linear non-color PNG into sRGB texture and generate mipmaps', () async {
+    await ViewerBuilder(testHelper).setBackgroundColor(kRed).execute((result) async {
+      final png = img.Image(width: 2, height: 2, numChannels: 4);
+      for (var y = 0; y < 2; y++) {
+        for (var x = 0; x < 2; x++) {
+          png.setPixelRgba(x, y, 128, 64, 32, 96);
+        }
+      }
+      final texture = await LinearImage.decodeToTexture(
+        img.encodePng(png),
+        app: result.viewer.app,
+        srgb: false,
+        requireAlpha: true,
+        textureFormat: TextureFormat.SRGB8_A8,
+        pixelDataFormat: PixelDataFormat.RGBA,
+        pixelDataType: PixelDataType.UBYTE,
+        levels: 2,
+      );
+      try {
+        expect(await texture.getFormat(), TextureFormat.SRGB8_A8);
+        expect(await texture.getLevels(), 2);
+        await texture.generateMipmaps();
+      } finally {
+        await texture.destroy();
+      }
     });
   });
 
