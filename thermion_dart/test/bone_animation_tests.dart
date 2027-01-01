@@ -8,7 +8,7 @@ void main() async {
   final testHelper = TestHelper("bone_animation");
   await testHelper.setup();
 
-  test('setBoneTransform', () async {
+  test('setSkinningMatrix', () async {
     await testHelper.withViewer(
       (viewer) async {
         final cube = await viewer.loadGltf("${testHelper.assetsDir}/cube_with_morph_targets.glb");
@@ -18,7 +18,7 @@ void main() async {
         final boneNames = await cube.getBoneNames();
         expect(boneNames.first, "MyBone");
 
-        await cube.setBoneTransform(0, Matrix4.rotationY(pi / 2));
+        await cube.setSkinningMatrix(0, Matrix4.rotationY(pi / 2));
 
         await testHelper.capture(viewer.view, "set_bone_transform");
       },
@@ -113,6 +113,69 @@ void main() async {
     }
     return count;
   }
+
+  test('a skinning write lasts until the next update, a joint edit survives it', () async {
+    await ViewerBuilder(testHelper).addSun().setCameraLookAt(Vector3(3, 4, 5), focus: Vector3.zero()).execute((
+      result,
+    ) async {
+      final viewer = result.viewer;
+      final asset = await viewer.loadGltf("${testHelper.assetsDir}/cube_with_morph_targets.glb", addToScene: true);
+      final joint = (await asset.getBones()).first;
+      final transforms = viewer.app.transformManager;
+      final original = transforms.getLocalTransform(joint);
+      Future<Uint8List> capture() async =>
+          (await testHelper.capture(viewer.view, null, pixelDataType: PixelDataType.UBYTE)).values.first;
+
+      final rest = await capture();
+      final matrix = Matrix4.translationValues(1, 0, 0);
+      await asset.setSkinningMatrix(0, matrix);
+      final skinned = await capture();
+      expect(changedChannels(rest, skinned), greaterThan(100));
+      expect(transforms.getLocalTransform(joint), original);
+      await viewer.app.animationManager.updateBoneMatrices(asset);
+      expect(changedChannels(rest, await capture()), lessThan(100));
+
+      final mesh = (await asset.getChildEntities()).firstWhere(viewer.app.renderableManager.isRenderable);
+      // ignore: deprecated_member_use_from_same_package
+      await asset.setBoneTransform(0, matrix, entity: mesh);
+      expect(changedChannels(skinned, await capture()), lessThan(100));
+      expect(transforms.getLocalTransform(joint), original);
+
+      final local = original.clone()..rotateY(pi / 4);
+      final pending = asset.setJointTransform(0, local);
+      local.setIdentity();
+      await pending;
+      final posed = await capture();
+      expect(changedChannels(rest, posed), greaterThan(100));
+      await viewer.app.animationManager.updateBoneMatrices(asset);
+      expect(changedChannels(posed, await capture()), lessThan(100));
+    });
+  });
+
+  test('joint edits on an owner target only the first instance', () async {
+    await testHelper.withViewer((viewer) async {
+      final bytes = await viewer.app.loadResource("file://${testHelper.assetsDir}/cube_with_morph_targets.glb");
+      final owner = await viewer.loadGltfFromBuffer(bytes, initialInstances: 2);
+      final instances = await owner.getInstances();
+      final first = (await instances.first.getBones()).single;
+      final second = (await instances.last.getBones()).single;
+      expect(first, isNot(second));
+      expect(await owner.getBones(), [first]);
+      expect(await owner.getBoneNames(), await instances.first.getBoneNames());
+      expect(await owner.getBoneCount(), 1);
+
+      final transforms = viewer.app.transformManager;
+      final original = transforms.getLocalTransform(second);
+      final pose = Matrix4.translationValues(1, 2, 3);
+      await owner.setJointTransform(0, pose);
+      expect(transforms.getLocalTransform(first), pose);
+      expect(transforms.getLocalTransform(second), original);
+      await instances.last.setJointTransform(0, Matrix4.translationValues(4, 5, 6));
+      expect(transforms.getLocalTransform(first), pose);
+      expect(transforms.getLocalTransform(second).getTranslation(), Vector3(4, 5, 6));
+      await expectLater(owner.setJointTransform(1, pose), throwsRangeError);
+    });
+  });
 
   test('direct joint edits after playback need an explicit bone matrix update', () async {
     await ViewerBuilder(testHelper).addSun().setCameraLookAt(Vector3(3, 4, 5), focus: Vector3.zero()).execute((

@@ -316,7 +316,11 @@ abstract class RenderableManager<T> extends NativeHandle<T> {
   // Skinning
   // ============================================================================
 
-  /// Updates the bone transforms for a skinned renderable.
+  /// Writes final mesh-space skinning matrices for one skinned renderable.
+  /// For glTF, each matrix is the inverse mesh world transform times the
+  /// joint world transform times the inverse bind matrix. Joint entities
+  /// stay unchanged, so [AnimationManager.updateBoneMatrices] can overwrite
+  /// these values. Use [ThermionAsset.setJointTransform] to edit a joint.
   ///
   /// The renderable must have been built with skinning enabled (via the
   /// builder's `skinning()` method, or implicitly when loading a skinned

@@ -935,9 +935,7 @@ class FFIAsset extends ThermionAsset<Pointer<TSceneAsset>> {
     if (skinIndex != 0) {
       throw UnimplementedError("TODO - support skinIndex != 0 ");
     }
-    // Resolve to instance(0) if this is a top-level asset — the native
-    // bone APIs (getBoneCount, getBones, getRestLocalTransforms) require
-    // a GltfSceneAssetInstance, not a GltfSceneAsset.
+    // Match the instance used by the native bone animation component.
     FFIAsset instanceAsset = this;
     if (!isInstance) {
       try {
@@ -1068,9 +1066,18 @@ class FFIAsset extends ThermionAsset<Pointer<TSceneAsset>> {
     });
   }
 
-  //
   @override
-  Future setBoneTransform(int boneIndex, Matrix4 transform, {ThermionEntity? entity, int skinIndex = 0}) async {
+  Future<void> setJointTransform(int jointIndex, Matrix4 transform, {int skinIndex = 0}) async {
+    final local = transform.clone();
+    final joints = await getBones(skinIndex: skinIndex);
+    RangeError.checkValidIndex(jointIndex, joints, 'jointIndex');
+    _throwIfNotAlive();
+    await _app.transformManager.setTransformAsync(joints[jointIndex], local);
+    await _app.animationManager.updateBoneMatrices(this);
+  }
+
+  @override
+  Future<void> setSkinningMatrix(int boneIndex, Matrix4 matrix, {ThermionEntity? entity, int skinIndex = 0}) async {
     if (skinIndex != 0) {
       throw UnimplementedError("TODO - support skinIndex != 0");
     }
@@ -1093,12 +1100,11 @@ class FFIAsset extends ThermionAsset<Pointer<TSceneAsset>> {
       }
     } else if (!renderableManager.isRenderable(meshEntity)) {
       throw Exception(
-        "Entity $meshEntity is not a renderable; setBoneTransform must "
-        "target a skinned mesh entity, not the glTF root or a bone entity",
+        "Entity $meshEntity is not a renderable. Pass the skinned mesh entity instead of the glTF root or a joint.",
       );
     }
 
-    await renderableManager.setBonesFromMat4(meshEntity, [transform], offset: boneIndex);
+    await renderableManager.setBonesFromMat4(meshEntity, [matrix], offset: boneIndex);
   }
 
   //
