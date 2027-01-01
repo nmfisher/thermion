@@ -935,9 +935,7 @@ class FFIAsset extends ThermionAsset<Pointer<TSceneAsset>> {
     if (skinIndex != 0) {
       throw UnimplementedError("TODO - support skinIndex != 0 ");
     }
-    // Resolve to instance(0) if this is a top-level asset — the native
-    // bone APIs (getBoneCount, getBones, getRestLocalTransforms) require
-    // a GltfSceneAssetInstance, not a GltfSceneAsset.
+    // Match the instance used by the native bone animation component.
     FFIAsset instanceAsset = this;
     if (!isInstance) {
       try {
@@ -1066,6 +1064,16 @@ class FFIAsset extends ThermionAsset<Pointer<TSceneAsset>> {
       SceneAsset_getBones(asset, skinIndex, out.address);
       return FILAMENT_WASM ? Int32List.fromList(out) : out;
     });
+  }
+
+  @override
+  Future<void> setJointTransform(int jointIndex, Matrix4 transform, {int skinIndex = 0}) async {
+    final local = transform.clone();
+    final joints = await getBones(skinIndex: skinIndex);
+    RangeError.checkValidIndex(jointIndex, joints, 'jointIndex');
+    _throwIfNotAlive();
+    await _app.transformManager.setTransformAsync(joints[jointIndex], local);
+    await _app.animationManager.updateBoneMatrices(this);
   }
 
   //

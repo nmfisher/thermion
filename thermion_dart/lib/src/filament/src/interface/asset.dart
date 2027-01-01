@@ -344,17 +344,20 @@ abstract class ThermionAsset<T> extends NativeHandle<T> {
     throw UnimplementedError();
   }
 
-  // Returns all bone entities for the skin at [skinIndex].
+  /// Returns joint entities in skin order. A glTF owner uses its first
+  /// instance. Query a specific instance to pose it independently.
+  /// Currently only [skinIndex] zero is supported.
   Future<List<ThermionEntity>> getBones({int skinIndex = 0}) {
     throw UnimplementedError();
   }
 
-  // Gets the names of all bones for the skin at [skinIndex].
+  /// Returns joint names in the same order as [getBones]. A glTF owner
+  /// uses its first instance.
   Future<List<String>> getBoneNames({int skinIndex = 0}) {
     throw UnimplementedError();
   }
 
-  // Gets the number of bones for the given skinning index.
+  /// Returns the joint count for [skinIndex]. A glTF owner uses its first instance.
   Future<int> getBoneCount({int skinIndex = 0}) {
     throw UnimplementedError();
   }
@@ -451,16 +454,28 @@ abstract class ThermionAsset<T> extends NativeHandle<T> {
     throw UnimplementedError();
   }
 
-  // Directly set the bone matrix for the bone at [boneIndex] on a skinned mesh
-  // in this asset.
-  //
-  // [entity] is the specific skinned mesh entity to target. If null, defaults
-  // to the asset's own entity if it is renderable, otherwise the first
-  // renderable child. Pass [entity] explicitly when the asset contains more
-  // than one skinned mesh.
-  //
-  // Don't call this manually unless you know what you're doing.
-  //
+  /// Sets the parent-relative transform of one glTF joint and updates the
+  /// skinning matrices for its instance. An owner targets its first instance.
+  ///
+  /// [jointIndex] indexes the list from [getBones]. The transform is copied
+  /// before this method returns. Subsequent animation playback can move the
+  /// joint again.
+  ///
+  /// To pose several joints together, submit their local transforms with
+  /// [TransformManager.setTransformsAsync], then call
+  /// [AnimationManager.updateBoneMatrices] once for the asset.
+  Future<void> setJointTransform(int jointIndex, Matrix4 transform, {int skinIndex = 0}) {
+    throw UnimplementedError();
+  }
+
+  /// Writes a final mesh-space skinning matrix for [boneIndex] on a single
+  /// renderable. The joint's local transform stays unchanged. Animation or
+  /// [AnimationManager.updateBoneMatrices] can overwrite this matrix.
+  /// Use [setJointTransform] to edit the skeleton.
+  ///
+  /// Pass the skinned mesh [entity] explicitly when there are multiple
+  /// renderables. The default is the asset's own entity if renderable, then
+  /// the first renderable child, which may be unskinned.
   Future setBoneTransform(int boneIndex, Matrix4 transform, {ThermionEntity? entity, int skinIndex = 0}) async {
     throw UnimplementedError();
   }
