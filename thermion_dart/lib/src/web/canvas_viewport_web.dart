@@ -56,6 +56,7 @@ class _WebCanvasViewport implements WebCanvasViewport {
       _resolveSize = resolveSize,
       initialSize = _initialBufferSize(canvas, resolveSize) {
     _layoutSize = (math.max(1, canvas.clientWidth), math.max(1, canvas.clientHeight));
+    if (resolveSize != null) _preserveIntrinsicLayout(canvas);
     canvas.width = initialSize.$1;
     canvas.height = initialSize.$2;
     _observer = ResizeObserver(
@@ -64,6 +65,29 @@ class _WebCanvasViewport implements WebCanvasViewport {
         _layoutSize = (rect.width.round(), rect.height.round());
       }).toJS,
     )..observe(canvas);
+  }
+
+  static void _preserveIntrinsicLayout(HTMLCanvasElement canvas) {
+    // Before worker transfer, check which CSS dimensions depend on the bitmap.
+    // A resolver can start at 1x, so its initial size alone can't tell us.
+    final style = window.getComputedStyle(canvas);
+    final width = style.width;
+    final height = style.height;
+    final bitmapWidth = canvas.width;
+    final bitmapHeight = canvas.height;
+    canvas.width = bitmapWidth == 0 ? 1 : 0;
+    canvas.height = bitmapHeight == 0 ? 1 : 0;
+    // A hidden canvas reports "auto" until it enters layout.
+    final intrinsicWidth = width == 'auto' || style.width != width;
+    final intrinsicHeight = height == 'auto' || style.height != height;
+    if (intrinsicWidth != intrinsicHeight && bitmapWidth > 0 && bitmapHeight > 0) {
+      // Let a responsive CSS dimension keep driving the other axis.
+      canvas.style.aspectRatio = '$bitmapWidth / $bitmapHeight';
+      return;
+    }
+    // Otherwise ResizeObserver would feed each scaled size back to the resolver.
+    if (intrinsicWidth) canvas.style.width = width == 'auto' ? '${bitmapWidth}px' : width;
+    if (intrinsicHeight) canvas.style.height = height == 'auto' ? '${bitmapHeight}px' : height;
   }
 
   static (int, int) _initialBufferSize(HTMLCanvasElement canvas, CanvasSizeResolver? resolveSize) {
