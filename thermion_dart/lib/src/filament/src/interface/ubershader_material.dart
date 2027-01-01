@@ -55,8 +55,26 @@ class UbershaderMaterialInstance {
 
   // -- Emissive --
 
-  Future setEmissiveFactor(double r, double g, double b, double a) =>
-      _mi.setParameterFloat4('emissiveFactor', r, g, b, a);
+  /// Sets the emissive colour in linear space.
+  ///
+  /// The gltfio ubershader declares `emissiveFactor` as a **float3**, with a
+  /// separate scalar `emissiveStrength` multiplier (KHR_materials_emissive_strength).
+  /// Passing a float4 to the float3 uniform is not rejected by Filament: it
+  /// writes 16 bytes into a 12-byte field, clobbering the next uniform or
+  /// tripping a buffer-overrun assertion in debug builds. [strength] therefore
+  /// goes to its own parameter.
+  ///
+  /// If [strength] is omitted the current value is left untouched (the
+  /// ubershader default is `1.0`).
+  Future setEmissiveFactor(double r, double g, double b, [double? strength]) async {
+    await _mi.setParameterFloat3('emissiveFactor', r, g, b);
+    if (strength != null) {
+      await setEmissiveStrength(strength);
+    }
+  }
+
+  /// Sets the scalar emissive multiplier (glTF `KHR_materials_emissive_strength`).
+  Future setEmissiveStrength(double value) => _mi.setParameterFloat('emissiveStrength', value);
 
   Future setEmissiveTexture(Texture texture, TextureSampler sampler) =>
       _mi.setParameterTexture('emissiveMap', texture, sampler);
@@ -121,6 +139,8 @@ class UbershaderMaterialInstance {
 
   /// Pass-through for any parameter not covered by the typed API.
   Future setParameterFloat(String name, double x) => _mi.setParameterFloat(name, x);
+
+  Future setParameterFloat3(String name, double x, double y, double z) => _mi.setParameterFloat3(name, x, y, z);
 
   Future setParameterFloat4(String name, double x, double y, double z, double w) =>
       _mi.setParameterFloat4(name, x, y, z, w);

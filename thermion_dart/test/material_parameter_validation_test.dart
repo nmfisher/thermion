@@ -182,6 +182,28 @@ void main() async {
       await ubershader.setParameterTexture('baseColorMap', texture, sampler);
     });
 
+    test('typed ubershader emissive setters use the declared parameter types', () async {
+      final ubershader = await app.createUbershaderMaterial();
+      addTearDown(ubershader.materialInstance.destroy);
+
+      app.validateMaterialParameters = true;
+
+      // Confirm the guard is active: emissiveFactor is float3, not float4.
+      await expectLater(
+        ubershader.materialInstance.setParameterFloat4('emissiveFactor', 1, 0, 0, 1),
+        throwsA(
+          isA<ArgumentError>()
+              .having((e) => e.message, 'message', contains('emissiveFactor'))
+              .having((e) => e.message, 'message', contains('float3'))
+              .having((e) => e.message, 'message', contains('float4')),
+        ),
+      );
+
+      // The old typed wrapper failed here by sending float4 to emissiveFactor.
+      // The fourth argument now maps to the separate emissiveStrength float.
+      await ubershader.setEmissiveFactor(0.8, 0.12, 0.02, 2.0);
+    });
+
     test('destroying a material evicts its cached parameter schema', () async {
       final ffiApp = app as FFIFilamentApp;
       final bytes = await loadResourceBytes('${testHelper.materialAssetsDir}/solidcolor.filamat');

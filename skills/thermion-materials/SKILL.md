@@ -45,9 +45,18 @@ A rough metal still reflects. For transparency choose `AlphaMode.BLEND` at creat
 test draw order from both sides and prefer opaque or masked surfaces where possible.
 
 `createUbershaderMaterialInstance` returns a raw instance. Use `metallicFactor`,
-`roughnessFactor` and `baseColorFactor` on the matching gltfio material. For the
-Thermion 0.8 / Filament 1.81 lit ubershader use the exact emissive types below.
-The four-component `setEmissiveFactor` wrapper can trigger a native type mismatch.
+`roughnessFactor` and `baseColorFactor` on the matching gltfio material. Emission
+has two parameters in the lit ubershader: a float3 `emissiveFactor` and a separate
+scalar `emissiveStrength`. The typed wrapper maps them correctly:
+
+```dart
+await mat.setEmissiveFactor(0.8, 0.12, 0.02);       // colour only
+await mat.setEmissiveFactor(0.8, 0.12, 0.02, 2.0);  // + strength
+await mat.setEmissiveStrength(2.0);                  // strength alone
+```
+
+On the raw instance, keep the types exact. A float4 written to `emissiveFactor`
+is not rejected by Filament and corrupts the neighbouring uniform:
 
 ```dart
 final mi = mat.materialInstance;
