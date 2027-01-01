@@ -2,6 +2,18 @@
 
 Earlier entries are consolidated. [Original detailed history](https://github.com/nmfisher/thermion/blob/29a53ae682891be0aed05c59fe7ad5f490d2e44e/CHANGELOG.md).
 
+## 0.9.1
+
+### Fixed
+
+- Scaling the drawing buffer with `WebCanvasViewport` no longer causes a
+  canvas without explicit CSS dimensions to grow or shrink on every frame.
+- Destroying an older engine now preserves the current `FilamentApp.instance`,
+  so `ThermionViewer.create()` can still use the active engine.
+- Free-flight camera controls now measure how long each WASD key is held
+  independently. Pressing a second key between frames no longer moves the
+  camera too far in that direction.
+
 ## 0.9.0
 
 This release upgrades Filament from 1.77.2 to 1.82.0. Recompile custom
