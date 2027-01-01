@@ -152,6 +152,33 @@ void main() {
     }
   });
 
+  test('flight measures staggered movement keys from their individual presses', () async {
+    final viewer = _Viewer();
+    final timer = _KeyTimer();
+    final delegate = FreeFlightInputHandlerDelegateV2(viewer.view, viewer.app, keyTimer: timer);
+    addTearDown(delegate.dispose);
+    final rightDown = KeyEvent(KeyEventType.down, LogicalKey.d, PhysicalKey.d);
+
+    await delegate.handle([forwardDown]);
+    timer.advance(90000);
+    await delegate.handle([rightDown]);
+    timer.advance(5000);
+    await delegate.handle([rightDown]); // Auto-repeat must not restart the key.
+    timer.advance(5000);
+    await _frame(viewer);
+
+    final camera = viewer.view.active;
+    expect(camera.writes, 1);
+    expect(camera.matrix.getTranslation().z, closeTo(5 - 0.6, 1e-8));
+    expect(camera.matrix.getTranslation().x, closeTo(0.06, 1e-8));
+
+    await delegate.handle([forwardUp]);
+    timer.advance(20000);
+    await _frame(viewer);
+    expect(camera.matrix.getTranslation().z, closeTo(5 - 0.6, 1e-8));
+    expect(camera.matrix.getTranslation().x, closeTo(0.18, 1e-8));
+  });
+
   test('flight caps held-key catch-up, leaves scroll unscaled and restarts timing on key down', () async {
     final viewer = _Viewer();
     final timer = _KeyTimer();
