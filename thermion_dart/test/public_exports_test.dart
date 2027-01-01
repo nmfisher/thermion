@@ -7,6 +7,23 @@ import 'package:test/test.dart';
 import 'package:thermion_dart/thermion_dart.dart';
 
 void main() {
+  test('destroying an older engine preserves the default app for new viewers', () async {
+    final config = FilamentConfig(backend: Platform.isMacOS ? Backend.METAL : Backend.DEFAULT);
+    final first = await FilamentApp.create(config: config);
+    late final FilamentApp second;
+    try {
+      second = await FilamentApp.create(config: config, destroyExisting: false);
+      addTearDown(second.destroy);
+    } finally {
+      await first.destroy();
+    }
+
+    expect(FilamentApp.instance, same(second));
+    final viewer = await ThermionViewer.create();
+    addTearDown(viewer.dispose);
+    expect(viewer.app, same(second));
+  });
+
   group('Public thermion_dart barrel exports and entry points', () {
     late FilamentApp app;
 
