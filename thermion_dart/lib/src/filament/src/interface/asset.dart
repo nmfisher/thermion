@@ -468,16 +468,23 @@ abstract class ThermionAsset<T> extends NativeHandle<T> {
     throw UnimplementedError();
   }
 
-  /// Writes a final mesh-space skinning matrix for [boneIndex] on a single
-  /// renderable. The joint's local transform stays unchanged. Animation or
+  /// Writes [matrix] as the final mesh-space skinning matrix for [boneIndex]
+  /// on one renderable. The joint's local transform stays unchanged. Animation or
   /// [AnimationManager.updateBoneMatrices] can overwrite this matrix.
   /// Use [setJointTransform] to edit the skeleton.
   ///
   /// Pass the skinned mesh [entity] explicitly when there are multiple
   /// renderables. The default is the asset's own entity if renderable, then
-  /// the first renderable child, which may be unskinned.
-  Future setBoneTransform(int boneIndex, Matrix4 transform, {ThermionEntity? entity, int skinIndex = 0}) async {
+  /// the first renderable child, which may be unskinned. Only [skinIndex]
+  /// zero is supported.
+  Future<void> setSkinningMatrix(int boneIndex, Matrix4 matrix, {ThermionEntity? entity, int skinIndex = 0}) {
     throw UnimplementedError();
+  }
+
+  /// Deprecated alias for [setSkinningMatrix].
+  @Deprecated('Use setSkinningMatrix() for a mesh-space matrix or setJointTransform() for a local joint pose.')
+  Future setBoneTransform(int boneIndex, Matrix4 transform, {ThermionEntity? entity, int skinIndex = 0}) {
+    return setSkinningMatrix(boneIndex, transform, entity: entity, skinIndex: skinIndex);
   }
 
   /// Registers this asset for glTF animation. [playGltfAnimation] also does

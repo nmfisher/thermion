@@ -8,7 +8,7 @@ void main() async {
   final testHelper = TestHelper("bone_animation");
   await testHelper.setup();
 
-  test('setBoneTransform', () async {
+  test('setSkinningMatrix', () async {
     await testHelper.withViewer(
       (viewer) async {
         final cube = await viewer.loadGltf("${testHelper.assetsDir}/cube_with_morph_targets.glb");
@@ -18,7 +18,7 @@ void main() async {
         final boneNames = await cube.getBoneNames();
         expect(boneNames.first, "MyBone");
 
-        await cube.setBoneTransform(0, Matrix4.rotationY(pi / 2));
+        await cube.setSkinningMatrix(0, Matrix4.rotationY(pi / 2));
 
         await testHelper.capture(viewer.view, "set_bone_transform");
       },
@@ -127,11 +127,19 @@ void main() async {
           (await testHelper.capture(viewer.view, null, pixelDataType: PixelDataType.UBYTE)).values.first;
 
       final rest = await capture();
-      await asset.setBoneTransform(0, Matrix4.translationValues(1, 0, 0));
-      expect(changedChannels(rest, await capture()), greaterThan(100));
+      final matrix = Matrix4.translationValues(1, 0, 0);
+      await asset.setSkinningMatrix(0, matrix);
+      final skinned = await capture();
+      expect(changedChannels(rest, skinned), greaterThan(100));
       expect(transforms.getLocalTransform(joint), original);
       await viewer.app.animationManager.updateBoneMatrices(asset);
       expect(changedChannels(rest, await capture()), lessThan(100));
+
+      final mesh = (await asset.getChildEntities()).firstWhere(viewer.app.renderableManager.isRenderable);
+      // ignore: deprecated_member_use_from_same_package
+      await asset.setBoneTransform(0, matrix, entity: mesh);
+      expect(changedChannels(skinned, await capture()), lessThan(100));
+      expect(transforms.getLocalTransform(joint), original);
 
       final local = original.clone()..rotateY(pi / 4);
       final pending = asset.setJointTransform(0, local);
