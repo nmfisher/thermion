@@ -25,7 +25,8 @@ class FreeFlightInputHandlerDelegateV2 extends InputHandlerDelegate {
   final bool moveOnHover;
 
   final Stopwatch _keyTimer;
-  final _heldKeys = <PhysicalKey>{};
+  // Each key contributes from its own press or the last applied frame.
+  final _heldSinceUs = <PhysicalKey, int>{};
   final _steps = <_FlightStep>[];
   Future<void>? _applying;
   bool _disposed = false;
@@ -52,7 +53,7 @@ class FreeFlightInputHandlerDelegateV2 extends InputHandlerDelegate {
     }
   }
 
-  bool get _hasWork => _heldKeys.isNotEmpty || _steps.isNotEmpty;
+  bool get _hasWork => _heldSinceUs.isNotEmpty || _steps.isNotEmpty;
 
   void _addTransform(Matrix4 transform) {
     final last = _steps.isEmpty ? null : _steps.last.transform;
@@ -78,14 +79,14 @@ class FreeFlightInputHandlerDelegateV2 extends InputHandlerDelegate {
     if (_applying != null || _disposed || !_hasWork) return;
     final steps = List.of(_steps);
     _steps.clear();
-    if (_heldKeys.isNotEmpty) {
-      // keySensitivity is the distance for one 60 Hz frame.
-      // Cap catch-up after a pause at 100 ms.
-      final elapsedUs = _keyTimer.elapsedMicroseconds.clamp(0, 100000);
-      _keyTimer.reset();
-      final step = sensitivity.keySensitivity * elapsedUs * 60 / Duration.microsecondsPerSecond;
+    if (_heldSinceUs.isNotEmpty) {
+      final nowUs = _keyTimer.elapsedMicroseconds;
       final keyTranslation = Vector3.zero();
-      for (final key in _heldKeys) {
+      _heldSinceUs.updateAll((key, sinceUs) {
+        // keySensitivity is the distance for one 60 Hz frame.
+        // Cap catch-up after a pause at 100 ms per key.
+        final elapsedUs = (nowUs - sinceUs).clamp(0, 100000);
+        final step = sensitivity.keySensitivity * elapsedUs * 60 / Duration.microsecondsPerSecond;
         switch (key) {
           case PhysicalKey.w:
             keyTranslation.z -= step;
@@ -98,7 +99,8 @@ class FreeFlightInputHandlerDelegateV2 extends InputHandlerDelegate {
           default:
             break;
         }
-      }
+        return nowUs;
+      });
       if (keyTranslation.length2 > 0) steps.add(_FlightStep.transform(Matrix4.translation(keyTranslation)));
     }
     if (steps.isEmpty) return;
@@ -113,7 +115,7 @@ class FreeFlightInputHandlerDelegateV2 extends InputHandlerDelegate {
   }
 
   void _clearHeldKeys() {
-    _heldKeys.clear();
+    _heldSinceUs.clear();
     _keyTimer
       ..stop()
       ..reset();
@@ -202,13 +204,14 @@ class FreeFlightInputHandlerDelegateV2 extends InputHandlerDelegate {
           if (!const {PhysicalKey.w, PhysicalKey.a, PhysicalKey.s, PhysicalKey.d}.contains(physicalKey)) break;
           switch (type) {
             case KeyEventType.down:
-              if (_heldKeys.add(physicalKey) && _heldKeys.length == 1) {
+              if (_heldSinceUs.isEmpty) {
                 _keyTimer
                   ..reset()
                   ..start();
               }
+              _heldSinceUs.putIfAbsent(physicalKey, () => _keyTimer.elapsedMicroseconds);
             case KeyEventType.up:
-              if (_heldKeys.remove(physicalKey) && _heldKeys.isEmpty) _keyTimer.stop();
+              if (_heldSinceUs.remove(physicalKey) != null && _heldSinceUs.isEmpty) _keyTimer.stop();
           }
           break;
       }
