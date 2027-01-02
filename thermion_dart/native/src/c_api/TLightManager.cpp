@@ -467,7 +467,7 @@ EMSCRIPTEN_KEEPALIVE void LightManager_computePracticalSplits(float* splitPositi
 // Color temperature conversion utility
 EMSCRIPTEN_KEEPALIVE double3 LightManager_colorTemperatureToRgb(double colorTemperature) {
     THERMION_ENGINE_API_GUARD;
-    auto color = filament::Color::cct(colorTemperature);
+    auto color = filament::Color::cct(static_cast<float>(colorTemperature));
     return double3 { static_cast<double>(color.r), static_cast<double>(color.g), static_cast<double>(color.b) };
 }
 

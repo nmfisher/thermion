@@ -347,8 +347,11 @@ class FFILightManager extends LightManager<Pointer<TLightManager>> {
   }
 
   @override
-  double rgbToColorTemperature(double r, double g, double b) {
-    return LightManager_rgbToColorTemperature(r, g, b);
+  List<double> colorTemperatureToRgb(double colorTemperature) {
+    return withStackScope(() {
+      final result = LightManager_colorTemperatureToRgb(colorTemperature);
+      return [result.x, result.y, result.z];
+    });
   }
 
   int _convertLightType(LightType type) {

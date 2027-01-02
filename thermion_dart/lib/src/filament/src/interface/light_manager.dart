@@ -172,9 +172,8 @@ abstract class LightManager<T> extends NativeHandle<T> {
   // Color temperature utilities
   // ============================================================================
 
-  /// Converts linear RGB values to color temperature.
-  /// [r], [g], [b] are the linear RGB color components in the range [0.0, 1.0].
-  /// Returns the approximate color temperature in Kelvin (typically 1000K to 40000K).
-  /// Uses McCamy's approximation for the conversion.
-  double rgbToColorTemperature(double r, double g, double b);
+  /// Converts a correlated color temperature in Kelvin to linear RGB in sRGB space.
+  /// [colorTemperature] must be in the range 1000K to 15000K (per `filament::Color::cct`).
+  /// Returns `[r, g, b]`.
+  List<double> colorTemperatureToRgb(double colorTemperature);
 }

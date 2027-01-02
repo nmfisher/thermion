@@ -2177,6 +2177,9 @@ external void Ktx2Reader_createTextureJobThread(
   ffi.Pointer<ffi.NativeFunction<ffi.Void Function(ffi.Pointer<TTexture>)>> onComplete,
 );
 
+@ffi.Native<double3 Function(ffi.Double)>(isLeaf: true)
+external double3 LightManager_colorTemperatureToRgb(double colorTemperature);
+
 @ffi.Native<ffi.Void Function(ffi.Pointer<ffi.Float>, ffi.Uint8, ffi.Float, ffi.Float)>(isLeaf: true)
 external void LightManager_computeLogSplits(
   ffi.Pointer<ffi.Float> splitPositions,
@@ -2260,9 +2263,6 @@ external bool LightManager_isShadowCaster(ffi.Pointer<TLightManager> tLightManag
 
 @ffi.Native<ffi.Bool Function(ffi.Pointer<TLightManager>, EntityId)>(isLeaf: true)
 external bool LightManager_isSpotLight(ffi.Pointer<TLightManager> tLightManager, int entity);
-
-@ffi.Native<ffi.Double Function(ffi.Double, ffi.Double, ffi.Double)>(isLeaf: true)
-external double LightManager_rgbToColorTemperature(double r, double g, double b);
 
 @ffi.Native<ffi.Void Function(ffi.Pointer<TLightManager>, EntityId, ffi.Double, ffi.Double, ffi.Double)>(isLeaf: true)
 external void LightManager_setColor(ffi.Pointer<TLightManager> tLightManager, int entity, double r, double g, double b);
