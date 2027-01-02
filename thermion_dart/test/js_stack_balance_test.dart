@@ -677,7 +677,7 @@ void main() {
     );
     export(
       '_Image_decodeJobThread',
-      ((int jt, int ptr, int len, int namePtr, bool alpha, int cb) {
+      ((int jt, int ptr, int len, int namePtr, bool alpha, bool srgb, int cb) {
         capturedImageLen = len;
         capturedDebugPropertyName = readCString(namePtr);
         completeInt(81, cb);
