@@ -58,6 +58,11 @@ shared:
 tbackend-check:
 	python3 scripts/generate_tbackend.py --check
 
+# Compares generated TTemporalAntiAliasingOptions C/C++/Dart wrappers with the
+# pinned Filament struct. Run make bindings after regenerating these files.
+taa-options-check:
+	python3 scripts/generate_taa_options.py --check
+
 # We compile a small set of custom materials for various helpers (background image, gizmo, etc)
 # You must specify the `FILAMENT_PATH` environment variable, either the path /out/release
 # eg: FILAMENT_PATH=/path/to/filament/out/release/bin make materials

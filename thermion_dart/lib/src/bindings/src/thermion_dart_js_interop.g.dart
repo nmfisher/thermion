@@ -15792,8 +15792,48 @@ final class TSwapChain extends Struct {
   }
 }
 
-/// Tuning for temporal anti-aliasing. TAA itself is switched on/off via
-/// View_setAntiAliasing; these values are preserved across that call.
+sealed class TTaaBoxClipping {
+  /// !< Accurate box clipping
+  static const TAA_BOX_CLIPPING_ACCURATE = 0;
+
+  /// !< clamping
+  static const TAA_BOX_CLIPPING_CLAMP = 1;
+
+  /// !< no rejections (use for debugging)
+  static const TAA_BOX_CLIPPING_NONE = 2;
+}
+
+sealed class TTaaBoxType {
+  /// !< use an AABB neighborhood
+  static const TAA_BOX_TYPE_AABB = 0;
+
+  /// !< use both AABB and variance
+  static const TAA_BOX_TYPE_AABB_VARIANCE = 1;
+}
+
+sealed class TTaaJitterPattern {
+  /// !< 4-samples, rotated grid sampling
+  static const TAA_JITTER_PATTERN_RGSS_X4 = 0;
+
+  /// !< 4-samples, uniform grid in helix sequence
+  static const TAA_JITTER_PATTERN_UNIFORM_HELIX_X4 = 1;
+
+  /// !< 8-samples of halton 2,3
+  static const TAA_JITTER_PATTERN_HALTON_23_X8 = 2;
+
+  /// !< 16-samples of halton 2,3
+  static const TAA_JITTER_PATTERN_HALTON_23_X16 = 3;
+
+  /// !< 32-samples of halton 2,3
+  static const TAA_JITTER_PATTERN_HALTON_23_X32 = 4;
+
+  /// !< Halton 2,3 scaled by upscaling^2 in [8, 128] samples
+  static const TAA_JITTER_PATTERN_HALTON_23_SCALED = 5;
+}
+
+/// Mirror of filament::TemporalAntiAliasingOptions.
+/// Field order and types match Filament directly. TAA itself is toggled via
+/// View_setAntiAliasing; View_setTemporalAntiAliasingOptions preserves enabled.
 
 extension TTemporalAntiAliasingOptionsExt on Pointer<TTemporalAntiAliasingOptions> {
   TTemporalAntiAliasingOptions toDart() {
@@ -15809,11 +15849,34 @@ extension TTemporalAntiAliasingOptionsExt on Pointer<TTemporalAntiAliasingOption
 
 final class TTemporalAntiAliasingOptions extends Struct {
   Pointer<TTemporalAntiAliasingOptions> get address => super.address.cast();
-  static const int byteSize = 28;
+  static const int byteSize = 72;
 
-  /// history feedback, between 0 (maximum temporal AA) and 1 (no temporal AA).
-  double get feedback {
+  /// Deprecated: has no effect.
+  double get filterWidth {
     final addr = Pointer<TTemporalAntiAliasingOptions>(this.address.addr + 0);
+    if (addr.addr % 4 != 0) {
+      final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
+      return data.getFloat32(addr.addr, Endian.little);
+    }
+    final value = NativeLibrary.instance.getValue(addr, 'float').toDartDouble;
+    return value;
+  }
+
+  set filterWidth(double val) {
+    final addr = Pointer<TTemporalAntiAliasingOptions>(this.address.addr + 0);
+    if (addr.addr % 4 != 0) {
+      final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
+      data.setFloat32(addr.addr, val, Endian.little);
+      return;
+    }
+    NativeLibrary.instance.setValue(addr, val.toJS, 'float');
+  }
+
+  /// current-frame EMA blend weight (alpha) in [0, 1]; mix(history, current,
+  /// feedback), so 0.0 with NONE clipping freezes Frame 1 and 1.0 disables
+  /// temporal smoothing.
+  double get feedback {
+    final addr = Pointer<TTemporalAntiAliasingOptions>(this.address.addr + 4);
     if (addr.addr % 4 != 0) {
       final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
       return data.getFloat32(addr.addr, Endian.little);
@@ -15823,27 +15886,6 @@ final class TTemporalAntiAliasingOptions extends Struct {
   }
 
   set feedback(double val) {
-    final addr = Pointer<TTemporalAntiAliasingOptions>(this.address.addr + 0);
-    if (addr.addr % 4 != 0) {
-      final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
-      data.setFloat32(addr.addr, val, Endian.little);
-      return;
-    }
-    NativeLibrary.instance.setValue(addr, val.toJS, 'float');
-  }
-
-  /// post-TAA sharpen, between 0 (none) and 1.
-  double get sharpness {
-    final addr = Pointer<TTemporalAntiAliasingOptions>(this.address.addr + 4);
-    if (addr.addr % 4 != 0) {
-      final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
-      return data.getFloat32(addr.addr, Endian.little);
-    }
-    final value = NativeLibrary.instance.getValue(addr, 'float').toDartDouble;
-    return value;
-  }
-
-  set sharpness(double val) {
     final addr = Pointer<TTemporalAntiAliasingOptions>(this.address.addr + 4);
     if (addr.addr % 4 != 0) {
       final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
@@ -15853,7 +15895,7 @@ final class TTemporalAntiAliasingOptions extends Struct {
     NativeLibrary.instance.setValue(addr, val.toJS, 'float');
   }
 
-  /// texturing lod bias (typically -1 or -2).
+  /// texture lod bias (typically between -1.0 and 0.0)
   double get lodBias {
     final addr = Pointer<TTemporalAntiAliasingOptions>(this.address.addr + 8);
     if (addr.addr % 4 != 0) {
@@ -15874,9 +15916,8 @@ final class TTemporalAntiAliasingOptions extends Struct {
     NativeLibrary.instance.setValue(addr, val.toJS, 'float');
   }
 
-  /// history rejection variance gamma, range [0.75, 1.25]. Higher values
-  /// increase ghosting, lower values increase jittering.
-  double get varianceGamma {
+  /// post-TAA sharpen, especially useful when upscaling is true.
+  double get sharpness {
     final addr = Pointer<TTemporalAntiAliasingOptions>(this.address.addr + 12);
     if (addr.addr % 4 != 0) {
       final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
@@ -15886,7 +15927,7 @@ final class TTemporalAntiAliasingOptions extends Struct {
     return value;
   }
 
-  set varianceGamma(double val) {
+  set sharpness(double val) {
     final addr = Pointer<TTemporalAntiAliasingOptions>(this.address.addr + 12);
     if (addr.addr % 4 != 0) {
       final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
@@ -15896,71 +15937,23 @@ final class TTemporalAntiAliasingOptions extends Struct {
     NativeLibrary.instance.setValue(addr, val.toJS, 'float');
   }
 
-  /// adjust the feedback dynamically to reduce flickering.
-  bool get preventFlickering {
+  /// whether TAA is enabled on the view (readback only; ignored by
+  /// View_setTemporalAntiAliasingOptions). Toggle TAA via
+  /// View_setAntiAliasing.
+  bool get enabled {
     final addr = Pointer<TTemporalAntiAliasingOptions>(this.address.addr + 16);
     final value = NativeLibrary.instance.getValue(addr, 'i8');
     return value.toDartInt == 1;
   }
 
-  set preventFlickering(bool val) {
+  set enabled(bool val) {
     final addr = Pointer<TTemporalAntiAliasingOptions>(this.address.addr + 16);
     NativeLibrary.instance.setValue(addr, (val ? 1 : 0).toJS, 'i8');
   }
 
-  /// filament::TemporalAntiAliasingOptions::BoxType (0 = AABB, 1 = AABB_VARIANCE).
-  int get boxType {
-    final addr = Pointer<TTemporalAntiAliasingOptions>(this.address.addr + 17);
-    final value = NativeLibrary.instance.getValue(addr, 'i8').toDartInt;
-    return value;
-  }
-
-  set boxType(int val) {
-    final addr = Pointer<TTemporalAntiAliasingOptions>(this.address.addr + 17);
-    NativeLibrary.instance.setValue(addr, val.toJS, 'i8');
-  }
-
-  /// filament::TemporalAntiAliasingOptions::BoxClipping (0 = ACCURATE, 1 = CLAMP, 2 = NONE).
-  int get boxClipping {
-    final addr = Pointer<TTemporalAntiAliasingOptions>(this.address.addr + 18);
-    final value = NativeLibrary.instance.getValue(addr, 'i8').toDartInt;
-    return value;
-  }
-
-  set boxClipping(int val) {
-    final addr = Pointer<TTemporalAntiAliasingOptions>(this.address.addr + 18);
-    NativeLibrary.instance.setValue(addr, val.toJS, 'i8');
-  }
-
-  /// filament::TemporalAntiAliasingOptions::JitterPattern (0 = RGSS_X4,
-  /// 1 = UNIFORM_HELIX_X4, 2 = HALTON_23_X8, 3 = HALTON_23_X16, 4 = HALTON_23_X32,
-  /// 5 = HALTON_23_SCALED).
-  int get jitterPattern {
-    final addr = Pointer<TTemporalAntiAliasingOptions>(this.address.addr + 19);
-    final value = NativeLibrary.instance.getValue(addr, 'i8').toDartInt;
-    return value;
-  }
-
-  set jitterPattern(int val) {
-    final addr = Pointer<TTemporalAntiAliasingOptions>(this.address.addr + 19);
-    NativeLibrary.instance.setValue(addr, val.toJS, 'i8');
-  }
-
-  /// reject history on newly exposed surfaces using the previous depth buffer.
-  bool get depthDisocclusion {
-    final addr = Pointer<TTemporalAntiAliasingOptions>(this.address.addr + 20);
-    final value = NativeLibrary.instance.getValue(addr, 'i8');
-    return value.toDartInt == 1;
-  }
-
-  set depthDisocclusion(bool val) {
-    final addr = Pointer<TTemporalAntiAliasingOptions>(this.address.addr + 20);
-    NativeLibrary.instance.setValue(addr, (val ? 1 : 0).toJS, 'i8');
-  }
-
-  /// Temporal upscaling factor, 1.0 for native resolution.
+  /// Upscaling factor. Disables Dynamic Resolution. [BETA]
   double get upscaling {
-    final addr = Pointer<TTemporalAntiAliasingOptions>(this.address.addr + 24);
+    final addr = Pointer<TTemporalAntiAliasingOptions>(this.address.addr + 20);
     if (addr.addr % 4 != 0) {
       final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
       return data.getFloat32(addr.addr, Endian.little);
@@ -15970,7 +15963,7 @@ final class TTemporalAntiAliasingOptions extends Struct {
   }
 
   set upscaling(double val) {
-    final addr = Pointer<TTemporalAntiAliasingOptions>(this.address.addr + 24);
+    final addr = Pointer<TTemporalAntiAliasingOptions>(this.address.addr + 20);
     if (addr.addr % 4 != 0) {
       final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
       data.setFloat32(addr.addr, val, Endian.little);
@@ -15979,10 +15972,320 @@ final class TTemporalAntiAliasingOptions extends Struct {
     NativeLibrary.instance.setValue(addr, val.toJS, 'float');
   }
 
+  /// whether to filter the history buffer
+  bool get filterHistory {
+    final addr = Pointer<TTemporalAntiAliasingOptions>(this.address.addr + 24);
+    final value = NativeLibrary.instance.getValue(addr, 'i8');
+    return value.toDartInt == 1;
+  }
+
+  set filterHistory(bool val) {
+    final addr = Pointer<TTemporalAntiAliasingOptions>(this.address.addr + 24);
+    NativeLibrary.instance.setValue(addr, (val ? 1 : 0).toJS, 'i8');
+  }
+
+  /// whether to apply the reconstruction filter to the input
+  bool get filterInput {
+    final addr = Pointer<TTemporalAntiAliasingOptions>(this.address.addr + 25);
+    final value = NativeLibrary.instance.getValue(addr, 'i8');
+    return value.toDartInt == 1;
+  }
+
+  set filterInput(bool val) {
+    final addr = Pointer<TTemporalAntiAliasingOptions>(this.address.addr + 25);
+    NativeLibrary.instance.setValue(addr, (val ? 1 : 0).toJS, 'i8');
+  }
+
+  /// whether to use the YcoCg color-space for history rejection
+  bool get useYCoCg {
+    final addr = Pointer<TTemporalAntiAliasingOptions>(this.address.addr + 26);
+    final value = NativeLibrary.instance.getValue(addr, 'i8');
+    return value.toDartInt == 1;
+  }
+
+  set useYCoCg(bool val) {
+    final addr = Pointer<TTemporalAntiAliasingOptions>(this.address.addr + 26);
+    NativeLibrary.instance.setValue(addr, (val ? 1 : 0).toJS, 'i8');
+  }
+
+  /// set to true for HDR content
+  bool get hdr {
+    final addr = Pointer<TTemporalAntiAliasingOptions>(this.address.addr + 27);
+    final value = NativeLibrary.instance.getValue(addr, 'i8');
+    return value.toDartInt == 1;
+  }
+
+  set hdr(bool val) {
+    final addr = Pointer<TTemporalAntiAliasingOptions>(this.address.addr + 27);
+    NativeLibrary.instance.setValue(addr, (val ? 1 : 0).toJS, 'i8');
+  }
+
+  /// type of color gamut box (TTaaBoxType).
+  int get boxType {
+    final addr = Pointer<TTemporalAntiAliasingOptions>(this.address.addr + 28);
+    final value = NativeLibrary.instance.getValue(addr, 'i8').toDartInt;
+    return value;
+  }
+
+  set boxType(int val) {
+    final addr = Pointer<TTemporalAntiAliasingOptions>(this.address.addr + 28);
+    NativeLibrary.instance.setValue(addr, val.toJS, 'i8');
+  }
+
+  /// clipping algorithm (TTaaBoxClipping).
+  int get boxClipping {
+    final addr = Pointer<TTemporalAntiAliasingOptions>(this.address.addr + 29);
+    final value = NativeLibrary.instance.getValue(addr, 'i8').toDartInt;
+    return value;
+  }
+
+  set boxClipping(int val) {
+    final addr = Pointer<TTemporalAntiAliasingOptions>(this.address.addr + 29);
+    NativeLibrary.instance.setValue(addr, val.toJS, 'i8');
+  }
+
+  /// Jitter Pattern (TTaaJitterPattern).
+  int get jitterPattern {
+    final addr = Pointer<TTemporalAntiAliasingOptions>(this.address.addr + 30);
+    final value = NativeLibrary.instance.getValue(addr, 'i8').toDartInt;
+    return value;
+  }
+
+  set jitterPattern(int val) {
+    final addr = Pointer<TTemporalAntiAliasingOptions>(this.address.addr + 30);
+    NativeLibrary.instance.setValue(addr, val.toJS, 'i8');
+  }
+
+  /// High values increases ghosting artefact, lower values increases
+  /// jittering, range [0.6, 1.25]
+  double get varianceGamma {
+    final addr = Pointer<TTemporalAntiAliasingOptions>(this.address.addr + 32);
+    if (addr.addr % 4 != 0) {
+      final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
+      return data.getFloat32(addr.addr, Endian.little);
+    }
+    final value = NativeLibrary.instance.getValue(addr, 'float').toDartDouble;
+    return value;
+  }
+
+  set varianceGamma(double val) {
+    final addr = Pointer<TTemporalAntiAliasingOptions>(this.address.addr + 32);
+    if (addr.addr % 4 != 0) {
+      final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
+      data.setFloat32(addr.addr, val, Endian.little);
+      return;
+    }
+    NativeLibrary.instance.setValue(addr, val.toJS, 'float');
+  }
+
+  /// adjust the feedback dynamically to reduce flickering
+  bool get preventFlickering {
+    final addr = Pointer<TTemporalAntiAliasingOptions>(this.address.addr + 36);
+    final value = NativeLibrary.instance.getValue(addr, 'i8');
+    return value.toDartInt == 1;
+  }
+
+  set preventFlickering(bool val) {
+    final addr = Pointer<TTemporalAntiAliasingOptions>(this.address.addr + 36);
+    NativeLibrary.instance.setValue(addr, (val ? 1 : 0).toJS, 'i8');
+  }
+
+  /// whether to apply history reprojection (debug option)
+  bool get historyReprojection {
+    final addr = Pointer<TTemporalAntiAliasingOptions>(this.address.addr + 37);
+    final value = NativeLibrary.instance.getValue(addr, 'i8');
+    return value.toDartInt == 1;
+  }
+
+  set historyReprojection(bool val) {
+    final addr = Pointer<TTemporalAntiAliasingOptions>(this.address.addr + 37);
+    NativeLibrary.instance.setValue(addr, (val ? 1 : 0).toJS, 'i8');
+  }
+
+  /// relaxes history rejection under low camera motion to reduce flickering
+  /// on static content
+  bool get motionAdaptiveHistory {
+    final addr = Pointer<TTemporalAntiAliasingOptions>(this.address.addr + 38);
+    final value = NativeLibrary.instance.getValue(addr, 'i8');
+    return value.toDartInt == 1;
+  }
+
+  set motionAdaptiveHistory(bool val) {
+    final addr = Pointer<TTemporalAntiAliasingOptions>(this.address.addr + 38);
+    NativeLibrary.instance.setValue(addr, (val ? 1 : 0).toJS, 'i8');
+  }
+
+  /// camera motion threshold in texels above which history rejection is
+  /// applied at full strength
+  double get motionDeltaThreshold {
+    final addr = Pointer<TTemporalAntiAliasingOptions>(this.address.addr + 40);
+    if (addr.addr % 4 != 0) {
+      final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
+      return data.getFloat32(addr.addr, Endian.little);
+    }
+    final value = NativeLibrary.instance.getValue(addr, 'float').toDartDouble;
+    return value;
+  }
+
+  set motionDeltaThreshold(double val) {
+    final addr = Pointer<TTemporalAntiAliasingOptions>(this.address.addr + 40);
+    if (addr.addr % 4 != 0) {
+      final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
+      data.setFloat32(addr.addr, val, Endian.little);
+      return;
+    }
+    NativeLibrary.instance.setValue(addr, val.toJS, 'float');
+  }
+
+  /// minimum history clamping strength when the camera is static, in (0, 1]
+  double get minBoxStrength {
+    final addr = Pointer<TTemporalAntiAliasingOptions>(this.address.addr + 44);
+    if (addr.addr % 4 != 0) {
+      final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
+      return data.getFloat32(addr.addr, Endian.little);
+    }
+    final value = NativeLibrary.instance.getValue(addr, 'float').toDartDouble;
+    return value;
+  }
+
+  set minBoxStrength(double val) {
+    final addr = Pointer<TTemporalAntiAliasingOptions>(this.address.addr + 44);
+    if (addr.addr % 4 != 0) {
+      final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
+      data.setFloat32(addr.addr, val, Endian.little);
+      return;
+    }
+    NativeLibrary.instance.setValue(addr, val.toJS, 'float');
+  }
+
+  /// minimum history feedback scale when the camera is static, in (0, 1]
+  double get minAlphaStrength {
+    final addr = Pointer<TTemporalAntiAliasingOptions>(this.address.addr + 48);
+    if (addr.addr % 4 != 0) {
+      final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
+      return data.getFloat32(addr.addr, Endian.little);
+    }
+    final value = NativeLibrary.instance.getValue(addr, 'float').toDartDouble;
+    return value;
+  }
+
+  set minAlphaStrength(double val) {
+    final addr = Pointer<TTemporalAntiAliasingOptions>(this.address.addr + 48);
+    if (addr.addr % 4 != 0) {
+      final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
+      data.setFloat32(addr.addr, val, Endian.little);
+      return;
+    }
+    NativeLibrary.instance.setValue(addr, val.toJS, 'float');
+  }
+
+  /// normalized depth threshold below which distant/sky pixels always use
+  /// full history rejection
+  double get skyDepthThreshold {
+    final addr = Pointer<TTemporalAntiAliasingOptions>(this.address.addr + 52);
+    if (addr.addr % 4 != 0) {
+      final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
+      return data.getFloat32(addr.addr, Endian.little);
+    }
+    final value = NativeLibrary.instance.getValue(addr, 'float').toDartDouble;
+    return value;
+  }
+
+  set skyDepthThreshold(double val) {
+    final addr = Pointer<TTemporalAntiAliasingOptions>(this.address.addr + 52);
+    if (addr.addr % 4 != 0) {
+      final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
+      data.setFloat32(addr.addr, val, Endian.little);
+      return;
+    }
+    NativeLibrary.instance.setValue(addr, val.toJS, 'float');
+  }
+
+  /// number of frames to maintain full history rejection after camera motion
+  /// stops (0 to disable)
+  double get motionHoldFrames {
+    final addr = Pointer<TTemporalAntiAliasingOptions>(this.address.addr + 56);
+    if (addr.addr % 4 != 0) {
+      final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
+      return data.getFloat32(addr.addr, Endian.little);
+    }
+    final value = NativeLibrary.instance.getValue(addr, 'float').toDartDouble;
+    return value;
+  }
+
+  set motionHoldFrames(double val) {
+    final addr = Pointer<TTemporalAntiAliasingOptions>(this.address.addr + 56);
+    if (addr.addr % 4 != 0) {
+      final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
+      data.setFloat32(addr.addr, val, Endian.little);
+      return;
+    }
+    NativeLibrary.instance.setValue(addr, val.toJS, 'float');
+  }
+
+  /// enables depth-based disocclusion detection to reduce ghosting around
+  /// moving objects
+  bool get depthDisocclusion {
+    final addr = Pointer<TTemporalAntiAliasingOptions>(this.address.addr + 60);
+    final value = NativeLibrary.instance.getValue(addr, 'i8');
+    return value.toDartInt == 1;
+  }
+
+  set depthDisocclusion(bool val) {
+    final addr = Pointer<TTemporalAntiAliasingOptions>(this.address.addr + 60);
+    NativeLibrary.instance.setValue(addr, (val ? 1 : 0).toJS, 'i8');
+  }
+
+  /// depth difference threshold for disocclusion detection
+  double get disocclusionDepthThreshold {
+    final addr = Pointer<TTemporalAntiAliasingOptions>(this.address.addr + 64);
+    if (addr.addr % 4 != 0) {
+      final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
+      return data.getFloat32(addr.addr, Endian.little);
+    }
+    final value = NativeLibrary.instance.getValue(addr, 'float').toDartDouble;
+    return value;
+  }
+
+  set disocclusionDepthThreshold(double val) {
+    final addr = Pointer<TTemporalAntiAliasingOptions>(this.address.addr + 64);
+    if (addr.addr % 4 != 0) {
+      final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
+      data.setFloat32(addr.addr, val, Endian.little);
+      return;
+    }
+    NativeLibrary.instance.setValue(addr, val.toJS, 'float');
+  }
+
+  /// reduces false disocclusions on thin static geometry at a higher GPU cost
+  bool get disocclusionHistoryNeighborhood {
+    final addr = Pointer<TTemporalAntiAliasingOptions>(this.address.addr + 68);
+    final value = NativeLibrary.instance.getValue(addr, 'i8');
+    return value.toDartInt == 1;
+  }
+
+  set disocclusionHistoryNeighborhood(bool val) {
+    final addr = Pointer<TTemporalAntiAliasingOptions>(this.address.addr + 68);
+    NativeLibrary.instance.setValue(addr, (val ? 1 : 0).toJS, 'i8');
+  }
+
+  /// uses a wider reconstruction filter kernel for higher sharpness at 1:1
+  /// resolution, at a higher GPU cost
+  bool get exactLanczosSupport {
+    final addr = Pointer<TTemporalAntiAliasingOptions>(this.address.addr + 69);
+    final value = NativeLibrary.instance.getValue(addr, 'i8');
+    return value.toDartInt == 1;
+  }
+
+  set exactLanczosSupport(bool val) {
+    final addr = Pointer<TTemporalAntiAliasingOptions>(this.address.addr + 69);
+    NativeLibrary.instance.setValue(addr, (val ? 1 : 0).toJS, 'i8');
+  }
+
   TTemporalAntiAliasingOptions(super.address);
 
   static Pointer<TTemporalAntiAliasingOptions> stackAlloc() {
-    return Pointer<TTemporalAntiAliasingOptions>(NativeLibrary.instance.stackAlloc<TTemporalAntiAliasingOptions>(28));
+    return Pointer<TTemporalAntiAliasingOptions>(NativeLibrary.instance.stackAlloc<TTemporalAntiAliasingOptions>(72));
   }
 }
 

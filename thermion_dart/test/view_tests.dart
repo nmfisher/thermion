@@ -1051,18 +1051,31 @@ void main() async {
     await ViewerBuilder(testHelper).setRenderTargetEnabled(true).execute((result) async {
       final view = result.viewer.view;
       final defaults = view.getTemporalAntiAliasingOptions();
+      expect(defaults.enabled, isFalse);
       expect(defaults.feedback, closeTo(0.12, 0.001));
       expect(defaults.sharpness, closeTo(0.0, 0.001));
 
-      await view.setTemporalAntiAliasingOptions(const TemporalAntiAliasingOptions(feedback: 0.3, sharpness: 0.5));
+      await view.setTemporalAntiAliasingOptions(
+        const TemporalAntiAliasingOptions(feedback: 0.3, sharpness: 0.5, enabled: true),
+      );
       var options = view.getTemporalAntiAliasingOptions();
+      expect(options.enabled, isFalse);
       expect(options.feedback, closeTo(0.3, 0.001));
       expect(options.sharpness, closeTo(0.5, 0.001));
 
-      // Toggling AA must not reset the TAA tuning.
+      // Toggling AA must not reset the TAA tuning, and setTemporalAntiAliasingOptions
+      // must not overwrite the enabled flag.
       await view.setAntiAliasing(false, false, true);
+      options = view.getTemporalAntiAliasingOptions();
+      expect(options.enabled, isTrue);
+
+      await view.setTemporalAntiAliasingOptions(const TemporalAntiAliasingOptions(feedback: 0.3, sharpness: 0.5));
+      options = view.getTemporalAntiAliasingOptions();
+      expect(options.enabled, isTrue);
+
       await view.setAntiAliasing(false, true, false);
       options = view.getTemporalAntiAliasingOptions();
+      expect(options.enabled, isFalse);
       expect(options.feedback, closeTo(0.3, 0.001));
       expect(options.sharpness, closeTo(0.5, 0.001));
     });
@@ -1105,6 +1118,20 @@ void main() async {
           boxType: TaaBoxType.AABB_VARIANCE,
           boxClipping: TaaBoxClipping.CLAMP,
           jitterPattern: TaaJitterPattern.HALTON_23_X32,
+          filterHistory: false,
+          filterInput: false,
+          useYCoCg: true,
+          hdr: false,
+          historyReprojection: false,
+          motionAdaptiveHistory: true,
+          motionDeltaThreshold: 2.5,
+          minBoxStrength: 0.2,
+          minAlphaStrength: 0.4,
+          skyDepthThreshold: 0.005,
+          motionHoldFrames: 6.0,
+          disocclusionDepthThreshold: 0.004,
+          disocclusionHistoryNeighborhood: false,
+          exactLanczosSupport: true,
         ),
       );
       await view.setAntiAliasing(false, false, true);
@@ -1116,6 +1143,20 @@ void main() async {
       expect(options.boxType, TaaBoxType.AABB_VARIANCE);
       expect(options.boxClipping, TaaBoxClipping.CLAMP);
       expect(options.jitterPattern, TaaJitterPattern.HALTON_23_X32);
+      expect(options.filterHistory, isFalse);
+      expect(options.filterInput, isFalse);
+      expect(options.useYCoCg, isTrue);
+      expect(options.hdr, isFalse);
+      expect(options.historyReprojection, isFalse);
+      expect(options.motionAdaptiveHistory, isTrue);
+      expect(options.motionDeltaThreshold, closeTo(2.5, 0.001));
+      expect(options.minBoxStrength, closeTo(0.2, 0.001));
+      expect(options.minAlphaStrength, closeTo(0.4, 0.001));
+      expect(options.skyDepthThreshold, closeTo(0.005, 0.0001));
+      expect(options.motionHoldFrames, closeTo(6.0, 0.001));
+      expect(options.disocclusionDepthThreshold, closeTo(0.004, 0.0001));
+      expect(options.disocclusionHistoryNeighborhood, isFalse);
+      expect(options.exactLanczosSupport, isTrue);
     });
   });
 

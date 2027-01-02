@@ -14,6 +14,8 @@ test/generated/libThermionTextureSwift.dylib
 !lib/src/bindings/src/thermion_dart_ffi.g.dart
 !lib/src/bindings/src/thermion_dart_js_interop.g.dart
 !lib/src/filament/src/interface/backend.g.dart
+!lib/src/filament/src/interface/temporal_anti_aliasing_options.g.dart
+!lib/src/filament/src/implementation/temporal_anti_aliasing_options_codec.g.dart
 !lib/src/swift/swift_bindings.g.dart
 
 # Emscripten Filament module copied into test/ for browser runs

@@ -9,6 +9,7 @@
 #include <filament/Camera.h>
 
 #include "c_api/TView.h"
+#include "generated/TTemporalAntiAliasingOptionsConvert.hpp"
 #include "Log.hpp"
 
 #ifdef __cplusplus
@@ -580,16 +581,7 @@ namespace thermion
             THERMION_ENGINE_API_GUARD;
             auto view = reinterpret_cast<View *>(tView);
             auto taaOpts = view->getTemporalAntiAliasingOptions();
-            taaOpts.feedback = options.feedback;
-            taaOpts.sharpness = options.sharpness;
-            taaOpts.lodBias = options.lodBias;
-            taaOpts.varianceGamma = options.varianceGamma;
-            taaOpts.preventFlickering = options.preventFlickering;
-            taaOpts.boxType = static_cast<TemporalAntiAliasingOptions::BoxType>(options.boxType);
-            taaOpts.boxClipping = static_cast<TemporalAntiAliasingOptions::BoxClipping>(options.boxClipping);
-            taaOpts.jitterPattern = static_cast<TemporalAntiAliasingOptions::JitterPattern>(options.jitterPattern);
-            taaOpts.upscaling = options.upscaling;
-            taaOpts.depthDisocclusion = options.depthDisocclusion;
+            TTemporalAntiAliasingOptions_applyToFilament(options, taaOpts, /*preserveEnabled=*/true);
             view->setTemporalAntiAliasingOptions(taaOpts);
         }
 
@@ -597,19 +589,7 @@ namespace thermion
         {
             THERMION_ENGINE_API_GUARD;
             auto view = reinterpret_cast<View *>(tView);
-            auto taaOpts = view->getTemporalAntiAliasingOptions();
-            TTemporalAntiAliasingOptions tOptions;
-            tOptions.feedback = taaOpts.feedback;
-            tOptions.sharpness = taaOpts.sharpness;
-            tOptions.lodBias = taaOpts.lodBias;
-            tOptions.varianceGamma = taaOpts.varianceGamma;
-            tOptions.preventFlickering = taaOpts.preventFlickering;
-            tOptions.boxType = static_cast<uint8_t>(taaOpts.boxType);
-            tOptions.boxClipping = static_cast<uint8_t>(taaOpts.boxClipping);
-            tOptions.jitterPattern = static_cast<uint8_t>(taaOpts.jitterPattern);
-            tOptions.upscaling = taaOpts.upscaling;
-            tOptions.depthDisocclusion = taaOpts.depthDisocclusion;
-            return tOptions;
+            return TTemporalAntiAliasingOptions_fromFilament(view->getTemporalAntiAliasingOptions());
         }
 
         EMSCRIPTEN_KEEPALIVE void View_setMotionVectorsOptions(TView *tView, bool enabled)

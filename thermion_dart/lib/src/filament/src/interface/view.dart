@@ -1,6 +1,8 @@
 import 'package:thermion_dart/src/filament/src/interface/native_handle.dart';
 import 'package:thermion_dart/thermion_dart.dart';
 
+export 'temporal_anti_aliasing_options.g.dart';
+
 class FogOptions {
   final double distance;
   final double cutOffDistance;
@@ -57,96 +59,6 @@ class MotionVectorsOptions {
   final bool enabled;
 
   const MotionVectorsOptions({this.enabled = false});
-}
-
-/// Tuning for temporal anti-aliasing (TAA).
-///
-/// TAA itself is enabled via [View.setAntiAliasing]; these values are
-/// preserved when TAA is toggled.
-class TemporalAntiAliasingOptions {
-  /// History feedback, between 0 (maximum temporal AA) and 1 (no temporal AA).
-  ///
-  /// Higher values settle faster after camera motion, at the cost of less
-  /// smoothing.
-  final double feedback;
-
-  /// Post-TAA sharpening, between 0 (none) and 1.
-  final double sharpness;
-
-  const TemporalAntiAliasingOptions({
-    this.feedback = 0.12,
-    this.sharpness = 0.0,
-    this.lodBias = -1.0,
-    this.varianceGamma = 0.7,
-    this.preventFlickering = false,
-    this.boxType = TaaBoxType.AABB,
-    this.boxClipping = TaaBoxClipping.ACCURATE,
-    this.jitterPattern = TaaJitterPattern.HALTON_23_X16,
-    this.upscaling = 1.0,
-    this.depthDisocclusion = false,
-  });
-
-  /// Texturing LOD bias (typically -1 or -2).
-  final double lodBias;
-
-  /// History rejection variance gamma, range [0.6, 1.25].
-  ///
-  /// Higher values increase ghosting; lower values increase jittering.
-  final double varianceGamma;
-
-  /// Adjust the feedback dynamically to reduce flickering.
-  final bool preventFlickering;
-
-  /// Colour gamut box used for history rejection.
-  final TaaBoxType boxType;
-
-  /// Clipping algorithm used for history rejection.
-  final TaaBoxClipping boxClipping;
-
-  /// Sub-pixel jitter pattern.
-  final TaaJitterPattern jitterPattern;
-
-  /// Temporal upscaling factor. At 1.0 TAA runs at native resolution.
-  /// Values above 1.0 replace dynamic resolution while TAA is active.
-  /// Pair with [TaaJitterPattern.HALTON_23_SCALED] to adapt the sample count.
-  final double upscaling;
-
-  /// Compare previous-frame depth to reject stale colour on newly exposed surfaces.
-  final bool depthDisocclusion;
-}
-
-/// Mirrors `filament::TemporalAntiAliasingOptions::BoxType` (order matters).
-enum TaaBoxType {
-  /// Use an AABB neighbourhood.
-  AABB,
-
-  /// Use both AABB and variance.
-  AABB_VARIANCE,
-}
-
-/// Mirrors `filament::TemporalAntiAliasingOptions::BoxClipping` (order matters).
-enum TaaBoxClipping {
-  /// Accurate box clipping.
-  ACCURATE,
-
-  /// Clamping.
-  CLAMP,
-
-  /// No rejections (debugging only).
-  NONE,
-}
-
-/// Mirrors `filament::TemporalAntiAliasingOptions::JitterPattern` (order matters).
-enum TaaJitterPattern {
-  RGSS_X4,
-  UNIFORM_HELIX_X4,
-  HALTON_23_X8,
-  HALTON_23_X16,
-  HALTON_23_X32,
-
-  /// Scales the Halton cycle with the square of the temporal upscaling
-  /// factor, from 8 samples at native resolution up to 128.
-  HALTON_23_SCALED,
 }
 
 class SsctOptions {

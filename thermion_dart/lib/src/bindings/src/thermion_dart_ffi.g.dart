@@ -7679,51 +7679,163 @@ final class TSurfaceOrientationBuilder extends ffi.Opaque {}
 
 final class TSwapChain extends ffi.Opaque {}
 
-/// Tuning for temporal anti-aliasing. TAA itself is switched on/off via
-/// View_setAntiAliasing; these values are preserved across that call.
+sealed class TTaaBoxClipping {
+  /// !< Accurate box clipping
+  static const TAA_BOX_CLIPPING_ACCURATE = 0;
+
+  /// !< clamping
+  static const TAA_BOX_CLIPPING_CLAMP = 1;
+
+  /// !< no rejections (use for debugging)
+  static const TAA_BOX_CLIPPING_NONE = 2;
+}
+
+sealed class TTaaBoxType {
+  /// !< use an AABB neighborhood
+  static const TAA_BOX_TYPE_AABB = 0;
+
+  /// !< use both AABB and variance
+  static const TAA_BOX_TYPE_AABB_VARIANCE = 1;
+}
+
+sealed class TTaaJitterPattern {
+  /// !< 4-samples, rotated grid sampling
+  static const TAA_JITTER_PATTERN_RGSS_X4 = 0;
+
+  /// !< 4-samples, uniform grid in helix sequence
+  static const TAA_JITTER_PATTERN_UNIFORM_HELIX_X4 = 1;
+
+  /// !< 8-samples of halton 2,3
+  static const TAA_JITTER_PATTERN_HALTON_23_X8 = 2;
+
+  /// !< 16-samples of halton 2,3
+  static const TAA_JITTER_PATTERN_HALTON_23_X16 = 3;
+
+  /// !< 32-samples of halton 2,3
+  static const TAA_JITTER_PATTERN_HALTON_23_X32 = 4;
+
+  /// !< Halton 2,3 scaled by upscaling^2 in [8, 128] samples
+  static const TAA_JITTER_PATTERN_HALTON_23_SCALED = 5;
+}
+
+/// Mirror of filament::TemporalAntiAliasingOptions.
+/// Field order and types match Filament directly. TAA itself is toggled via
+/// View_setAntiAliasing; View_setTemporalAntiAliasingOptions preserves enabled.
 final class TTemporalAntiAliasingOptions extends ffi.Struct {
-  /// history feedback, between 0 (maximum temporal AA) and 1 (no temporal AA).
+  /// Deprecated: has no effect.
+  @ffi.Float()
+  external double filterWidth;
+
+  /// current-frame EMA blend weight (alpha) in [0, 1]; mix(history, current,
+  /// feedback), so 0.0 with NONE clipping freezes Frame 1 and 1.0 disables
+  /// temporal smoothing.
   @ffi.Float()
   external double feedback;
 
-  /// post-TAA sharpen, between 0 (none) and 1.
-  @ffi.Float()
-  external double sharpness;
-
-  /// texturing lod bias (typically -1 or -2).
+  /// texture lod bias (typically between -1.0 and 0.0)
   @ffi.Float()
   external double lodBias;
 
-  /// history rejection variance gamma, range [0.75, 1.25]. Higher values
-  /// increase ghosting, lower values increase jittering.
+  /// post-TAA sharpen, especially useful when upscaling is true.
   @ffi.Float()
-  external double varianceGamma;
+  external double sharpness;
 
-  /// adjust the feedback dynamically to reduce flickering.
+  /// whether TAA is enabled on the view (readback only; ignored by
+  /// View_setTemporalAntiAliasingOptions). Toggle TAA via
+  /// View_setAntiAliasing.
   @ffi.Bool()
-  external bool preventFlickering;
+  external bool enabled;
 
-  /// filament::TemporalAntiAliasingOptions::BoxType (0 = AABB, 1 = AABB_VARIANCE).
+  /// Upscaling factor. Disables Dynamic Resolution. [BETA]
+  @ffi.Float()
+  external double upscaling;
+
+  /// whether to filter the history buffer
+  @ffi.Bool()
+  external bool filterHistory;
+
+  /// whether to apply the reconstruction filter to the input
+  @ffi.Bool()
+  external bool filterInput;
+
+  /// whether to use the YcoCg color-space for history rejection
+  @ffi.Bool()
+  external bool useYCoCg;
+
+  /// set to true for HDR content
+  @ffi.Bool()
+  external bool hdr;
+
+  /// type of color gamut box (TTaaBoxType).
   @ffi.Uint8()
   external int boxType;
 
-  /// filament::TemporalAntiAliasingOptions::BoxClipping (0 = ACCURATE, 1 = CLAMP, 2 = NONE).
+  /// clipping algorithm (TTaaBoxClipping).
   @ffi.Uint8()
   external int boxClipping;
 
-  /// filament::TemporalAntiAliasingOptions::JitterPattern (0 = RGSS_X4,
-  /// 1 = UNIFORM_HELIX_X4, 2 = HALTON_23_X8, 3 = HALTON_23_X16, 4 = HALTON_23_X32,
-  /// 5 = HALTON_23_SCALED).
+  /// Jitter Pattern (TTaaJitterPattern).
   @ffi.Uint8()
   external int jitterPattern;
 
-  /// reject history on newly exposed surfaces using the previous depth buffer.
+  /// High values increases ghosting artefact, lower values increases
+  /// jittering, range [0.6, 1.25]
+  @ffi.Float()
+  external double varianceGamma;
+
+  /// adjust the feedback dynamically to reduce flickering
+  @ffi.Bool()
+  external bool preventFlickering;
+
+  /// whether to apply history reprojection (debug option)
+  @ffi.Bool()
+  external bool historyReprojection;
+
+  /// relaxes history rejection under low camera motion to reduce flickering
+  /// on static content
+  @ffi.Bool()
+  external bool motionAdaptiveHistory;
+
+  /// camera motion threshold in texels above which history rejection is
+  /// applied at full strength
+  @ffi.Float()
+  external double motionDeltaThreshold;
+
+  /// minimum history clamping strength when the camera is static, in (0, 1]
+  @ffi.Float()
+  external double minBoxStrength;
+
+  /// minimum history feedback scale when the camera is static, in (0, 1]
+  @ffi.Float()
+  external double minAlphaStrength;
+
+  /// normalized depth threshold below which distant/sky pixels always use
+  /// full history rejection
+  @ffi.Float()
+  external double skyDepthThreshold;
+
+  /// number of frames to maintain full history rejection after camera motion
+  /// stops (0 to disable)
+  @ffi.Float()
+  external double motionHoldFrames;
+
+  /// enables depth-based disocclusion detection to reduce ghosting around
+  /// moving objects
   @ffi.Bool()
   external bool depthDisocclusion;
 
-  /// Temporal upscaling factor, 1.0 for native resolution.
+  /// depth difference threshold for disocclusion detection
   @ffi.Float()
-  external double upscaling;
+  external double disocclusionDepthThreshold;
+
+  /// reduces false disocclusions on thin static geometry at a higher GPU cost
+  @ffi.Bool()
+  external bool disocclusionHistoryNeighborhood;
+
+  /// uses a wider reconstruction filter kernel for higher sharpness at 1:1
+  /// resolution, at a higher GPU cost
+  @ffi.Bool()
+  external bool exactLanczosSupport;
 }
 
 final class TTexture extends ffi.Opaque {}
