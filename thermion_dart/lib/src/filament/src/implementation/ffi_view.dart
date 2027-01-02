@@ -176,6 +176,7 @@ class FFIView extends View<Pointer<TView>> {
     await withVoidCallback(
       (requestId, cb) => withStackScope(() {
         final tOptions = StructAllocator.create<TMultiSampleAntiAliasingOptions>();
+        tOptions.enabled = options.enabled;
         tOptions.sampleCount = options.sampleCount;
         tOptions.customResolve = options.customResolve;
         View_setMultiSampleAntiAliasingOptionsJobThread(_app.jobThreadHandle, view, tOptions, requestId, cb);

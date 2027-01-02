@@ -423,4 +423,8 @@ void main() async {
       });
     });
   });
+
+  test('TextureUsage.fromValue maps ALL_ATTACHMENTS', () {
+    expect(TextureUsage.fromValue(39), TextureUsage.TEXTURE_USAGE_ALL_ATTACHMENTS);
+  });
 }

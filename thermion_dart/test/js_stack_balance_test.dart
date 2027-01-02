@@ -496,6 +496,7 @@ void main() {
       '_View_setMultiSampleAntiAliasingOptionsJobThread',
       ((int jt, int view, int optsPtr, int reqId, int cb) {
         final options = js.TMultiSampleAntiAliasingOptions(js.Pointer.fromAddress(optsPtr));
+        expect(heapData.getUint8(optsPtr), anyOf(0, 1));
         capturedMsaaSamples = options.sampleCount;
         completeVoid(reqId, cb);
       }).toJS,

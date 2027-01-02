@@ -13,6 +13,13 @@ void main() {
         backendBeginFrame: 3000,
         backendEndFrame: 4000,
         gpuFrameComplete: 5000,
+        vsync: 6000,
+        displayPresent: 7000,
+        presentDeadline: 8000,
+        displayPresentInterval: 16666666,
+        compositionToPresentLatency: 9000,
+        expectedPresentLatency: 10000,
+        frameScheduleTime: 11000,
       );
 
       expect(info.frameId, 7);
@@ -23,6 +30,13 @@ void main() {
       expect(info.backendBeginFrameInNanos, 3000);
       expect(info.backendEndFrameInNanos, 4000);
       expect(info.gpuFrameCompleteInNanos, 5000);
+      expect(info.vsyncInNanos, 6000);
+      expect(info.displayPresentInNanos, 7000);
+      expect(info.presentDeadlineInNanos, 8000);
+      expect(info.displayPresentIntervalInNanos, 16666666);
+      expect(info.compositionToPresentLatencyInNanos, 9000);
+      expect(info.expectedPresentLatencyInNanos, 10000);
+      expect(info.frameScheduleTimeInNanos, 11000);
     });
 
     test('maps the unsupported and pending sentinels to null', () {
@@ -37,6 +51,13 @@ void main() {
         backendBeginFrame: unsupported,
         backendEndFrame: pending,
         gpuFrameComplete: unsupported,
+        vsync: pending,
+        displayPresent: unsupported,
+        presentDeadline: pending,
+        displayPresentInterval: unsupported,
+        compositionToPresentLatency: pending,
+        expectedPresentLatency: unsupported,
+        frameScheduleTime: pending,
       );
 
       expect(info.gpuFrameDurationInNanos, isNull);
@@ -46,6 +67,34 @@ void main() {
       expect(info.backendBeginFrameInNanos, isNull);
       expect(info.backendEndFrameInNanos, isNull);
       expect(info.gpuFrameCompleteInNanos, isNull);
+      expect(info.vsyncInNanos, isNull);
+      expect(info.displayPresentInNanos, isNull);
+      expect(info.presentDeadlineInNanos, isNull);
+      expect(info.displayPresentIntervalInNanos, isNull);
+      expect(info.compositionToPresentLatencyInNanos, isNull);
+      expect(info.expectedPresentLatencyInNanos, isNull);
+      expect(info.frameScheduleTimeInNanos, isNull);
+    });
+
+    test('defaults optional timing fields to null when omitted', () {
+      final info = FrameTimingInfo.fromNative(
+        frameId: 1,
+        gpuFrameDuration: 1,
+        denoisedGpuFrameDuration: 1,
+        beginFrame: 1,
+        endFrame: 1,
+        backendBeginFrame: 1,
+        backendEndFrame: 1,
+        gpuFrameComplete: 1,
+      );
+
+      expect(info.vsyncInNanos, isNull);
+      expect(info.displayPresentInNanos, isNull);
+      expect(info.presentDeadlineInNanos, isNull);
+      expect(info.displayPresentIntervalInNanos, isNull);
+      expect(info.compositionToPresentLatencyInNanos, isNull);
+      expect(info.expectedPresentLatencyInNanos, isNull);
+      expect(info.frameScheduleTimeInNanos, isNull);
     });
 
     test('maps a zero GPU completion time to null', () {
