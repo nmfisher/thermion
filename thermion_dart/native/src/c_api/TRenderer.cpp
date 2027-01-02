@@ -33,6 +33,9 @@ namespace thermion
 
 #include "c_api/TRenderer.h"
 
+static_assert(sizeof(TFrameInfo) == sizeof(::filament::Renderer::FrameInfo),
+              "TFrameInfo size drift: no longer matches filament::Renderer::FrameInfo.");
+
 EMSCRIPTEN_KEEPALIVE void Renderer_setClearOptions(TRenderer *tRenderer, double clearR, double clearG, double clearB, double clearA, uint8_t clearStencil, bool clear, bool discard) {
     THERMION_ENGINE_API_GUARD;
     auto *renderer = reinterpret_cast<filament::Renderer *>(tRenderer);
@@ -135,6 +138,13 @@ EMSCRIPTEN_KEEPALIVE size_t Renderer_getFrameInfoHistory(TRenderer *tRenderer, T
             info.backendBeginFrame,
             info.backendEndFrame,
             info.gpuFrameComplete,
+            info.vsync,
+            info.displayPresent,
+            info.presentDeadline,
+            info.displayPresentInterval,
+            info.compositionToPresentLatency,
+            info.expectedPresentLatency,
+            info.frameScheduleTime,
         };
     }
     return count;

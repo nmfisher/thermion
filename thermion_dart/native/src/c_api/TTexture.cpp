@@ -19,6 +19,31 @@
 #include "ThermionFeatures.h"
 #include "c_api/TTexture.h"
 
+static_assert(TEXTUREFORMAT_R8 == static_cast<int>(filament::backend::TextureFormat::R8));
+static_assert(TEXTUREFORMAT_SRGB_ALPHA_BPTC_UNORM == static_cast<int>(filament::backend::TextureFormat::SRGB_ALPHA_BPTC_UNORM));
+static_assert(TEXTUREFORMAT_R16 == static_cast<int>(filament::backend::TextureFormat::R16));
+static_assert(TEXTUREFORMAT_R16_SNORM == static_cast<int>(filament::backend::TextureFormat::R16_SNORM));
+static_assert(TEXTUREFORMAT_RG16 == static_cast<int>(filament::backend::TextureFormat::RG16));
+static_assert(TEXTUREFORMAT_RG16_SNORM == static_cast<int>(filament::backend::TextureFormat::RG16_SNORM));
+static_assert(TEXTUREFORMAT_RGB16 == static_cast<int>(filament::backend::TextureFormat::RGB16));
+static_assert(TEXTUREFORMAT_RGB16_SNORM == static_cast<int>(filament::backend::TextureFormat::RGB16_SNORM));
+static_assert(TEXTUREFORMAT_RGBA16 == static_cast<int>(filament::backend::TextureFormat::RGBA16));
+static_assert(TEXTUREFORMAT_RGBA16_SNORM == static_cast<int>(filament::backend::TextureFormat::RGBA16_SNORM));
+
+static_assert(TEXTURE_USAGE_NONE == static_cast<int>(filament::backend::TextureUsage::NONE));
+static_assert(TEXTURE_USAGE_COLOR_ATTACHMENT == static_cast<int>(filament::backend::TextureUsage::COLOR_ATTACHMENT));
+static_assert(TEXTURE_USAGE_DEPTH_ATTACHMENT == static_cast<int>(filament::backend::TextureUsage::DEPTH_ATTACHMENT));
+static_assert(TEXTURE_USAGE_STENCIL_ATTACHMENT == static_cast<int>(filament::backend::TextureUsage::STENCIL_ATTACHMENT));
+static_assert(TEXTURE_USAGE_UPLOADABLE == static_cast<int>(filament::backend::TextureUsage::UPLOADABLE));
+static_assert(TEXTURE_USAGE_SAMPLEABLE == static_cast<int>(filament::backend::TextureUsage::SAMPLEABLE));
+static_assert(TEXTURE_USAGE_SUBPASS_INPUT == static_cast<int>(filament::backend::TextureUsage::SUBPASS_INPUT));
+static_assert(TEXTURE_USAGE_BLIT_SRC == static_cast<int>(filament::backend::TextureUsage::BLIT_SRC));
+static_assert(TEXTURE_USAGE_BLIT_DST == static_cast<int>(filament::backend::TextureUsage::BLIT_DST));
+static_assert(TEXTURE_USAGE_PROTECTED == static_cast<int>(filament::backend::TextureUsage::PROTECTED));
+static_assert(TEXTURE_USAGE_GEN_MIPMAPPABLE == static_cast<int>(filament::backend::TextureUsage::GEN_MIPMAPPABLE));
+static_assert(TEXTURE_USAGE_DEFAULT == static_cast<int>(filament::backend::TextureUsage::DEFAULT));
+static_assert(TEXTURE_USAGE_ALL_ATTACHMENTS == static_cast<int>(filament::backend::TextureUsage::ALL_ATTACHMENTS));
+
 #include "Log.hpp"
 #include "rendering/EngineApiLock.hpp"
 
@@ -548,6 +573,24 @@ namespace thermion
                 return ::filament::Texture::InternalFormat::RGBA_BPTC_UNORM;
             case TEXTUREFORMAT_SRGB_ALPHA_BPTC_UNORM:
                 return ::filament::Texture::InternalFormat::SRGB_ALPHA_BPTC_UNORM;
+
+            // 16-bit normalized formats
+            case TEXTUREFORMAT_R16:
+                return ::filament::Texture::InternalFormat::R16;
+            case TEXTUREFORMAT_R16_SNORM:
+                return ::filament::Texture::InternalFormat::R16_SNORM;
+            case TEXTUREFORMAT_RG16:
+                return ::filament::Texture::InternalFormat::RG16;
+            case TEXTUREFORMAT_RG16_SNORM:
+                return ::filament::Texture::InternalFormat::RG16_SNORM;
+            case TEXTUREFORMAT_RGB16:
+                return ::filament::Texture::InternalFormat::RGB16;
+            case TEXTUREFORMAT_RGB16_SNORM:
+                return ::filament::Texture::InternalFormat::RGB16_SNORM;
+            case TEXTUREFORMAT_RGBA16:
+                return ::filament::Texture::InternalFormat::RGBA16;
+            case TEXTUREFORMAT_RGBA16_SNORM:
+                return ::filament::Texture::InternalFormat::RGBA16_SNORM;
 
             default:
                 // Fallback to a common format if an unknown format is provided

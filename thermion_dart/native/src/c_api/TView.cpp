@@ -12,6 +12,11 @@
 #include "generated/TTemporalAntiAliasingOptionsConvert.hpp"
 #include "Log.hpp"
 
+static_assert(sizeof(::thermion::TMultiSampleAntiAliasingOptions) == sizeof(::filament::MultiSampleAntiAliasingOptions),
+              "TMultiSampleAntiAliasingOptions size drift: no longer matches filament::MultiSampleAntiAliasingOptions.");
+static_assert(static_cast<uint8_t>(::filament::AmbientOcclusionOptions::AmbientOcclusionType::SAO) == thermion::SAO);
+static_assert(static_cast<uint8_t>(::filament::AmbientOcclusionOptions::AmbientOcclusionType::GTAO) == thermion::GTAO);
+
 #ifdef __cplusplus
 namespace thermion
 {
@@ -571,6 +576,7 @@ namespace thermion
             auto view = reinterpret_cast<View *>(tView);
             auto msaaOpts = view->getMultiSampleAntiAliasingOptions();
             TMultiSampleAntiAliasingOptions tOptions;
+            tOptions.enabled = msaaOpts.enabled;
             tOptions.sampleCount = msaaOpts.sampleCount;
             tOptions.customResolve = msaaOpts.customResolve;
             return tOptions;

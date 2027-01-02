@@ -89,7 +89,7 @@ void main() {
           final records = copied < capacity ? copied : capacity;
           final data = ByteData.sublistView(heap);
           for (var i = 0; i < records; i++) {
-            final base = output + i * 64;
+            final base = output + i * 120;
             data.setUint32(base, 0xfffffffe - i, Endian.little);
             writeInt64(data, base + 8, gpuTime);
             writeInt64(data, base + 16, BigInt.from(-2));
@@ -98,6 +98,13 @@ void main() {
             writeInt64(data, base + 40, BigInt.from(-1));
             writeInt64(data, base + 48, BigInt.from(4000));
             writeInt64(data, base + 56, BigInt.zero);
+            writeInt64(data, base + 64, BigInt.from(5000));
+            writeInt64(data, base + 72, BigInt.from(6000));
+            writeInt64(data, base + 80, BigInt.from(7000));
+            writeInt64(data, base + 88, BigInt.from(16666666));
+            writeInt64(data, base + 96, BigInt.from(-1));
+            writeInt64(data, base + 104, BigInt.from(-2));
+            writeInt64(data, base + 112, BigInt.from(8000));
           }
           callbacks[callback]!.callAsFunction(null, records.toJS);
         };
@@ -120,7 +127,7 @@ void main() {
   test('keeps output alive until completion and reads a fresh heap view', () async {
     final pending = read(count: 9007199254740991);
     expect(requestedCapacity, 2);
-    expect(allocations.values, [128]);
+    expect(allocations.values, [240]);
     expect(callbacks, hasLength(1));
     // A later allocation can replace the module's backing buffer.
     heap = Uint8List(8192)..setAll(0, heap);
@@ -135,12 +142,19 @@ void main() {
     expect(frames.first.backendBeginFrameInNanos, isNull);
     expect(frames.first.backendEndFrameInNanos, 4000);
     expect(frames.first.gpuFrameCompleteInNanos, isNull);
+    expect(frames.first.vsyncInNanos, 5000);
+    expect(frames.first.displayPresentInNanos, 6000);
+    expect(frames.first.presentDeadlineInNanos, 7000);
+    expect(frames.first.displayPresentIntervalInNanos, 16666666);
+    expect(frames.first.compositionToPresentLatencyInNanos, isNull);
+    expect(frames.first.expectedPresentLatencyInNanos, isNull);
+    expect(frames.first.frameScheduleTimeInNanos, 8000);
   });
 
   test('honors a smaller count', () async {
     final pending = read(count: 1);
     expect(requestedCapacity, 1);
-    expect(allocations.values, [64]);
+    expect(allocations.values, [120]);
     complete!();
     expect(await pending, hasLength(1));
   });

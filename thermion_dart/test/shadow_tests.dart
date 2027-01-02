@@ -160,4 +160,8 @@ void main() async {
       await testHelper.capture(result.viewer.view, "front_face_winding_inverted");
     });
   });
+
+  test('ShadowOptions.shadowBulbRadius defaults to Filament sentinel', () {
+    expect(ShadowOptions().shadowBulbRadius, -1.0);
+  });
 }

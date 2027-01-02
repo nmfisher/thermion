@@ -6,6 +6,15 @@
 #include "Log.hpp"
 #include "c_api/TVertexBuffer.h"
 
+static_assert(TVERTEX_ATTRIBUTE_MORPH_POSITION_0 == static_cast<int>(filament::VertexAttribute::MORPH_POSITION_0));
+static_assert(TVERTEX_ATTRIBUTE_MORPH_POSITION_1 == static_cast<int>(filament::VertexAttribute::MORPH_POSITION_1));
+static_assert(TVERTEX_ATTRIBUTE_MORPH_POSITION_2 == static_cast<int>(filament::VertexAttribute::MORPH_POSITION_2));
+static_assert(TVERTEX_ATTRIBUTE_MORPH_POSITION_3 == static_cast<int>(filament::VertexAttribute::MORPH_POSITION_3));
+static_assert(TVERTEX_ATTRIBUTE_MORPH_TANGENTS_0 == static_cast<int>(filament::VertexAttribute::MORPH_TANGENTS_0));
+static_assert(TVERTEX_ATTRIBUTE_MORPH_TANGENTS_1 == static_cast<int>(filament::VertexAttribute::MORPH_TANGENTS_1));
+static_assert(TVERTEX_ATTRIBUTE_MORPH_TANGENTS_2 == static_cast<int>(filament::VertexAttribute::MORPH_TANGENTS_2));
+static_assert(TVERTEX_ATTRIBUTE_MORPH_TANGENTS_3 == static_cast<int>(filament::VertexAttribute::MORPH_TANGENTS_3));
+
 namespace
 {
     struct VertexBufferBuilderState

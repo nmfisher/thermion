@@ -35,6 +35,27 @@ class FrameTimingInfo {
   /// When the GPU finished this frame.
   final int? gpuFrameCompleteInNanos;
 
+  /// VSYNC time of this frame.
+  final int? vsyncInNanos;
+
+  /// Actual presentation time of this frame.
+  final int? displayPresentInNanos;
+
+  /// Deadline for queuing a frame.
+  final int? presentDeadlineInNanos;
+
+  /// Display refresh interval.
+  final int? displayPresentIntervalInNanos;
+
+  /// Time between start of composition and expected present time.
+  final int? compositionToPresentLatencyInNanos;
+
+  /// Time between vsync and the system's expected presentation time.
+  final int? expectedPresentLatencyInNanos;
+
+  /// Frame scheduling callback entry time.
+  final int? frameScheduleTimeInNanos;
+
   const FrameTimingInfo({
     required this.frameId,
     this.gpuFrameDurationInNanos,
@@ -44,6 +65,13 @@ class FrameTimingInfo {
     this.backendBeginFrameInNanos,
     this.backendEndFrameInNanos,
     this.gpuFrameCompleteInNanos,
+    this.vsyncInNanos,
+    this.displayPresentInNanos,
+    this.presentDeadlineInNanos,
+    this.displayPresentIntervalInNanos,
+    this.compositionToPresentLatencyInNanos,
+    this.expectedPresentLatencyInNanos,
+    this.frameScheduleTimeInNanos,
   });
 
   /// Maps the raw values of one Filament `FrameInfo` record, replacing its
@@ -58,6 +86,13 @@ class FrameTimingInfo {
     required int backendBeginFrame,
     required int backendEndFrame,
     required int gpuFrameComplete,
+    int vsync = _unsupported,
+    int displayPresent = _unsupported,
+    int presentDeadline = _unsupported,
+    int displayPresentInterval = _unsupported,
+    int compositionToPresentLatency = _unsupported,
+    int expectedPresentLatency = _unsupported,
+    int frameScheduleTime = _unsupported,
   }) {
     return FrameTimingInfo(
       frameId: frameId,
@@ -68,6 +103,13 @@ class FrameTimingInfo {
       backendBeginFrameInNanos: _reported(backendBeginFrame),
       backendEndFrameInNanos: _reported(backendEndFrame),
       gpuFrameCompleteInNanos: gpuFrameComplete == 0 ? null : _reported(gpuFrameComplete),
+      vsyncInNanos: _reported(vsync),
+      displayPresentInNanos: _reported(displayPresent),
+      presentDeadlineInNanos: _reported(presentDeadline),
+      displayPresentIntervalInNanos: _reported(displayPresentInterval),
+      compositionToPresentLatencyInNanos: _reported(compositionToPresentLatency),
+      expectedPresentLatencyInNanos: _reported(expectedPresentLatency),
+      frameScheduleTimeInNanos: _reported(frameScheduleTime),
     );
   }
 
@@ -79,5 +121,10 @@ class FrameTimingInfo {
       'denoisedGpuFrameDurationInNanos: $denoisedGpuFrameDurationInNanos, '
       'beginFrameInNanos: $beginFrameInNanos, endFrameInNanos: $endFrameInNanos, '
       'backendBeginFrameInNanos: $backendBeginFrameInNanos, backendEndFrameInNanos: $backendEndFrameInNanos, '
-      'gpuFrameCompleteInNanos: $gpuFrameCompleteInNanos)';
+      'gpuFrameCompleteInNanos: $gpuFrameCompleteInNanos, vsyncInNanos: $vsyncInNanos, '
+      'displayPresentInNanos: $displayPresentInNanos, presentDeadlineInNanos: $presentDeadlineInNanos, '
+      'displayPresentIntervalInNanos: $displayPresentIntervalInNanos, '
+      'compositionToPresentLatencyInNanos: $compositionToPresentLatencyInNanos, '
+      'expectedPresentLatencyInNanos: $expectedPresentLatencyInNanos, '
+      'frameScheduleTimeInNanos: $frameScheduleTimeInNanos)';
 }

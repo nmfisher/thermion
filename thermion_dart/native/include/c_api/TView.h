@@ -230,9 +230,12 @@ EMSCRIPTEN_KEEPALIVE void View_setAntiAliasing(TView *tView, bool msaa, bool fxa
 
 /**
  * Tuning for multi-sample anti-aliasing. MSAA itself is switched on/off via
- * View_setAntiAliasing; these values are preserved across that call.
+ * View_setAntiAliasing; View_setMultiSampleAntiAliasingOptions preserves enabled.
  */
 struct TMultiSampleAntiAliasingOptions {
+    /** whether MSAA is enabled on the view (readback only; ignored by
+     *  View_setMultiSampleAntiAliasingOptions). Toggle MSAA via View_setAntiAliasing. */
+    bool enabled;
     /** number of samples (0 is treated as 1; 1 disables MSAA). The effective
      *  count may be lower, depending on GPU capabilities. */
     uint8_t sampleCount;
@@ -302,6 +305,7 @@ typedef struct TGtao TGtao;
  * Options for ambient occlusion, Screen Space Cone Tracing (SSCT), and GTAO
  */
 struct TAmbientOcclusionOptions {
+    TAmbientOcclusionType aoType; //!< ambient occlusion algorithm
     float radius;            //!< Ambient Occlusion radius in meters, between 0 and ~10
     float power;             //!< Controls ambient occlusion's contrast. Must be positive
     float bias;           //!< Self-occlusion bias in meters. Use to avoid self-occlusion. Between 0 and a few mm
@@ -316,7 +320,6 @@ struct TAmbientOcclusionOptions {
     float minHorizonAngleRad; //!< min angle in radian to consider
     TSsct ssct;
     TGtao gtao;
-    TAmbientOcclusionType aoType; //!< ambient occlusion algorithm
 };
 
 typedef struct TAmbientOcclusionOptions TAmbientOcclusionOptions;

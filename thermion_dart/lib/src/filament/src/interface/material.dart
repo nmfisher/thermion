@@ -166,7 +166,10 @@ enum UserVariantFilterBit {
   ssr(0x40),
 
   /// Instanced stereo rendering.
-  ste(0x80);
+  ste(0x80),
+
+  /// Rigid motion vectors pass.
+  motionVectors(0x100);
 
   const UserVariantFilterBit(this.mask);
 
@@ -185,6 +188,7 @@ enum UserVariantFilterBit {
     vsm,
     ssr,
     ste,
+    motionVectors,
   };
 
   /// The native variant mask (bitwise OR of [bits]' [mask] values).

@@ -124,7 +124,8 @@ extern "C"
 		USER_VARIANT_VSM = 0x20,
 		USER_VARIANT_SSR = 0x40,
 		USER_VARIANT_STE = 0x80,
-		USER_VARIANT_ALL = 0xFF,
+		USER_VARIANT_MOTION_VECTORS = 0x100,
+		USER_VARIANT_ALL = 0x1FF,
 	} TUserVariantFilterBit;
 
 	EMSCRIPTEN_KEEPALIVE TMaterialInstance *Material_createInstance(TMaterial *tMaterial);
