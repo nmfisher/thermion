@@ -187,7 +187,11 @@ class FFIView extends View<Pointer<TView>> {
   MultiSampleAntiAliasingOptions getMultiSampleAntiAliasingOptions() {
     return withStackScope(() {
       final tOptions = View_getMultiSampleAntiAliasingOptions(view);
-      return MultiSampleAntiAliasingOptions(sampleCount: tOptions.sampleCount, customResolve: tOptions.customResolve);
+      return MultiSampleAntiAliasingOptions(
+        enabled: tOptions.enabled,
+        sampleCount: tOptions.sampleCount,
+        customResolve: tOptions.customResolve,
+      );
     });
   }
 

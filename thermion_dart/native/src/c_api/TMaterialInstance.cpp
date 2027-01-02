@@ -18,6 +18,17 @@
 #include "c_api/TMaterialInstance.h"
 #include "c_api/TMaterialPackage.h"
 
+static_assert(USER_VARIANT_DIRECTIONAL_LIGHTING == static_cast<uint32_t>(filament::UserVariantFilterBit::DIRECTIONAL_LIGHTING));
+static_assert(USER_VARIANT_DYNAMIC_LIGHTING == static_cast<uint32_t>(filament::UserVariantFilterBit::DYNAMIC_LIGHTING));
+static_assert(USER_VARIANT_SHADOW_RECEIVER == static_cast<uint32_t>(filament::UserVariantFilterBit::SHADOW_RECEIVER));
+static_assert(USER_VARIANT_SKINNING == static_cast<uint32_t>(filament::UserVariantFilterBit::SKINNING));
+static_assert(USER_VARIANT_FOG == static_cast<uint32_t>(filament::UserVariantFilterBit::FOG));
+static_assert(USER_VARIANT_VSM == static_cast<uint32_t>(filament::UserVariantFilterBit::VSM));
+static_assert(USER_VARIANT_SSR == static_cast<uint32_t>(filament::UserVariantFilterBit::SSR));
+static_assert(USER_VARIANT_STE == static_cast<uint32_t>(filament::UserVariantFilterBit::STE));
+static_assert(USER_VARIANT_MOTION_VECTORS == static_cast<uint32_t>(filament::UserVariantFilterBit::MOTION_VECTORS));
+static_assert(USER_VARIANT_ALL == static_cast<uint32_t>(filament::UserVariantFilterBit::ALL));
+
 struct TMaterialBuilder {
     filament::Material::Builder builder;
     std::vector<uint8_t> packageData;

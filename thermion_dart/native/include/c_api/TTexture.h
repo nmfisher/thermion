@@ -157,7 +157,17 @@ enum TTextureFormat
     TEXTUREFORMAT_RGB_BPTC_SIGNED_FLOAT,   // BC6H signed
     TEXTUREFORMAT_RGB_BPTC_UNSIGNED_FLOAT, // BC6H unsigned
     TEXTUREFORMAT_RGBA_BPTC_UNORM,         // BC7
-    TEXTUREFORMAT_SRGB_ALPHA_BPTC_UNORM    // BC7 sRGB
+    TEXTUREFORMAT_SRGB_ALPHA_BPTC_UNORM,   // BC7 sRGB
+
+    // 16-bit normalized formats
+    TEXTUREFORMAT_R16,                     // R 16-bits (normalized)
+    TEXTUREFORMAT_R16_SNORM,               // R 16-bits (signed normalized)
+    TEXTUREFORMAT_RG16,                    // RG 16-bits each (normalized)
+    TEXTUREFORMAT_RG16_SNORM,              // RG 16-bits each (signed normalized)
+    TEXTUREFORMAT_RGB16,                   // RGB 16-bits each (normalized)
+    TEXTUREFORMAT_RGB16_SNORM,             // RGB 16-bits each (signed normalized)
+    TEXTUREFORMAT_RGBA16,                  // RGBA 16-bits each (normalized)
+    TEXTUREFORMAT_RGBA16_SNORM             // RGBA 16-bits each (signed normalized)
 };
 typedef enum TTextureFormat TTextureFormat;
 
@@ -204,9 +214,10 @@ enum TTextureUsage {
     TEXTURE_USAGE_SUBPASS_INPUT       = 0x0020,            //!< Texture can be used as a subpass input
     TEXTURE_USAGE_BLIT_SRC            = 0x0040,            //!< Texture can be used the source of a blit()
     TEXTURE_USAGE_BLIT_DST            = 0x0080,            //!< Texture can be used the destination of a blit()
-    TEXTURE_USAGE_PROTECTED           = 0x0100,            //!< Texture can be used the destination of a blit()
+    TEXTURE_USAGE_PROTECTED           = 0x0100,            //!< Texture can be used for protected content
     TEXTURE_USAGE_GEN_MIPMAPPABLE     = 0x0200,            //!< Texture can be used with generateMipmaps()
-    TEXTURE_USAGE_DEFAULT             = TEXTURE_USAGE_UPLOADABLE | TEXTURE_USAGE_SAMPLEABLE   //!< Default texture usage
+    TEXTURE_USAGE_DEFAULT             = TEXTURE_USAGE_UPLOADABLE | TEXTURE_USAGE_SAMPLEABLE,   //!< Default texture usage
+    TEXTURE_USAGE_ALL_ATTACHMENTS     = TEXTURE_USAGE_COLOR_ATTACHMENT | TEXTURE_USAGE_DEPTH_ATTACHMENT | TEXTURE_USAGE_STENCIL_ATTACHMENT | TEXTURE_USAGE_SUBPASS_INPUT //!< Mask of all attachments
 };
 typedef enum TTextureUsage TTextureUsage;
 

@@ -495,15 +495,18 @@ void main() {
     export(
       '_View_setMultiSampleAntiAliasingOptionsJobThread',
       ((int jt, int view, int optsPtr, int reqId, int cb) {
-        capturedMsaaSamples = heapData.getInt8(optsPtr);
+        final options = js.TMultiSampleAntiAliasingOptions(js.Pointer.fromAddress(optsPtr));
+        capturedMsaaSamples = options.sampleCount;
         completeVoid(reqId, cb);
       }).toJS,
     );
     export(
       '_View_getMultiSampleAntiAliasingOptions',
       ((int outPtr, int view) {
-        heapData.setInt8(outPtr, 4);
-        heapData.setInt8(outPtr + 1, 1);
+        final options = js.TMultiSampleAntiAliasingOptions(js.Pointer.fromAddress(outPtr));
+        options.enabled = true;
+        options.sampleCount = 4;
+        options.customResolve = true;
       }).toJS,
     );
     export(
@@ -550,7 +553,8 @@ void main() {
     export(
       '_View_setAmbientOcclusionOptionsJobThread',
       ((int jt, int view, int optsPtr, int reqId, int cb) {
-        capturedAoRadius = heapData.getFloat32(optsPtr, Endian.little);
+        final options = js.TAmbientOcclusionOptions(js.Pointer.fromAddress(optsPtr));
+        capturedAoRadius = options.radius;
         completeVoid(reqId, cb);
       }).toJS,
     );
@@ -558,7 +562,8 @@ void main() {
       '_View_getAmbientOcclusionOptions',
       ((int outPtr, int view) {
         heap.fillRange(outPtr, outPtr + sizeOf<TAmbientOcclusionOptions>(), 0);
-        heapData.setFloat32(outPtr, 0.75, Endian.little);
+        final options = js.TAmbientOcclusionOptions(js.Pointer.fromAddress(outPtr));
+        options.radius = 0.75;
       }).toJS,
     );
     export(
@@ -954,7 +959,10 @@ void main() {
     await view.setMultiSampleAntiAliasingOptions(const MultiSampleAntiAliasingOptions(sampleCount: 4));
     expect(stackSave().address, before);
     expect(capturedMsaaSamples, 4);
-    expect(view.getMultiSampleAntiAliasingOptions().sampleCount, 4);
+    final msaa = view.getMultiSampleAntiAliasingOptions();
+    expect(msaa.enabled, isTrue);
+    expect(msaa.sampleCount, 4);
+    expect(msaa.customResolve, isTrue);
     expect(stackSave().address, before);
 
     await view.setTemporalAntiAliasingOptions(const TemporalAntiAliasingOptions(feedback: 0.125, upscaling: 1.25));

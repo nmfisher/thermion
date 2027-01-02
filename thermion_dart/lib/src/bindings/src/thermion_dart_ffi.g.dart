@@ -6682,6 +6682,10 @@ const int SPRINT_INTENT_MASK = 8;
 
 /// Options for ambient occlusion, Screen Space Cone Tracing (SSCT), and GTAO
 final class TAmbientOcclusionOptions extends ffi.Struct {
+  /// !< ambient occlusion algorithm
+  @ffi.UnsignedInt()
+  external int aoType;
+
   /// !< Ambient Occlusion radius in meters, between 0 and ~10
   @ffi.Float()
   external double radius;
@@ -6733,10 +6737,6 @@ final class TAmbientOcclusionOptions extends ffi.Struct {
   external TSsct ssct;
 
   external TGtao gtao;
-
-  /// !< ambient occlusion algorithm
-  @ffi.UnsignedInt()
-  external int aoType;
 }
 
 sealed class TAmbientOcclusionType {
@@ -7058,6 +7058,27 @@ final class TFrameInfo extends ffi.Struct {
 
   @ffi.Int64()
   external int gpuFrameComplete;
+
+  @ffi.Int64()
+  external int vsync;
+
+  @ffi.Int64()
+  external int displayPresent;
+
+  @ffi.Int64()
+  external int presentDeadline;
+
+  @ffi.Int64()
+  external int displayPresentInterval;
+
+  @ffi.Int64()
+  external int compositionToPresentLatency;
+
+  @ffi.Int64()
+  external int expectedPresentLatency;
+
+  @ffi.Int64()
+  external int frameScheduleTime;
 }
 
 sealed class TGeometryType {
@@ -7288,8 +7309,13 @@ sealed class TMovementSpace {
 }
 
 /// Tuning for multi-sample anti-aliasing. MSAA itself is switched on/off via
-/// View_setAntiAliasing; these values are preserved across that call.
+/// View_setAntiAliasing; View_setMultiSampleAntiAliasingOptions preserves enabled.
 final class TMultiSampleAntiAliasingOptions extends ffi.Struct {
+  /// whether MSAA is enabled on the view (readback only; ignored by
+  /// View_setMultiSampleAntiAliasingOptions). Toggle MSAA via View_setAntiAliasing.
+  @ffi.Bool()
+  external bool enabled;
+
   /// number of samples (0 is treated as 1; 1 disables MSAA). The effective
   /// count may be lower, depending on GPU capabilities.
   @ffi.Uint8()
@@ -7950,6 +7976,14 @@ sealed class TTextureFormat {
   static const TEXTUREFORMAT_RGB_BPTC_UNSIGNED_FLOAT = 106;
   static const TEXTUREFORMAT_RGBA_BPTC_UNORM = 107;
   static const TEXTUREFORMAT_SRGB_ALPHA_BPTC_UNORM = 108;
+  static const TEXTUREFORMAT_R16 = 109;
+  static const TEXTUREFORMAT_R16_SNORM = 110;
+  static const TEXTUREFORMAT_RG16 = 111;
+  static const TEXTUREFORMAT_RG16_SNORM = 112;
+  static const TEXTUREFORMAT_RGB16 = 113;
+  static const TEXTUREFORMAT_RGB16_SNORM = 114;
+  static const TEXTUREFORMAT_RGBA16 = 115;
+  static const TEXTUREFORMAT_RGBA16_SNORM = 116;
 }
 
 final class TTextureSampler extends ffi.Opaque {}
@@ -7990,7 +8024,7 @@ sealed class TTextureUsage {
   /// !< Texture can be used the destination of a blit()
   static const TEXTURE_USAGE_BLIT_DST = 128;
 
-  /// !< Texture can be used the destination of a blit()
+  /// !< Texture can be used for protected content
   static const TEXTURE_USAGE_PROTECTED = 256;
 
   /// !< Texture can be used with generateMipmaps()
@@ -7998,6 +8032,9 @@ sealed class TTextureUsage {
 
   /// !< Default texture usage
   static const TEXTURE_USAGE_DEFAULT = 24;
+
+  /// !< Mask of all attachments
+  static const TEXTURE_USAGE_ALL_ATTACHMENTS = 39;
 }
 
 final class TToneMapper extends ffi.Opaque {}
@@ -8032,7 +8069,8 @@ sealed class TUserVariantFilterBit {
   static const USER_VARIANT_VSM = 32;
   static const USER_VARIANT_SSR = 64;
   static const USER_VARIANT_STE = 128;
-  static const USER_VARIANT_ALL = 255;
+  static const USER_VARIANT_MOTION_VECTORS = 256;
+  static const USER_VARIANT_ALL = 511;
 }
 
 sealed class TVertexAttribute {
@@ -8051,6 +8089,14 @@ sealed class TVertexAttribute {
   static const TVERTEX_ATTRIBUTE_CUSTOM5 = 13;
   static const TVERTEX_ATTRIBUTE_CUSTOM6 = 14;
   static const TVERTEX_ATTRIBUTE_CUSTOM7 = 15;
+  static const TVERTEX_ATTRIBUTE_MORPH_POSITION_0 = 8;
+  static const TVERTEX_ATTRIBUTE_MORPH_POSITION_1 = 9;
+  static const TVERTEX_ATTRIBUTE_MORPH_POSITION_2 = 10;
+  static const TVERTEX_ATTRIBUTE_MORPH_POSITION_3 = 11;
+  static const TVERTEX_ATTRIBUTE_MORPH_TANGENTS_0 = 12;
+  static const TVERTEX_ATTRIBUTE_MORPH_TANGENTS_1 = 13;
+  static const TVERTEX_ATTRIBUTE_MORPH_TANGENTS_2 = 14;
+  static const TVERTEX_ATTRIBUTE_MORPH_TANGENTS_3 = 15;
 }
 
 sealed class TVertexAttributeType {

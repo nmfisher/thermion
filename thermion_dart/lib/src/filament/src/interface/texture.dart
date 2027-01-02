@@ -135,6 +135,15 @@ enum TextureFormat {
   RGB_BPTC_UNSIGNED_FLOAT, // BC6H unsigned
   RGBA_BPTC_UNORM, // BC7
   SRGB_ALPHA_BPTC_UNORM, // BC7 sRGB
+  // 16-bit normalized formats
+  R16, // R 16-bits (normalized)
+  R16_SNORM, // R 16-bits (signed normalized)
+  RG16, // RG 16-bits each (normalized)
+  RG16_SNORM, // RG 16-bits each (signed normalized)
+  RGB16, // RGB 16-bits each (normalized)
+  RGB16_SNORM, // RGB 16-bits each (signed normalized)
+  RGBA16, // RGBA 16-bits each (normalized)
+  RGBA16_SNORM, // RGBA 16-bits each (signed normalized)
 }
 
 enum TextureUsage {
@@ -164,14 +173,17 @@ enum TextureUsage {
   /// !< Texture can be used the destination of a blit()
   TEXTURE_USAGE_BLIT_DST(128),
 
-  /// !< Texture can be used the destination of a blit()
+  /// !< Texture can be used for protected content
   TEXTURE_USAGE_PROTECTED(256),
 
   /// !< Texture can be used with generateMipmaps()
   TEXTURE_USAGE_GEN_MIPMAPPABLE(512),
 
   /// !< Default texture usage
-  TEXTURE_USAGE_DEFAULT(24);
+  TEXTURE_USAGE_DEFAULT(24),
+
+  /// !< Mask of all attachments
+  TEXTURE_USAGE_ALL_ATTACHMENTS(39);
 
   final int value;
   const TextureUsage(this.value);
@@ -189,6 +201,7 @@ enum TextureUsage {
     256 => TEXTURE_USAGE_PROTECTED,
     512 => TEXTURE_USAGE_GEN_MIPMAPPABLE,
     24 => TEXTURE_USAGE_DEFAULT,
+    39 => TEXTURE_USAGE_ALL_ATTACHMENTS,
     _ => throw ArgumentError("Unknown value for TTextureUsage: $value"),
   };
 }

@@ -40,14 +40,23 @@ class FogOptions {
 /// MSAA itself is enabled via [View.setAntiAliasing]; these values are
 /// preserved when MSAA is toggled.
 class MultiSampleAntiAliasingOptions {
+  /// Whether multi-sample anti-aliasing is enabled on the view (readback only).
+  ///
+  /// Matches `filament::MultiSampleAntiAliasingOptions::enabled`. Populated by
+  /// [View.getMultiSampleAntiAliasingOptions] and ignored by
+  /// [View.setMultiSampleAntiAliasingOptions]. Toggle MSAA via [View.setAntiAliasing].
+  final bool enabled;
+
   /// Number of samples. 0 is treated as 1; 1 disables MSAA. The effective
   /// count may be lower, depending on GPU capabilities.
+  ///
+  /// Defaults to 2 to match `Engine_createView` (Filament defaults to 4).
   final int sampleCount;
 
   /// Custom resolve improves quality for HDR scenes, but may impact performance.
   final bool customResolve;
 
-  const MultiSampleAntiAliasingOptions({this.sampleCount = 2, this.customResolve = false});
+  const MultiSampleAntiAliasingOptions({this.enabled = false, this.sampleCount = 2, this.customResolve = false});
 }
 
 /// Controls per-object motion vectors for temporal anti-aliasing.

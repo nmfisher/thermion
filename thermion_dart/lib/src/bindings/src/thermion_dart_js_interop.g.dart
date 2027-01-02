@@ -12134,9 +12134,30 @@ final class TAmbientOcclusionOptions extends Struct {
   Pointer<TAmbientOcclusionOptions> get address => super.address.cast();
   static const int byteSize = 108;
 
+  /// !< ambient occlusion algorithm
+  int get aoType {
+    final addr = Pointer<TAmbientOcclusionOptions>(this.address.addr + 0);
+    if (addr.addr % 4 != 0) {
+      final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
+      return data.getInt32(addr.addr, Endian.little);
+    }
+    final value = NativeLibrary.instance.getValue(addr, 'i32').toDartInt;
+    return value;
+  }
+
+  set aoType(int val) {
+    final addr = Pointer<TAmbientOcclusionOptions>(this.address.addr + 0);
+    if (addr.addr % 4 != 0) {
+      final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
+      data.setInt32(addr.addr, val, Endian.little);
+      return;
+    }
+    NativeLibrary.instance.setValue(addr, val.toJS, 'i32');
+  }
+
   /// !< Ambient Occlusion radius in meters, between 0 and ~10
   double get radius {
-    final addr = Pointer<TAmbientOcclusionOptions>(this.address.addr + 0);
+    final addr = Pointer<TAmbientOcclusionOptions>(this.address.addr + 4);
     if (addr.addr % 4 != 0) {
       final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
       return data.getFloat32(addr.addr, Endian.little);
@@ -12146,7 +12167,7 @@ final class TAmbientOcclusionOptions extends Struct {
   }
 
   set radius(double val) {
-    final addr = Pointer<TAmbientOcclusionOptions>(this.address.addr + 0);
+    final addr = Pointer<TAmbientOcclusionOptions>(this.address.addr + 4);
     if (addr.addr % 4 != 0) {
       final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
       data.setFloat32(addr.addr, val, Endian.little);
@@ -12157,7 +12178,7 @@ final class TAmbientOcclusionOptions extends Struct {
 
   /// !< Controls ambient occlusion's contrast. Must be positive
   double get power {
-    final addr = Pointer<TAmbientOcclusionOptions>(this.address.addr + 4);
+    final addr = Pointer<TAmbientOcclusionOptions>(this.address.addr + 8);
     if (addr.addr % 4 != 0) {
       final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
       return data.getFloat32(addr.addr, Endian.little);
@@ -12167,7 +12188,7 @@ final class TAmbientOcclusionOptions extends Struct {
   }
 
   set power(double val) {
-    final addr = Pointer<TAmbientOcclusionOptions>(this.address.addr + 4);
+    final addr = Pointer<TAmbientOcclusionOptions>(this.address.addr + 8);
     if (addr.addr % 4 != 0) {
       final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
       data.setFloat32(addr.addr, val, Endian.little);
@@ -12178,7 +12199,7 @@ final class TAmbientOcclusionOptions extends Struct {
 
   /// !< Self-occlusion bias in meters. Use to avoid self-occlusion. Between 0 and a few mm
   double get bias {
-    final addr = Pointer<TAmbientOcclusionOptions>(this.address.addr + 8);
+    final addr = Pointer<TAmbientOcclusionOptions>(this.address.addr + 12);
     if (addr.addr % 4 != 0) {
       final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
       return data.getFloat32(addr.addr, Endian.little);
@@ -12188,7 +12209,7 @@ final class TAmbientOcclusionOptions extends Struct {
   }
 
   set bias(double val) {
-    final addr = Pointer<TAmbientOcclusionOptions>(this.address.addr + 8);
+    final addr = Pointer<TAmbientOcclusionOptions>(this.address.addr + 12);
     if (addr.addr % 4 != 0) {
       final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
       data.setFloat32(addr.addr, val, Endian.little);
@@ -12199,7 +12220,7 @@ final class TAmbientOcclusionOptions extends Struct {
 
   /// !< How each dimension of the AO buffer is scaled. Must be either 0.5 or 1.0
   double get resolution {
-    final addr = Pointer<TAmbientOcclusionOptions>(this.address.addr + 12);
+    final addr = Pointer<TAmbientOcclusionOptions>(this.address.addr + 16);
     if (addr.addr % 4 != 0) {
       final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
       return data.getFloat32(addr.addr, Endian.little);
@@ -12209,7 +12230,7 @@ final class TAmbientOcclusionOptions extends Struct {
   }
 
   set resolution(double val) {
-    final addr = Pointer<TAmbientOcclusionOptions>(this.address.addr + 12);
+    final addr = Pointer<TAmbientOcclusionOptions>(this.address.addr + 16);
     if (addr.addr % 4 != 0) {
       final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
       data.setFloat32(addr.addr, val, Endian.little);
@@ -12220,7 +12241,7 @@ final class TAmbientOcclusionOptions extends Struct {
 
   /// !< Strength of the Ambient Occlusion effect
   double get intensity {
-    final addr = Pointer<TAmbientOcclusionOptions>(this.address.addr + 16);
+    final addr = Pointer<TAmbientOcclusionOptions>(this.address.addr + 20);
     if (addr.addr % 4 != 0) {
       final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
       return data.getFloat32(addr.addr, Endian.little);
@@ -12230,7 +12251,7 @@ final class TAmbientOcclusionOptions extends Struct {
   }
 
   set intensity(double val) {
-    final addr = Pointer<TAmbientOcclusionOptions>(this.address.addr + 16);
+    final addr = Pointer<TAmbientOcclusionOptions>(this.address.addr + 20);
     if (addr.addr % 4 != 0) {
       final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
       data.setFloat32(addr.addr, val, Endian.little);
@@ -12241,7 +12262,7 @@ final class TAmbientOcclusionOptions extends Struct {
 
   /// !< depth distance that constitute an edge for filtering
   double get bilateralThreshold {
-    final addr = Pointer<TAmbientOcclusionOptions>(this.address.addr + 20);
+    final addr = Pointer<TAmbientOcclusionOptions>(this.address.addr + 24);
     if (addr.addr % 4 != 0) {
       final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
       return data.getFloat32(addr.addr, Endian.little);
@@ -12251,7 +12272,7 @@ final class TAmbientOcclusionOptions extends Struct {
   }
 
   set bilateralThreshold(double val) {
-    final addr = Pointer<TAmbientOcclusionOptions>(this.address.addr + 20);
+    final addr = Pointer<TAmbientOcclusionOptions>(this.address.addr + 24);
     if (addr.addr % 4 != 0) {
       final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
       data.setFloat32(addr.addr, val, Endian.little);
@@ -12262,7 +12283,7 @@ final class TAmbientOcclusionOptions extends Struct {
 
   /// !< affects # of samples used for AO
   int get quality {
-    final addr = Pointer<TAmbientOcclusionOptions>(this.address.addr + 24);
+    final addr = Pointer<TAmbientOcclusionOptions>(this.address.addr + 28);
     if (addr.addr % 4 != 0) {
       final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
       return data.getInt32(addr.addr, Endian.little);
@@ -12272,7 +12293,7 @@ final class TAmbientOcclusionOptions extends Struct {
   }
 
   set quality(int val) {
-    final addr = Pointer<TAmbientOcclusionOptions>(this.address.addr + 24);
+    final addr = Pointer<TAmbientOcclusionOptions>(this.address.addr + 28);
     if (addr.addr % 4 != 0) {
       final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
       data.setInt32(addr.addr, val, Endian.little);
@@ -12283,7 +12304,7 @@ final class TAmbientOcclusionOptions extends Struct {
 
   /// !< affects AO smoothness
   int get lowPassFilter {
-    final addr = Pointer<TAmbientOcclusionOptions>(this.address.addr + 28);
+    final addr = Pointer<TAmbientOcclusionOptions>(this.address.addr + 32);
     if (addr.addr % 4 != 0) {
       final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
       return data.getInt32(addr.addr, Endian.little);
@@ -12293,7 +12314,7 @@ final class TAmbientOcclusionOptions extends Struct {
   }
 
   set lowPassFilter(int val) {
-    final addr = Pointer<TAmbientOcclusionOptions>(this.address.addr + 28);
+    final addr = Pointer<TAmbientOcclusionOptions>(this.address.addr + 32);
     if (addr.addr % 4 != 0) {
       final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
       data.setInt32(addr.addr, val, Endian.little);
@@ -12304,7 +12325,7 @@ final class TAmbientOcclusionOptions extends Struct {
 
   /// !< affects AO buffer upsampling quality
   int get upsampling {
-    final addr = Pointer<TAmbientOcclusionOptions>(this.address.addr + 32);
+    final addr = Pointer<TAmbientOcclusionOptions>(this.address.addr + 36);
     if (addr.addr % 4 != 0) {
       final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
       return data.getInt32(addr.addr, Endian.little);
@@ -12314,7 +12335,7 @@ final class TAmbientOcclusionOptions extends Struct {
   }
 
   set upsampling(int val) {
-    final addr = Pointer<TAmbientOcclusionOptions>(this.address.addr + 32);
+    final addr = Pointer<TAmbientOcclusionOptions>(this.address.addr + 36);
     if (addr.addr % 4 != 0) {
       final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
       data.setInt32(addr.addr, val, Endian.little);
@@ -12325,31 +12346,31 @@ final class TAmbientOcclusionOptions extends Struct {
 
   /// !< enables or disables screen-space ambient occlusion
   bool get enabled {
-    final addr = Pointer<TAmbientOcclusionOptions>(this.address.addr + 36);
+    final addr = Pointer<TAmbientOcclusionOptions>(this.address.addr + 40);
     final value = NativeLibrary.instance.getValue(addr, 'i8');
     return value.toDartInt == 1;
   }
 
   set enabled(bool val) {
-    final addr = Pointer<TAmbientOcclusionOptions>(this.address.addr + 36);
+    final addr = Pointer<TAmbientOcclusionOptions>(this.address.addr + 40);
     NativeLibrary.instance.setValue(addr, (val ? 1 : 0).toJS, 'i8');
   }
 
   /// !< enables bent normals computation from AO, and specular AO
   bool get bentNormals {
-    final addr = Pointer<TAmbientOcclusionOptions>(this.address.addr + 37);
+    final addr = Pointer<TAmbientOcclusionOptions>(this.address.addr + 41);
     final value = NativeLibrary.instance.getValue(addr, 'i8');
     return value.toDartInt == 1;
   }
 
   set bentNormals(bool val) {
-    final addr = Pointer<TAmbientOcclusionOptions>(this.address.addr + 37);
+    final addr = Pointer<TAmbientOcclusionOptions>(this.address.addr + 41);
     NativeLibrary.instance.setValue(addr, (val ? 1 : 0).toJS, 'i8');
   }
 
   /// !< min angle in radian to consider
   double get minHorizonAngleRad {
-    final addr = Pointer<TAmbientOcclusionOptions>(this.address.addr + 40);
+    final addr = Pointer<TAmbientOcclusionOptions>(this.address.addr + 44);
     if (addr.addr % 4 != 0) {
       final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
       return data.getFloat32(addr.addr, Endian.little);
@@ -12359,7 +12380,7 @@ final class TAmbientOcclusionOptions extends Struct {
   }
 
   set minHorizonAngleRad(double val) {
-    final addr = Pointer<TAmbientOcclusionOptions>(this.address.addr + 40);
+    final addr = Pointer<TAmbientOcclusionOptions>(this.address.addr + 44);
     if (addr.addr % 4 != 0) {
       final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
       data.setFloat32(addr.addr, val, Endian.little);
@@ -12368,41 +12389,20 @@ final class TAmbientOcclusionOptions extends Struct {
     NativeLibrary.instance.setValue(addr, val.toJS, 'float');
   }
 
-  TSsct get ssct => TSsct(Pointer<TSsct>(this.address.addr + 44));
+  TSsct get ssct => TSsct(Pointer<TSsct>(this.address.addr + 48));
   set ssct(TSsct val) {
     final heap = NativeLibrary.instance.HEAPU8.toDart;
     final source = val.address.addr;
     final bytes = heap.sublist(source, source + 40);
-    heap.setRange(this.address.addr + 44, this.address.addr + 44 + 40, bytes);
+    heap.setRange(this.address.addr + 48, this.address.addr + 48 + 40, bytes);
   }
 
-  TGtao get gtao => TGtao(Pointer<TGtao>(this.address.addr + 84));
+  TGtao get gtao => TGtao(Pointer<TGtao>(this.address.addr + 88));
   set gtao(TGtao val) {
     final heap = NativeLibrary.instance.HEAPU8.toDart;
     final source = val.address.addr;
     final bytes = heap.sublist(source, source + 20);
-    heap.setRange(this.address.addr + 84, this.address.addr + 84 + 20, bytes);
-  }
-
-  /// !< ambient occlusion algorithm
-  int get aoType {
-    final addr = Pointer<TAmbientOcclusionOptions>(this.address.addr + 104);
-    if (addr.addr % 4 != 0) {
-      final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
-      return data.getInt32(addr.addr, Endian.little);
-    }
-    final value = NativeLibrary.instance.getValue(addr, 'i32').toDartInt;
-    return value;
-  }
-
-  set aoType(int val) {
-    final addr = Pointer<TAmbientOcclusionOptions>(this.address.addr + 104);
-    if (addr.addr % 4 != 0) {
-      final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
-      data.setInt32(addr.addr, val, Endian.little);
-      return;
-    }
-    NativeLibrary.instance.setValue(addr, val.toJS, 'i32');
+    heap.setRange(this.address.addr + 88, this.address.addr + 88 + 20, bytes);
   }
 
   TAmbientOcclusionOptions(super.address);
@@ -13665,7 +13665,7 @@ extension TFrameInfoExt on Pointer<TFrameInfo> {
 
 final class TFrameInfo extends Struct {
   Pointer<TFrameInfo> get address => super.address.cast();
-  static const int byteSize = 64;
+  static const int byteSize = 120;
   int get frameId {
     final addr = Pointer<TFrameInfo>(this.address.addr + 0);
     if (addr.addr % 4 != 0) {
@@ -13777,10 +13777,101 @@ final class TFrameInfo extends Struct {
     data.setUint32(this.address.addr + 56 + 4, (val >> 32).toUnsigned(32).toInt(), Endian.little);
   }
 
+  BigInt get vsync {
+    final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
+    final low = data.getUint32(this.address.addr + 64, Endian.little);
+    final high = data.getInt32(this.address.addr + 64 + 4, Endian.little);
+    return (BigInt.from(high) << 32) | BigInt.from(low);
+  }
+
+  set vsync(BigInt val) {
+    final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
+    data.setUint32(this.address.addr + 64, val.toUnsigned(32).toInt(), Endian.little);
+    data.setUint32(this.address.addr + 64 + 4, (val >> 32).toUnsigned(32).toInt(), Endian.little);
+  }
+
+  BigInt get displayPresent {
+    final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
+    final low = data.getUint32(this.address.addr + 72, Endian.little);
+    final high = data.getInt32(this.address.addr + 72 + 4, Endian.little);
+    return (BigInt.from(high) << 32) | BigInt.from(low);
+  }
+
+  set displayPresent(BigInt val) {
+    final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
+    data.setUint32(this.address.addr + 72, val.toUnsigned(32).toInt(), Endian.little);
+    data.setUint32(this.address.addr + 72 + 4, (val >> 32).toUnsigned(32).toInt(), Endian.little);
+  }
+
+  BigInt get presentDeadline {
+    final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
+    final low = data.getUint32(this.address.addr + 80, Endian.little);
+    final high = data.getInt32(this.address.addr + 80 + 4, Endian.little);
+    return (BigInt.from(high) << 32) | BigInt.from(low);
+  }
+
+  set presentDeadline(BigInt val) {
+    final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
+    data.setUint32(this.address.addr + 80, val.toUnsigned(32).toInt(), Endian.little);
+    data.setUint32(this.address.addr + 80 + 4, (val >> 32).toUnsigned(32).toInt(), Endian.little);
+  }
+
+  BigInt get displayPresentInterval {
+    final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
+    final low = data.getUint32(this.address.addr + 88, Endian.little);
+    final high = data.getInt32(this.address.addr + 88 + 4, Endian.little);
+    return (BigInt.from(high) << 32) | BigInt.from(low);
+  }
+
+  set displayPresentInterval(BigInt val) {
+    final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
+    data.setUint32(this.address.addr + 88, val.toUnsigned(32).toInt(), Endian.little);
+    data.setUint32(this.address.addr + 88 + 4, (val >> 32).toUnsigned(32).toInt(), Endian.little);
+  }
+
+  BigInt get compositionToPresentLatency {
+    final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
+    final low = data.getUint32(this.address.addr + 96, Endian.little);
+    final high = data.getInt32(this.address.addr + 96 + 4, Endian.little);
+    return (BigInt.from(high) << 32) | BigInt.from(low);
+  }
+
+  set compositionToPresentLatency(BigInt val) {
+    final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
+    data.setUint32(this.address.addr + 96, val.toUnsigned(32).toInt(), Endian.little);
+    data.setUint32(this.address.addr + 96 + 4, (val >> 32).toUnsigned(32).toInt(), Endian.little);
+  }
+
+  BigInt get expectedPresentLatency {
+    final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
+    final low = data.getUint32(this.address.addr + 104, Endian.little);
+    final high = data.getInt32(this.address.addr + 104 + 4, Endian.little);
+    return (BigInt.from(high) << 32) | BigInt.from(low);
+  }
+
+  set expectedPresentLatency(BigInt val) {
+    final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
+    data.setUint32(this.address.addr + 104, val.toUnsigned(32).toInt(), Endian.little);
+    data.setUint32(this.address.addr + 104 + 4, (val >> 32).toUnsigned(32).toInt(), Endian.little);
+  }
+
+  BigInt get frameScheduleTime {
+    final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
+    final low = data.getUint32(this.address.addr + 112, Endian.little);
+    final high = data.getInt32(this.address.addr + 112 + 4, Endian.little);
+    return (BigInt.from(high) << 32) | BigInt.from(low);
+  }
+
+  set frameScheduleTime(BigInt val) {
+    final data = ByteData.sublistView(NativeLibrary.instance.HEAPU8.toDart);
+    data.setUint32(this.address.addr + 112, val.toUnsigned(32).toInt(), Endian.little);
+    data.setUint32(this.address.addr + 112 + 4, (val >> 32).toUnsigned(32).toInt(), Endian.little);
+  }
+
   TFrameInfo(super.address);
 
   static Pointer<TFrameInfo> stackAlloc() {
-    return Pointer<TFrameInfo>(NativeLibrary.instance.stackAlloc<TFrameInfo>(64));
+    return Pointer<TFrameInfo>(NativeLibrary.instance.stackAlloc<TFrameInfo>(120));
   }
 }
 
@@ -14530,7 +14621,7 @@ sealed class TMovementSpace {
 }
 
 /// Tuning for multi-sample anti-aliasing. MSAA itself is switched on/off via
-/// View_setAntiAliasing; these values are preserved across that call.
+/// View_setAntiAliasing; View_setMultiSampleAntiAliasingOptions preserves enabled.
 
 extension TMultiSampleAntiAliasingOptionsExt on Pointer<TMultiSampleAntiAliasingOptions> {
   TMultiSampleAntiAliasingOptions toDart() {
@@ -14546,30 +14637,43 @@ extension TMultiSampleAntiAliasingOptionsExt on Pointer<TMultiSampleAntiAliasing
 
 final class TMultiSampleAntiAliasingOptions extends Struct {
   Pointer<TMultiSampleAntiAliasingOptions> get address => super.address.cast();
-  static const int byteSize = 2;
+  static const int byteSize = 3;
+
+  /// whether MSAA is enabled on the view (readback only; ignored by
+  /// View_setMultiSampleAntiAliasingOptions). Toggle MSAA via View_setAntiAliasing.
+  bool get enabled {
+    final addr = Pointer<TMultiSampleAntiAliasingOptions>(this.address.addr + 0);
+    final value = NativeLibrary.instance.getValue(addr, 'i8');
+    return value.toDartInt == 1;
+  }
+
+  set enabled(bool val) {
+    final addr = Pointer<TMultiSampleAntiAliasingOptions>(this.address.addr + 0);
+    NativeLibrary.instance.setValue(addr, (val ? 1 : 0).toJS, 'i8');
+  }
 
   /// number of samples (0 is treated as 1; 1 disables MSAA). The effective
   /// count may be lower, depending on GPU capabilities.
   int get sampleCount {
-    final addr = Pointer<TMultiSampleAntiAliasingOptions>(this.address.addr + 0);
+    final addr = Pointer<TMultiSampleAntiAliasingOptions>(this.address.addr + 1);
     final value = NativeLibrary.instance.getValue(addr, 'i8').toDartInt;
     return value;
   }
 
   set sampleCount(int val) {
-    final addr = Pointer<TMultiSampleAntiAliasingOptions>(this.address.addr + 0);
+    final addr = Pointer<TMultiSampleAntiAliasingOptions>(this.address.addr + 1);
     NativeLibrary.instance.setValue(addr, val.toJS, 'i8');
   }
 
   /// custom resolve improves quality for HDR scenes, but may impact performance.
   bool get customResolve {
-    final addr = Pointer<TMultiSampleAntiAliasingOptions>(this.address.addr + 1);
+    final addr = Pointer<TMultiSampleAntiAliasingOptions>(this.address.addr + 2);
     final value = NativeLibrary.instance.getValue(addr, 'i8');
     return value.toDartInt == 1;
   }
 
   set customResolve(bool val) {
-    final addr = Pointer<TMultiSampleAntiAliasingOptions>(this.address.addr + 1);
+    final addr = Pointer<TMultiSampleAntiAliasingOptions>(this.address.addr + 2);
     NativeLibrary.instance.setValue(addr, (val ? 1 : 0).toJS, 'i8');
   }
 
@@ -14577,7 +14681,7 @@ final class TMultiSampleAntiAliasingOptions extends Struct {
 
   static Pointer<TMultiSampleAntiAliasingOptions> stackAlloc() {
     return Pointer<TMultiSampleAntiAliasingOptions>(
-      NativeLibrary.instance.stackAlloc<TMultiSampleAntiAliasingOptions>(2),
+      NativeLibrary.instance.stackAlloc<TMultiSampleAntiAliasingOptions>(3),
     );
   }
 }
@@ -16414,6 +16518,14 @@ sealed class TTextureFormat {
   static const TEXTUREFORMAT_RGB_BPTC_UNSIGNED_FLOAT = 106;
   static const TEXTUREFORMAT_RGBA_BPTC_UNORM = 107;
   static const TEXTUREFORMAT_SRGB_ALPHA_BPTC_UNORM = 108;
+  static const TEXTUREFORMAT_R16 = 109;
+  static const TEXTUREFORMAT_R16_SNORM = 110;
+  static const TEXTUREFORMAT_RG16 = 111;
+  static const TEXTUREFORMAT_RG16_SNORM = 112;
+  static const TEXTUREFORMAT_RGB16 = 113;
+  static const TEXTUREFORMAT_RGB16_SNORM = 114;
+  static const TEXTUREFORMAT_RGBA16 = 115;
+  static const TEXTUREFORMAT_RGBA16_SNORM = 116;
 }
 
 extension TTextureSamplerExt on Pointer<TTextureSampler> {
@@ -16467,7 +16579,7 @@ sealed class TTextureUsage {
   /// !< Texture can be used the destination of a blit()
   static const TEXTURE_USAGE_BLIT_DST = 128;
 
-  /// !< Texture can be used the destination of a blit()
+  /// !< Texture can be used for protected content
   static const TEXTURE_USAGE_PROTECTED = 256;
 
   /// !< Texture can be used with generateMipmaps()
@@ -16475,6 +16587,9 @@ sealed class TTextureUsage {
 
   /// !< Default texture usage
   static const TEXTURE_USAGE_DEFAULT = 24;
+
+  /// !< Mask of all attachments
+  static const TEXTURE_USAGE_ALL_ATTACHMENTS = 39;
 }
 
 extension TToneMapperExt on Pointer<TToneMapper> {
@@ -16535,7 +16650,8 @@ sealed class TUserVariantFilterBit {
   static const USER_VARIANT_VSM = 32;
   static const USER_VARIANT_SSR = 64;
   static const USER_VARIANT_STE = 128;
-  static const USER_VARIANT_ALL = 255;
+  static const USER_VARIANT_MOTION_VECTORS = 256;
+  static const USER_VARIANT_ALL = 511;
 }
 
 sealed class TVertexAttribute {
@@ -16554,6 +16670,14 @@ sealed class TVertexAttribute {
   static const TVERTEX_ATTRIBUTE_CUSTOM5 = 13;
   static const TVERTEX_ATTRIBUTE_CUSTOM6 = 14;
   static const TVERTEX_ATTRIBUTE_CUSTOM7 = 15;
+  static const TVERTEX_ATTRIBUTE_MORPH_POSITION_0 = 8;
+  static const TVERTEX_ATTRIBUTE_MORPH_POSITION_1 = 9;
+  static const TVERTEX_ATTRIBUTE_MORPH_POSITION_2 = 10;
+  static const TVERTEX_ATTRIBUTE_MORPH_POSITION_3 = 11;
+  static const TVERTEX_ATTRIBUTE_MORPH_TANGENTS_0 = 12;
+  static const TVERTEX_ATTRIBUTE_MORPH_TANGENTS_1 = 13;
+  static const TVERTEX_ATTRIBUTE_MORPH_TANGENTS_2 = 14;
+  static const TVERTEX_ATTRIBUTE_MORPH_TANGENTS_3 = 15;
 }
 
 sealed class TVertexAttributeType {

@@ -27,6 +27,13 @@ struct TFrameInfo {
     int64_t backendBeginFrame;
     int64_t backendEndFrame;
     int64_t gpuFrameComplete;
+    int64_t vsync;
+    int64_t displayPresent;
+    int64_t presentDeadline;
+    int64_t displayPresentInterval;
+    int64_t compositionToPresentLatency;
+    int64_t expectedPresentLatency;
+    int64_t frameScheduleTime;
 };
 typedef struct TFrameInfo TFrameInfo;
 

@@ -94,6 +94,7 @@ void main() async {
 
   test('variant mask helper mirrors the native bit values', () {
     expect(UserVariantFilterBit.maskOf(UserVariantFilterBit.all), TUserVariantFilterBit.USER_VARIANT_ALL);
+    expect(UserVariantFilterBit.motionVectors.mask, TUserVariantFilterBit.USER_VARIANT_MOTION_VECTORS);
     expect(
       UserVariantFilterBit.maskOf({UserVariantFilterBit.directionalLighting, UserVariantFilterBit.fog}),
       TUserVariantFilterBit.USER_VARIANT_DIRECTIONAL_LIGHTING | TUserVariantFilterBit.USER_VARIANT_FOG,

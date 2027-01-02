@@ -1023,20 +1023,33 @@ void main() async {
     await ViewerBuilder(testHelper).execute((result) async {
       final view = result.viewer.view;
       final defaults = view.getMultiSampleAntiAliasingOptions();
+      expect(defaults.enabled, isFalse);
       expect(defaults.sampleCount, 2);
       expect(defaults.customResolve, isFalse);
 
       await view.setMultiSampleAntiAliasingOptions(
-        const MultiSampleAntiAliasingOptions(sampleCount: 4, customResolve: true),
+        const MultiSampleAntiAliasingOptions(enabled: true, sampleCount: 4, customResolve: true),
       );
       var options = view.getMultiSampleAntiAliasingOptions();
+      expect(options.enabled, isFalse);
       expect(options.sampleCount, 4);
       expect(options.customResolve, isTrue);
 
-      // Toggling AA must not reset the MSAA tuning.
+      // Toggling AA must not reset the MSAA tuning, and setMultiSampleAntiAliasingOptions
+      // must preserve enabled in both directions.
       await view.setAntiAliasing(true, false, false);
+      options = view.getMultiSampleAntiAliasingOptions();
+      expect(options.enabled, isTrue);
+
+      await view.setMultiSampleAntiAliasingOptions(
+        const MultiSampleAntiAliasingOptions(sampleCount: 4, customResolve: true),
+      );
+      options = view.getMultiSampleAntiAliasingOptions();
+      expect(options.enabled, isTrue);
+
       await view.setAntiAliasing(false, false, false);
       options = view.getMultiSampleAntiAliasingOptions();
+      expect(options.enabled, isFalse);
       expect(options.sampleCount, 4);
       expect(options.customResolve, isTrue);
 

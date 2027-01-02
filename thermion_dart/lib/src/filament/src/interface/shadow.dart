@@ -60,7 +60,9 @@ class ShadowOptions {
   /// VSM blur width (0.0 to disable, max 125).
   final double vsmBlurWidth;
 
-  /// Light bulb radius for soft shadows (used with DPCF/PCSS).
+  /// Light bulb radius for soft shadows (used with PCSS).
+  ///
+  /// A negative value uses the per-light-type default in Filament.
   final double shadowBulbRadius;
 
   /// Light-specific multiplier applied to the final PCSS penumbra size.
@@ -100,7 +102,7 @@ class ShadowOptions {
     this.maxShadowDistance = 0.3,
     this.vsmElvsm = false,
     this.vsmBlurWidth = 0.0,
-    this.shadowBulbRadius = 0.02,
+    this.shadowBulbRadius = -1.0,
     this.penumbraScale = 1.0,
     this.penumbraRatioScale = 1.0,
     this.maxPenumbraRatio = 0.0,

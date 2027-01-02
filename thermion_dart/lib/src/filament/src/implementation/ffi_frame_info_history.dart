@@ -28,6 +28,13 @@ Future<List<FrameTimingInfo>> getFrameInfoHistory(
           backendBeginFrame: _exactInt(out[i].backendBeginFrame),
           backendEndFrame: _exactInt(out[i].backendEndFrame),
           gpuFrameComplete: _exactInt(out[i].gpuFrameComplete),
+          vsync: _exactInt(out[i].vsync),
+          displayPresent: _exactInt(out[i].displayPresent),
+          presentDeadline: _exactInt(out[i].presentDeadline),
+          displayPresentInterval: _exactInt(out[i].displayPresentInterval),
+          compositionToPresentLatency: _exactInt(out[i].compositionToPresentLatency),
+          expectedPresentLatency: _exactInt(out[i].expectedPresentLatency),
+          frameScheduleTime: _exactInt(out[i].frameScheduleTime),
         ),
     ];
   } finally {
