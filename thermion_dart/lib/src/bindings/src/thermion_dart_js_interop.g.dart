@@ -1036,6 +1036,7 @@ extension type GeneratedBindings(NativeLibrary _) implements JSObject {
     size_t size,
     Pointer<NativeFunction<void Function(PointerClass<TTexture>)>> onComplete,
   );
+  external void _LightManager_colorTemperatureToRgb(Pointer<double3> double3_out, double colorTemperature);
   external void _LightManager_computeLogSplits(Pointer<Float32> splitPositions, int cascades, double near, double far);
   external void _LightManager_computePracticalSplits(
     Pointer<Float32> splitPositions,
@@ -1085,7 +1086,6 @@ extension type GeneratedBindings(NativeLibrary _) implements JSObject {
   external int _LightManager_isPointLight(Pointer<TLightManager> tLightManager, EntityId entity);
   external int _LightManager_isShadowCaster(Pointer<TLightManager> tLightManager, EntityId entity);
   external int _LightManager_isSpotLight(Pointer<TLightManager> tLightManager, EntityId entity);
-  external double _LightManager_rgbToColorTemperature(double r, double g, double b);
   external void _LightManager_setColor(
     Pointer<TLightManager> tLightManager,
     EntityId entity,
@@ -6056,6 +6056,12 @@ void Ktx2Reader_createTextureJobThread(
   return result;
 }
 
+double3 LightManager_colorTemperatureToRgb(double colorTemperature) {
+  final double3_out = double3.stackAlloc();
+  final result = GeneratedBindings.instance._LightManager_colorTemperatureToRgb(double3_out.cast(), colorTemperature);
+  return double3_out.toDart();
+}
+
 void LightManager_computeLogSplits(Pointer<Float32> splitPositions, int cascades, double near, double far) {
   final result = GeneratedBindings.instance._LightManager_computeLogSplits(splitPositions, cascades, near, far);
   return result;
@@ -6193,11 +6199,6 @@ bool LightManager_isShadowCaster(Pointer<TLightManager> tLightManager, DartEntit
 bool LightManager_isSpotLight(Pointer<TLightManager> tLightManager, DartEntityId entity) {
   final result = GeneratedBindings.instance._LightManager_isSpotLight(tLightManager.cast(), entity);
   return result == 1;
-}
-
-double LightManager_rgbToColorTemperature(double r, double g, double b) {
-  final result = GeneratedBindings.instance._LightManager_rgbToColorTemperature(r, g, b);
-  return result;
 }
 
 void LightManager_setColor(Pointer<TLightManager> tLightManager, DartEntityId entity, double r, double g, double b) {

@@ -575,4 +575,23 @@ void main() async {
       expect(allEqual, isFalse);
     });
   });
+
+  test('LightManager colorTemperatureToRgb converts Kelvin to linear RGB', () async {
+    await ViewerBuilder(testHelper).execute((result) async {
+      final lightManager = FilamentApp.instance!.lightManager;
+
+      final warm = lightManager.colorTemperatureToRgb(2000);
+      final neutral = lightManager.colorTemperatureToRgb(6500);
+      final cool = lightManager.colorTemperatureToRgb(10000);
+
+      expect(warm, hasLength(3));
+      expect(neutral, hasLength(3));
+      expect(cool, hasLength(3));
+
+      expect(warm[0], greaterThan(warm[2]));
+      expect(cool[2], greaterThan(cool[0]));
+      expect(neutral[0], closeTo(neutral[1], 0.1));
+      expect(neutral[1], closeTo(neutral[2], 0.1));
+    });
+  });
 }

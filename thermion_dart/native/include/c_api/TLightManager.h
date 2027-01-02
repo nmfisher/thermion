@@ -106,7 +106,7 @@ extern "C"
 	EMSCRIPTEN_KEEPALIVE void LightManager_computePracticalSplits(float* splitPositions, uint8_t cascades, float near, float far, float lambda);
 
 	// Color temperature conversion utilities
-	EMSCRIPTEN_KEEPALIVE double LightManager_rgbToColorTemperature(double r, double g, double b);
+	EMSCRIPTEN_KEEPALIVE double3 LightManager_colorTemperatureToRgb(double colorTemperature);
 
 #ifdef __cplusplus
 }
