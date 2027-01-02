@@ -609,6 +609,7 @@ namespace thermion
             tOptions.jitterPattern = static_cast<uint8_t>(taaOpts.jitterPattern);
             tOptions.upscaling = taaOpts.upscaling;
             tOptions.depthDisocclusion = taaOpts.depthDisocclusion;
+            tOptions.enabled = taaOpts.enabled;
             return tOptions;
         }
 

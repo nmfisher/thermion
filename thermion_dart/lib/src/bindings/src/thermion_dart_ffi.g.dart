@@ -7721,6 +7721,11 @@ final class TTemporalAntiAliasingOptions extends ffi.Struct {
   @ffi.Bool()
   external bool depthDisocclusion;
 
+  /// whether TAA is enabled on the view (readback only; ignored by
+  /// View_setTemporalAntiAliasingOptions). Toggle TAA via View_setAntiAliasing.
+  @ffi.Bool()
+  external bool enabled;
+
   /// Temporal upscaling factor, 1.0 for native resolution.
   @ffi.Float()
   external double upscaling;

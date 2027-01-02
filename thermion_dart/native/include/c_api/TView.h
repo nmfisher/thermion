@@ -269,6 +269,9 @@ struct TTemporalAntiAliasingOptions {
     uint8_t jitterPattern;
     /** reject history on newly exposed surfaces using the previous depth buffer. */
     bool depthDisocclusion;
+    /** whether TAA is enabled on the view (readback only; ignored by
+     *  View_setTemporalAntiAliasingOptions). Toggle TAA via View_setAntiAliasing. */
+    bool enabled;
     /** Temporal upscaling factor, 1.0 for native resolution. */
     float upscaling;
 };

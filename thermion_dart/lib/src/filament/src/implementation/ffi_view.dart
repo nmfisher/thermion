@@ -225,6 +225,7 @@ class FFIView extends View<Pointer<TView>> {
         jitterPattern: TaaJitterPattern.values[tOptions.jitterPattern],
         upscaling: tOptions.upscaling,
         depthDisocclusion: tOptions.depthDisocclusion,
+        enabled: tOptions.enabled,
       );
     });
   }

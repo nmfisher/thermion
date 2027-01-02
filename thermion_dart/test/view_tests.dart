@@ -1051,18 +1051,29 @@ void main() async {
     await ViewerBuilder(testHelper).setRenderTargetEnabled(true).execute((result) async {
       final view = result.viewer.view;
       final defaults = view.getTemporalAntiAliasingOptions();
+      expect(defaults.enabled, isFalse);
       expect(defaults.feedback, closeTo(0.12, 0.001));
       expect(defaults.sharpness, closeTo(0.0, 0.001));
 
       await view.setTemporalAntiAliasingOptions(const TemporalAntiAliasingOptions(feedback: 0.3, sharpness: 0.5));
       var options = view.getTemporalAntiAliasingOptions();
+      expect(options.enabled, isFalse);
       expect(options.feedback, closeTo(0.3, 0.001));
       expect(options.sharpness, closeTo(0.5, 0.001));
 
-      // Toggling AA must not reset the TAA tuning.
+      // Toggling AA must not reset the TAA tuning, and setTemporalAntiAliasingOptions
+      // must not overwrite the enabled flag.
       await view.setAntiAliasing(false, false, true);
+      options = view.getTemporalAntiAliasingOptions();
+      expect(options.enabled, isTrue);
+
+      await view.setTemporalAntiAliasingOptions(const TemporalAntiAliasingOptions(feedback: 0.3, sharpness: 0.5));
+      options = view.getTemporalAntiAliasingOptions();
+      expect(options.enabled, isTrue);
+
       await view.setAntiAliasing(false, true, false);
       options = view.getTemporalAntiAliasingOptions();
+      expect(options.enabled, isFalse);
       expect(options.feedback, closeTo(0.3, 0.001));
       expect(options.sharpness, closeTo(0.5, 0.001));
     });

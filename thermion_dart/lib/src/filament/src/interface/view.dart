@@ -64,7 +64,12 @@ class MotionVectorsOptions {
 /// TAA itself is enabled via [View.setAntiAliasing]; these values are
 /// preserved when TAA is toggled.
 class TemporalAntiAliasingOptions {
-  /// History feedback, between 0 (maximum temporal AA) and 1 (no temporal AA).
+  /// Current-frame EMA blend weight (alpha), between 0 and 1.
+  ///
+  /// The resolved colour blends history and the current frame with weight
+  /// `feedback` on the current frame (`mix(history, current, feedback)`), so
+  /// `feedback: 0.0` with [TaaBoxClipping.NONE] freezes Frame 1 rather than
+  /// averaging N frames, while `feedback: 1.0` disables temporal smoothing.
   ///
   /// Higher values settle faster after camera motion, at the cost of less
   /// smoothing.
@@ -84,6 +89,7 @@ class TemporalAntiAliasingOptions {
     this.jitterPattern = TaaJitterPattern.HALTON_23_X16,
     this.upscaling = 1.0,
     this.depthDisocclusion = false,
+    this.enabled = false,
   });
 
   /// Texturing LOD bias (typically -1 or -2).
@@ -113,6 +119,13 @@ class TemporalAntiAliasingOptions {
 
   /// Compare previous-frame depth to reject stale colour on newly exposed surfaces.
   final bool depthDisocclusion;
+
+  /// Whether temporal anti-aliasing is enabled on the view (readback only).
+  ///
+  /// Populated by [View.getTemporalAntiAliasingOptions] and ignored by
+  /// [View.setTemporalAntiAliasingOptions]. Toggle TAA via
+  /// [View.setAntiAliasing].
+  final bool enabled;
 }
 
 /// Mirrors `filament::TemporalAntiAliasingOptions::BoxType` (order matters).

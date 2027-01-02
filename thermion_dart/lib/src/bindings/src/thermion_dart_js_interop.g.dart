@@ -15958,6 +15958,19 @@ final class TTemporalAntiAliasingOptions extends Struct {
     NativeLibrary.instance.setValue(addr, (val ? 1 : 0).toJS, 'i8');
   }
 
+  /// whether TAA is enabled on the view (readback only; ignored by
+  /// View_setTemporalAntiAliasingOptions). Toggle TAA via View_setAntiAliasing.
+  bool get enabled {
+    final addr = Pointer<TTemporalAntiAliasingOptions>(this.address.addr + 21);
+    final value = NativeLibrary.instance.getValue(addr, 'i8');
+    return value.toDartInt == 1;
+  }
+
+  set enabled(bool val) {
+    final addr = Pointer<TTemporalAntiAliasingOptions>(this.address.addr + 21);
+    NativeLibrary.instance.setValue(addr, (val ? 1 : 0).toJS, 'i8');
+  }
+
   /// Temporal upscaling factor, 1.0 for native resolution.
   double get upscaling {
     final addr = Pointer<TTemporalAntiAliasingOptions>(this.address.addr + 24);
