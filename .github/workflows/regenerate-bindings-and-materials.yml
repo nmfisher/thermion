@@ -165,6 +165,11 @@ jobs:
           python3 -m unittest discover -s scripts -p 'test_generate_tbackend.py' -v
           make tbackend-check
 
+      - name: Check TemporalAntiAliasingOptions drift vs Filament
+        run: |
+          python3 -m unittest discover -s scripts -p 'test_generate_taa_options.py' -v
+          make taa-options-check
+
       - name: Cache pub dependencies
         uses: actions/cache@v4
         with:

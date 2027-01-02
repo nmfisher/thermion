@@ -8,6 +8,7 @@ import 'package:thermion_dart/src/filament/src/implementation/highlight_overlay_
 import 'package:thermion_dart/src/filament/src/implementation/ffi_render_target.dart';
 import 'package:thermion_dart/src/filament/src/implementation/ffi_scene.dart';
 import 'package:thermion_dart/src/filament/src/implementation/ffi_color_grading.dart';
+import 'package:thermion_dart/src/filament/src/implementation/temporal_anti_aliasing_options_codec.g.dart';
 import 'package:thermion_dart/thermion_dart.dart';
 import 'ffi_filament_app.dart';
 
@@ -195,16 +196,7 @@ class FFIView extends View<Pointer<TView>> {
     await withVoidCallback(
       (requestId, cb) => withStackScope(() {
         final tOptions = StructAllocator.create<TTemporalAntiAliasingOptions>();
-        tOptions.feedback = options.feedback;
-        tOptions.sharpness = options.sharpness;
-        tOptions.lodBias = options.lodBias;
-        tOptions.varianceGamma = options.varianceGamma;
-        tOptions.preventFlickering = options.preventFlickering;
-        tOptions.boxType = options.boxType.index;
-        tOptions.boxClipping = options.boxClipping.index;
-        tOptions.jitterPattern = options.jitterPattern.index;
-        tOptions.upscaling = options.upscaling;
-        tOptions.depthDisocclusion = options.depthDisocclusion;
+        writeTemporalAntiAliasingOptions(options, tOptions);
         View_setTemporalAntiAliasingOptionsJobThread(_app.jobThreadHandle, view, tOptions, requestId, cb);
       }),
     );
@@ -214,19 +206,7 @@ class FFIView extends View<Pointer<TView>> {
   TemporalAntiAliasingOptions getTemporalAntiAliasingOptions() {
     return withStackScope(() {
       final tOptions = View_getTemporalAntiAliasingOptions(view);
-      return TemporalAntiAliasingOptions(
-        feedback: tOptions.feedback,
-        sharpness: tOptions.sharpness,
-        lodBias: tOptions.lodBias,
-        varianceGamma: tOptions.varianceGamma,
-        preventFlickering: tOptions.preventFlickering,
-        boxType: TaaBoxType.values[tOptions.boxType],
-        boxClipping: TaaBoxClipping.values[tOptions.boxClipping],
-        jitterPattern: TaaJitterPattern.values[tOptions.jitterPattern],
-        upscaling: tOptions.upscaling,
-        depthDisocclusion: tOptions.depthDisocclusion,
-        enabled: tOptions.enabled,
-      );
+      return readTemporalAntiAliasingOptions(tOptions);
     });
   }
 

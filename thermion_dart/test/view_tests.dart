@@ -1116,6 +1116,20 @@ void main() async {
           boxType: TaaBoxType.AABB_VARIANCE,
           boxClipping: TaaBoxClipping.CLAMP,
           jitterPattern: TaaJitterPattern.HALTON_23_X32,
+          filterHistory: false,
+          filterInput: false,
+          useYCoCg: true,
+          hdr: false,
+          historyReprojection: false,
+          motionAdaptiveHistory: true,
+          motionDeltaThreshold: 2.5,
+          minBoxStrength: 0.2,
+          minAlphaStrength: 0.4,
+          skyDepthThreshold: 0.005,
+          motionHoldFrames: 6.0,
+          disocclusionDepthThreshold: 0.004,
+          disocclusionHistoryNeighborhood: false,
+          exactLanczosSupport: true,
         ),
       );
       await view.setAntiAliasing(false, false, true);
@@ -1127,6 +1141,20 @@ void main() async {
       expect(options.boxType, TaaBoxType.AABB_VARIANCE);
       expect(options.boxClipping, TaaBoxClipping.CLAMP);
       expect(options.jitterPattern, TaaJitterPattern.HALTON_23_X32);
+      expect(options.filterHistory, isFalse);
+      expect(options.filterInput, isFalse);
+      expect(options.useYCoCg, isTrue);
+      expect(options.hdr, isFalse);
+      expect(options.historyReprojection, isFalse);
+      expect(options.motionAdaptiveHistory, isTrue);
+      expect(options.motionDeltaThreshold, closeTo(2.5, 0.001));
+      expect(options.minBoxStrength, closeTo(0.2, 0.001));
+      expect(options.minAlphaStrength, closeTo(0.4, 0.001));
+      expect(options.skyDepthThreshold, closeTo(0.005, 0.0001));
+      expect(options.motionHoldFrames, closeTo(6.0, 0.001));
+      expect(options.disocclusionDepthThreshold, closeTo(0.004, 0.0001));
+      expect(options.disocclusionHistoryNeighborhood, isFalse);
+      expect(options.exactLanczosSupport, isTrue);
     });
   });
 

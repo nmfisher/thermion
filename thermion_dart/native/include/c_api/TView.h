@@ -1,6 +1,7 @@
 #pragma once
 
 #include "APIExport.h"
+#include "TTemporalAntiAliasingOptions.h"
 
 #ifdef __cplusplus
 namespace thermion {
@@ -242,40 +243,6 @@ typedef struct TMultiSampleAntiAliasingOptions TMultiSampleAntiAliasingOptions;
 
 EMSCRIPTEN_KEEPALIVE void View_setMultiSampleAntiAliasingOptions(TView *tView, TMultiSampleAntiAliasingOptions options);
 EMSCRIPTEN_KEEPALIVE TMultiSampleAntiAliasingOptions View_getMultiSampleAntiAliasingOptions(TView *tView);
-
-/**
- * Tuning for temporal anti-aliasing. TAA itself is switched on/off via
- * View_setAntiAliasing; these values are preserved across that call.
- */
-struct TTemporalAntiAliasingOptions {
-    /** history feedback, between 0 (maximum temporal AA) and 1 (no temporal AA). */
-    float feedback;
-    /** post-TAA sharpen, between 0 (none) and 1. */
-    float sharpness;
-    /** texturing lod bias (typically -1 or -2). */
-    float lodBias;
-    /** history rejection variance gamma, range [0.75, 1.25]. Higher values
-     *  increase ghosting, lower values increase jittering. */
-    float varianceGamma;
-    /** adjust the feedback dynamically to reduce flickering. */
-    bool preventFlickering;
-    /** filament::TemporalAntiAliasingOptions::BoxType (0 = AABB, 1 = AABB_VARIANCE). */
-    uint8_t boxType;
-    /** filament::TemporalAntiAliasingOptions::BoxClipping (0 = ACCURATE, 1 = CLAMP, 2 = NONE). */
-    uint8_t boxClipping;
-    /** filament::TemporalAntiAliasingOptions::JitterPattern (0 = RGSS_X4,
-     *  1 = UNIFORM_HELIX_X4, 2 = HALTON_23_X8, 3 = HALTON_23_X16, 4 = HALTON_23_X32,
-     *  5 = HALTON_23_SCALED). */
-    uint8_t jitterPattern;
-    /** reject history on newly exposed surfaces using the previous depth buffer. */
-    bool depthDisocclusion;
-    /** whether TAA is enabled on the view (readback only; ignored by
-     *  View_setTemporalAntiAliasingOptions). Toggle TAA via View_setAntiAliasing. */
-    bool enabled;
-    /** Temporal upscaling factor, 1.0 for native resolution. */
-    float upscaling;
-};
-typedef struct TTemporalAntiAliasingOptions TTemporalAntiAliasingOptions;
 
 EMSCRIPTEN_KEEPALIVE void View_setTemporalAntiAliasingOptions(TView *tView, TTemporalAntiAliasingOptions options);
 EMSCRIPTEN_KEEPALIVE TTemporalAntiAliasingOptions View_getTemporalAntiAliasingOptions(TView *tView);
