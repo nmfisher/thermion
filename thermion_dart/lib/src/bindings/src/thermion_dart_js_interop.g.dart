@@ -15872,8 +15872,9 @@ final class TTemporalAntiAliasingOptions extends Struct {
     NativeLibrary.instance.setValue(addr, val.toJS, 'float');
   }
 
-  /// history feedback, between 0 (maximum temporal AA) and 1 (no temporal
-  /// AA).
+  /// current-frame EMA blend weight (alpha) in [0, 1]; mix(history, current,
+  /// feedback), so 0.0 with NONE clipping freezes Frame 1 and 1.0 disables
+  /// temporal smoothing.
   double get feedback {
     final addr = Pointer<TTemporalAntiAliasingOptions>(this.address.addr + 4);
     if (addr.addr % 4 != 0) {

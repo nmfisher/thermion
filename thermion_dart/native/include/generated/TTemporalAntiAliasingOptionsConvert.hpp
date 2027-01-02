@@ -4,6 +4,9 @@
 #include <filament/Options.h>
 #include "c_api/TTemporalAntiAliasingOptions.h"
 
+static_assert(sizeof(::TTemporalAntiAliasingOptions) == sizeof(::filament::TemporalAntiAliasingOptions),
+              "TTemporalAntiAliasingOptions size drift: no longer matches filament::TemporalAntiAliasingOptions. Regenerate with scripts/generate_taa_options.py.");
+
 static_assert(static_cast<uint8_t>(::filament::TemporalAntiAliasingOptions::BoxType::AABB) == TAA_BOX_TYPE_AABB,
               "TTaaBoxType drift: TAA_BOX_TYPE_AABB no longer matches filament::TemporalAntiAliasingOptions::BoxType::AABB. Regenerate with scripts/generate_taa_options.py.");
 static_assert(static_cast<uint8_t>(::filament::TemporalAntiAliasingOptions::BoxType::AABB_VARIANCE) == TAA_BOX_TYPE_AABB_VARIANCE,

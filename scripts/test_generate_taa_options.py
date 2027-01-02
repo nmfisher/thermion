@@ -82,13 +82,16 @@ class ClangExtractionTests(unittest.TestCase):
         self.assertEqual(by_name["skyDepthThreshold"].default_dart, "0.001")
         self.assertIn("Deprecated:", by_name["filterWidth"].comment)
 
-    def test_feedback_and_enabled_dartdoc_overrides_are_applied(self):
+    def test_feedback_and_enabled_doc_overrides_are_applied(self):
         enums, fields = self.extract()
         dart = generator.emit_dart_interface(enums, fields)
         self.assertIn("Current-frame EMA blend weight (alpha)", dart)
         self.assertIn("freezes Frame 1", dart)
         self.assertIn("readback only", dart)
         self.assertIn("View.setAntiAliasing", dart)
+        c_header = generator.emit_c_header(enums, fields)
+        self.assertIn("current-frame EMA blend weight (alpha)", c_header)
+        self.assertIn("freezes", c_header)
 
     def test_rejects_unknown_field_type(self):
         bad = SAMPLE_HEADER.replace("bool enabled = false;", "int enabled = 0;")
@@ -99,7 +102,8 @@ class ClangExtractionTests(unittest.TestCase):
     def test_native_inc_compiles_and_rejects_enum_drift(self):
         enums, fields = self.extract()
         c_header = generator.emit_c_header(enums, fields)
-        cpp_inc = generator.emit_cpp_inc(enums, fields)
+        cpp_convert = generator.emit_cpp_convert(enums, fields)
+        self.assertIn("sizeof(::TTemporalAntiAliasingOptions) == sizeof(::filament::TemporalAntiAliasingOptions)", cpp_convert)
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             source = root / "contract.cpp"
@@ -109,7 +113,7 @@ class ClangExtractionTests(unittest.TestCase):
                 (root / "c_api").mkdir(exist_ok=True)
                 (root / "filament/Options.h").write_text(SAMPLE_HEADER)
                 (root / "c_api/TTemporalAntiAliasingOptions.h").write_text(header_text)
-                (root / "TTemporalAntiAliasingOptionsConvert.hpp").write_text(cpp_inc)
+                (root / "TTemporalAntiAliasingOptionsConvert.hpp").write_text(cpp_convert)
                 source.write_text(
                     '#include "TTemporalAntiAliasingOptionsConvert.hpp"\n'
                     + "void test(::filament::TemporalAntiAliasingOptions& o) {\n"
@@ -146,7 +150,7 @@ class ClangExtractionTests(unittest.TestCase):
             header.write_text(SAMPLE_HEADER)
             patches = [
                 patch.object(generator, "C_HEADER_OUT", root / "TTemporalAntiAliasingOptions.h"),
-                patch.object(generator, "CPP_INC_OUT", root / "TTemporalAntiAliasingOptions.g.inc"),
+                patch.object(generator, "CPP_CONVERT_OUT", root / "TTemporalAntiAliasingOptionsConvert.hpp"),
                 patch.object(generator, "DART_INTERFACE_OUT", root / "temporal_anti_aliasing_options.g.dart"),
                 patch.object(generator, "DART_CODEC_OUT", root / "temporal_anti_aliasing_options_codec.g.dart"),
             ]

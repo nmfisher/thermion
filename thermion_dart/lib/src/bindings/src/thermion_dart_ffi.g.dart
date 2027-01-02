@@ -7726,8 +7726,9 @@ final class TTemporalAntiAliasingOptions extends ffi.Struct {
   @ffi.Float()
   external double filterWidth;
 
-  /// history feedback, between 0 (maximum temporal AA) and 1 (no temporal
-  /// AA).
+  /// current-frame EMA blend weight (alpha) in [0, 1]; mix(history, current,
+  /// feedback), so 0.0 with NONE clipping freezes Frame 1 and 1.0 disables
+  /// temporal smoothing.
   @ffi.Float()
   external double feedback;
 

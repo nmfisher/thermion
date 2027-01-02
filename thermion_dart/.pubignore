@@ -12,6 +12,8 @@ test/generated/libThermionTextureSwift.dylib
 # but consumers need these checked-in generated files.
 !lib/src/bindings/**/*.g.dart
 !lib/src/filament/src/interface/backend.g.dart
+!lib/src/filament/src/interface/temporal_anti_aliasing_options.g.dart
+!lib/src/filament/src/implementation/temporal_anti_aliasing_options_codec.g.dart
 
 # Swift/ObjC bindings are unused in thermion_dart (the real copy lives in
 # thermion_flutter, which declares objective_c). Excluding here avoids forcing

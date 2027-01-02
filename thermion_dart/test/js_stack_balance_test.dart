@@ -523,6 +523,7 @@ void main() {
         options.feedback = 0.25;
         options.upscaling = 1.5;
         options.enabled = true;
+        options.exactLanczosSupport = true;
       }).toJS,
     );
     export(
@@ -964,6 +965,7 @@ void main() {
     expect(taa.feedback, closeTo(0.25, 1e-6));
     expect(taa.upscaling, closeTo(1.5, 1e-6));
     expect(taa.enabled, isTrue);
+    expect(taa.exactLanczosSupport, isTrue);
     expect(stackSave().address, before);
 
     await view.setBloomOptions(BloomOptions(strength: 0.75));
